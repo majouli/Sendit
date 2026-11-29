@@ -386,6 +386,7 @@ local function PinRefused(anchor)
 end
 
 local function Switch(index, now)
+    ns.Debug("locator track", index, anchors[index] and anchors[index].id, "acquiring", tostring(acquiring))
     previous = anchors[current]
     current = index
     pending, pinChecked, pinRefused = false, false, false
@@ -674,6 +675,7 @@ function Locator.Start(mapId)
     if running then
         Locator.Stop()
     end
+    ns.Debug("locator start", mapId, "by", ns.DebugCaller(3))
 
     local nodes = ns.anchors.nodes
     local order, late = {}, {}
@@ -726,6 +728,7 @@ function Locator.Stop()
         return
     end
 
+    ns.Debug("locator stop", runningMap, "by", ns.DebugCaller(3))
     running, runningMap = false, nil
     driver:Hide()
     fix = nil

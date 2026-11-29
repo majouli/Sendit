@@ -12,7 +12,7 @@ ns.ICON = "Interface\\Icons\\INV_Misc_Map_01"
 
 ns.module = Sendit:RegisterModule({
     key = "maps", title = "Maps", addon = "Sendit_Maps", icon = ns.ICON,
-    defaults = { mapKey = true, others = true, overlay = false, mapStyle = "drawn" },
+    defaults = { mapKey = true, others = true, overlay = false, mapStyle = "drawn", upgrades = true },
     accountDefaults = { window = {} },
 })
 
@@ -33,5 +33,7 @@ SLASH_SENDITMAPS1 = "/maps"
 SlashCmdList.SENDITMAPS = function(msg)
     local what = (msg or ""):lower():match("^%s*probe%s*(%a*)")
     if what then return ns.Probe(what) end
+    local debug = (msg or ""):lower():match("^%s*debug%s*(%a*)")
+    if debug then return ns.DebugCommand(debug) end
     ns.Window.Toggle()
 end

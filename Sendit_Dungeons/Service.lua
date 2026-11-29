@@ -8,6 +8,11 @@
     boss pins and their loot panel)
   Map(instanceMapID) -> { name (suite language), raid, min, max, art (loading screen file ID) } | nil
   BossByName(instanceMapID, name) -> npc | nil   a boss of that instance by its name in any language
+  ShowModel(owner, npcID[, opts]) / HideModel()   the boss's turning 3D model beside the owner (as the browser's
+                       cards); opts = { small = a compact card, hint = a line under the name }
+  Loot(instanceMapID) -> { { npc, name, rare, loot = { { itemID, chance % }, ... } }, ...,
+                           { anywhere = true, name, loot } } | nil   every boss with loot in the game's order
+                           (wings of one instance after each other), then what drops anywhere in it
 ]]
 local _, ns = ...
 local DB = ns.Database
@@ -41,7 +46,7 @@ local function Drops(itemID)
 end
 
 local byNpc
-local function Boss(npc)
+local function Find(npc)
     if not byNpc then
         byNpc = {}
         for _, d in ipairs(DB.All()) do
@@ -50,7 +55,11 @@ local function Boss(npc)
             end
         end
     end
-    local e = byNpc[npc]
+    return byNpc[npc]
+end
+
+local function Boss(npc)
+    local e = Find(npc)
     if not e then return nil end
     local boss = e.d.bosses[e.b]  -- the name now: it follows a language switch
     return { id = e.d.id, boss = e.b, enc = boss.enc, name = DB.BossName(boss), display = boss.display, rare = boss.rare,
@@ -88,7 +97,36 @@ local function Map(map)
     return nil
 end
 
+local function Loot(map)
+    local out, seen, anywhere = {}, {}, {}
+    for _, d in ipairs(DB.All()) do
+        if d.map == map then
+            for _, boss in ipairs(d.bosses) do
+                if #boss.loot > 0 and not seen[boss.npc or boss] then
+                    seen[boss.npc or boss] = true
+                    out[#out + 1] = { npc = boss.npc, name = DB.BossName(boss), rare = boss.rare, loot = DB.Loot(boss) }
+                end
+            end
+            local card = DB.Drops(d)
+            for _, drop in ipairs(card and DB.Loot(card) or {}) do
+                if not seen["item" .. drop[1]] then
+                    seen["item" .. drop[1]] = true
+                    anywhere[#anywhere + 1] = drop
+                end
+            end
+        end
+    end
+    if #anywhere > 0 then out[#out + 1] = { anywhere = true, name = ns.L.dungeonDrops, loot = anywhere } end
+    return #out > 0 and out or nil
+end
+
 Sendit.Provide("dungeons", {
+    Loot = Loot,
+    ShowModel = function(owner, npc, opts)
+        local e = Find(npc)
+        if e then ns.Art.ShowModel(owner, e.d.bosses[e.b], opts) end
+    end,
+    HideModel = function() ns.Art.HideModel() end,
     Drops = Drops,
     Boss = Boss,
     Map = Map,

@@ -3,6 +3,7 @@
   the player is inside an instance with a map; the Locator runs only then.
   Tracker.Want(who, on)  "window" / "overlay"
   Tracker.On(fn(state | false, id))  every TICK s while running; false: no position yet (Locator busy)
+  Tracker.OnRun(fn(instance map ID | nil)) it starts / stops
   Tracker.Running() -> instance map ID | nil;  Tracker.Locating() -> the Locator is looking
   state = Position's { x, y, facing, outside, room, level }
 ]]
@@ -11,16 +12,19 @@ local Tracker = {}
 ns.Tracker = Tracker
 
 local TICK = 0.1
-local wants, listeners = {}, {}
+local wants, listeners, runs = {}, {}, {}
 local pos
 
 local driver = CreateFrame("Frame")
 driver:Hide()
 
 local function Stop()
+    if pos or ns.Locator.IsRunning() then ns.Debug("tracker stop") end
     driver:Hide()
     if ns.Locator.IsRunning() then ns.Locator.Stop() end
+    local was = pos
     pos = nil
+    if was then for _, fn in ipairs(runs) do fn(nil) end end
 end
 
 local function Update()
@@ -28,16 +32,20 @@ local function Update()
     if not (next(wants) and ns.Catalog.Has(here)) then return Stop() end
     if pos and pos.id == here then return end
     pos = ns.Position.New(here, ns.maps[here])
+    ns.Debug("tracker start", here)
     if ns.Locator.Available() then ns.Locator.Start(here) end
     driver:Show()
+    for _, fn in ipairs(runs) do fn(here) end
 end
 
 function Tracker.Want(who, on)
+    if (wants[who] ~= nil) ~= (on == true) then ns.Debug("tracker want", who, tostring(on), "by", ns.DebugCaller(3)) end
     wants[who] = on or nil
     Update()
 end
 
 function Tracker.On(fn) listeners[#listeners + 1] = fn end
+function Tracker.OnRun(fn) runs[#runs + 1] = fn end
 function Tracker.Running() return pos and pos.id or nil end
 function Tracker.Locating() return ns.Locator.IsRunning() end
 

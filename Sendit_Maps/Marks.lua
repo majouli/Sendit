@@ -2,7 +2,8 @@
   Marks: what sits on the map at screen size.
   - level changes: a gold-rimmed disc in the target level's colour with its number (click: that level); one
     closer than CROWD screen pixels to another stays hidden until zoomed in (doorways of open ruins);
-  - the instance portal: a round portal emblem, nudged aside when a level change sits on it;
+  - the entrance (Entrances): a round portal emblem, nudged aside when a level change sits on it; on a drawn
+    map on the floor that draws its room;
   - bosses: round portraits from the "dungeons" service (rares silver) with their number in the kill order
     (the next living boss's number in gold) and their name where the screen has room (NAME_ROOM). Pins
     overlapping on screen stand side by side; a level change on a pin moves beside it. A click shows the
@@ -190,11 +191,11 @@ function Methods:Show(id, map, level, onLevel)
     end
 
     used = 0
-    for _, portal in ipairs(map.portals or {}) do
+    for _, portal in ipairs(ns.Entrances.Of(id)) do
         if level == 0 or portal[1] == level or portal[1] == 0 then
             used = used + 1
             local m = self:Pool("portals", PortalMark, used, 610)
-            m.mapX, m.mapY = portal[2], portal[3]
+            m.mapX, m.mapY, m.dy = portal[2], portal[3], 0
             for _, l in ipairs(links) do
                 if math.abs(l.mapX - m.mapX) + math.abs(l.mapY - m.mapY) < NEAR then m.dy = PORTAL + 4 end
             end
@@ -217,14 +218,24 @@ function Methods:Show(id, map, level, onLevel)
     self.view:Apply()
 end
 
--- the drawn map: only the bosses (stairs and the entrance are drawn on it) - at Blizzard's hand-set spot,
--- else through the world (Art.Locate)
+-- the drawn map: the entrance and the bosses (stairs are drawn on it) - a boss at Blizzard's hand-set spot on
+-- this floor, else through the world (Art.Locate) unless Blizzard set it onto another floor
 function Methods:ShowArt(id, floor)
     for _, m in ipairs(self.links) do
         m.wanted = nil
         m:Hide()
     end
-    for _, m in ipairs(self.portals) do m:Hide() end
+    local used = 0  -- the entrance, on the floor that draws its room (also where Blizzard drew none)
+    for _, p in ipairs(ns.Entrances.Of(id)) do
+        local f, px, py = ns.Art.FromRooms(id, p[2], p[3], math.max(1, p[1]))
+        if f == floor then
+            used = used + 1
+            local m = self:Pool("portals", PortalMark, used, 610)
+            m.mapX, m.mapY, m.dy = px, py, 0
+            m:Show()
+        end
+    end
+    for i = used + 1, #self.portals do self.portals[i]:Hide() end
     local svc = Sendit.Service("dungeons")
     local shown, placed = 0, {}
     local function Put(npc, px, py)
@@ -235,9 +246,13 @@ function Methods:ShowArt(id, floor)
         Fill(self:Pool("pins", Pin, shown, 620), id, npc, info, px, py)
     end
     for _, p in ipairs(ns.Art.Pins(id, floor)) do Put(p[1], p[2], p[3]) end
+    local setElsewhere = {}  -- a boss set onto another floor shows only there
+    for _, other in ipairs(ns.Art.Floors(id) or {}) do
+        for _, p in ipairs(other.pins or {}) do setElsewhere[p[1]] = true end
+    end
     local map = ns.maps[id]
     for _, b in ipairs(map and ns.bossPins[id] or {}) do
-        if not placed[b.npc] then
+        if not placed[b.npc] and not setElsewhere[b.npc] then
             local f, px, py = ns.Art.FromRooms(id, b.x, b.y, b.levels and b.levels[1])
             if f == floor then Put(b.npc, px, py) end
         end

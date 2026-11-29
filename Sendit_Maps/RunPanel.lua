@@ -1,8 +1,10 @@
 --[[
   RunPanel: the panel beside the map window for the instance shown - this run (time, gold, experience,
-  bosses down; RunStats) and the instance's quests from the "quests" service: to turn in, in the log (with
-  their objectives), can be taken, not yet (level or an earlier quest). A quest row opens the quest in
-  Sendit Quests, a right click pins its giver. The boss panel lies over it while a boss is shown.
+  bosses down; RunStats), below it two parts that fold (account: db.runOpen) in one scrolling list: the
+  instance's quests from the "quests" service - to turn in, in the log (with their objectives), can be taken,
+  not yet (level or an earlier quest); a row opens the quest in Sendit Quests, a right click pins its giver -
+  and its loot (RunLoot). The boss panel lies over it while a boss is shown. A tab on its outer edge folds the
+  whole panel away and back (account: db.runShown).
   RunPanel.Create(window) -> panel;  panel:ShowFor(id);  panel:Place()
 ]]
 local _, ns = ...
@@ -11,10 +13,12 @@ local L = ns.L
 local RunPanel = {}
 ns.RunPanel = RunPanel
 
-local WIDTH, PAD, ROW, LINE = 290, 14, 22, 15
+local WIDTH, PAD, ROW, LINE, HEAD, GUTTER = 290, 14, 22, 15, 26, 12  -- GUTTER: room for the scroll bar
+local CHECK = "Interface\\RaidFrame\\ReadyCheck-Ready"
 local STATE = {  -- role of the mark, its sign, the label
     ready = { "success", "?", "questReady" }, active = { "warning", "!", "questActive" },
     open = { "accent", "!", "questOpen" }, later = { "textMuted", "!", "questLater" },
+    done = { "success", "", "questDone" },
 }
 
 local function Clock(seconds)
@@ -63,9 +67,17 @@ local function QuestRow(parent)
     r.sign = T.Text(r, "caption", "onAccent", "OVERLAY")
     r.sign:SetPoint("CENTER", r.mark)
     T.NoShadow(r.sign)
+    r.check = r:CreateTexture(nil, "OVERLAY")  -- turned in
+    r.check:SetSize(14, 14)
+    r.check:SetPoint("CENTER", r.mark)
+    r.check:SetTexture(CHECK)
     r.name = T.Text(r, "label", "text")
     r.name:SetPoint("TOPLEFT", r.mark, "TOPRIGHT", 7, 0)
     r.name:SetPoint("RIGHT", -30, 0)
+    r.sub = T.Text(r, "small", "textMuted")  -- under the name (made after it): the chain's step, the level it waits for
+    r.sub:SetPoint("TOPLEFT", r.name, "BOTTOMLEFT", 0, -2)
+    r.sub:SetPoint("RIGHT", -4, 0)
+    r.sub:SetJustifyH("LEFT")
     r.level = T.Text(r, "small", "textMuted")
     r.level:SetPoint("TOPRIGHT", -4, -3)
     r.lines = {}
@@ -77,6 +89,7 @@ local function QuestRow(parent)
         local cr, cg, cb = T.Color("textDim")
         GameTooltip:AddLine(L[STATE[q.state][3]], T.Color(STATE[q.state][1]))
         GameTooltip:AddLine(L.questLevel:format(q.level), cr, cg, cb)
+        if q.steps then GameTooltip:AddLine(L.questStep:format(q.step, q.steps), cr, cg, cb) end
         if q.why == "level" then GameTooltip:AddLine(L.questFrom:format(q.minLevel), T.Color("warning")) end
         if q.why == "quest" then GameTooltip:AddLine(L.questNeedsQuest, T.Color("warning")) end
         GameTooltip:AddLine(L.questTip, cr, cg, cb)
@@ -101,10 +114,69 @@ local function QuestRow(parent)
     return r
 end
 
+-- a part's header: chevron, title, count; a click folds the part
+local function Section(panel, key)
+    local h = CreateFrame("Button", nil, panel.list.content)
+    h:SetHeight(HEAD)
+    h.hover = T.Fill(h, "hover", "BACKGROUND")
+    h.hover:SetAllPoints()
+    h.hover:Hide()
+    h.chevron = W.Chevron(h, "textMuted", "down")
+    h.chevron:SetPoint("LEFT", 4, 0)
+    h.title = T.Text(h, "heading", "text")
+    h.title:SetPoint("LEFT", 18, 0)
+    h.count = T.Text(h, "small", "textMuted")
+    h.count:SetPoint("LEFT", h.title, "RIGHT", 8, 0)
+    h.key = key
+    h:SetScript("OnEnter", function(self) self.hover:Show() end)
+    h:SetScript("OnLeave", function(self) self.hover:Hide() end)
+    h:SetScript("OnClick", function(self)
+        local open = panel:Open()
+        open[self.key] = not open[self.key]
+        panel:Layout()
+    end)
+    return h
+end
+
 local Methods = {}
+
+-- which parts are unfolded (account wide)
+function Methods:Open()
+    local db = ns.module.db
+    db.runOpen = db.runOpen or { quests = true, loot = true }
+    return db.runOpen
+end
+
+function Methods:Wanted() return ns.module.db.runShown ~= false end
+
+-- the tab: on the panel's outer edge while it shows, on the window's edge while it is folded away. Anchored to
+-- the window only, by its TOP; moved by that one anchor
+function Methods:PlaceTab()
+    local window, tab = self.window, self.tab
+    local right = window:GetRight()
+    local onRight = not (right and right + WIDTH > UIParent:GetRight())
+    local shown = self:IsShown()
+    local out = shown and (WIDTH - 2) or -1
+    local x = (window:GetWidth() or 0) / 2 + out + tab:GetWidth() / 2  -- moved, never let go (see BossPanel.Beside)
+    if not onRight then x = -x end
+    if tab.placedX ~= x and pcall(tab.SetPoint, tab, "TOP", window, "TOP", x, -84) then tab.placedX = x end
+    tab.chevron:Point((shown == onRight) and "left" or "right")
+end
 
 function Methods:Place()
     ns.BossPanel.Beside(self, self.window, WIDTH)
+    self:PlaceTab()
+end
+
+function Methods:Toggle()
+    ns.module.db.runShown = not self:Wanted()
+    if self:Wanted() then
+        self:Show()
+        T.FadeIn(self, 0.2, 0)
+    else
+        self:Hide()
+    end
+    self:PlaceTab()
 end
 
 function Methods:PaintRun()
@@ -133,41 +205,95 @@ end
 function Methods:PaintQuests()
     local svc = Sendit.Service("quests")
     local list = svc and svc.ForInstance and self.id and svc.ForInstance(self.id)
-    local content, y = self.list.content, 0
+    local content = self.list.content
     for i, q in ipairs(list or {}) do
         local r = self.rows[i] or QuestRow(content)
         self.rows[i] = r
         r.quest = q
-        local look = STATE[q.state]
-        T.Paint(r.mark, look[1])
+        local look, done = STATE[q.state], q.state == "done"
+        T.Paint(r.mark, look[1], done and 0.25 or nil)
         r.sign:SetText(look[2])
+        r.check:SetShown(done)
         r.name:SetText(q.name)
-        T.Paint(r.name, q.state == "later" and "textMuted" or "text")
+        T.Paint(r.name, (q.state == "later" or done) and "textMuted" or "text")
         r.level:SetText(q.level)
+        local parts = {}
+        if q.steps then parts[#parts + 1] = L.questStep:format(q.step, q.steps) end
+        if q.why == "level" then parts[#parts + 1] = L.questFrom:format(q.minLevel) end
+        r.sub:SetText(table.concat(parts, "  ·  "))
+        r.sub:SetShown(#parts > 0)
+        local below = #parts > 0 and LINE or 0
         local lines = q.progress or {}
         for j, text in ipairs(lines) do
             local fs = r.lines[j] or T.Text(r, "small", "textDim")
             r.lines[j] = fs
-            fs:ClearAllPoints()
-            fs:SetPoint("TOPLEFT", r.name, "BOTTOMLEFT", 0, -3 - (j - 1) * LINE)
+            fs:SetPoint("TOPLEFT", r.name, "BOTTOMLEFT", 0, -3 - below - (j - 1) * LINE)
             fs:SetPoint("RIGHT", -4, 0)
             fs:SetText(text)
             fs:Show()
         end
         for j = #lines + 1, #r.lines do r.lines[j]:Hide() end
-        local h = ROW + #lines * LINE
-        r:ClearAllPoints()
-        r:SetPoint("TOPLEFT", 0, -y)
-        r:SetPoint("RIGHT")
-        r:SetHeight(h)
-        r:Show()
-        y = y + h + 4
+        r:SetHeight(ROW + below + #lines * LINE)
     end
     for i = #(list or {}) + 1, #self.rows do self.rows[i]:Hide() end
-    content:SetHeight(math.max(1, y))
-    self.count:SetText(list and #list > 0 and #list or "")
-    self.empty:SetShown(not list or #list == 0)
+    self.questCount = list and #list or 0
+    local finished = 0
+    for _, q in ipairs(list or {}) do if q.state == "done" then finished = finished + 1 end end
+    self.questHead.count:SetText(self.questCount > 0 and (finished .. " / " .. self.questCount) or "")
     self.empty:SetText(svc and L.noQuests or L.questsOff)
+    self:Layout()
+end
+
+function Methods:PaintLoot()
+    local n = self.loot:Fill(self.id)
+    self.lootHead.count:SetText(n > 0 and n or "")
+    self:Layout()
+end
+
+-- the two parts one under the other, folded ones as their header only
+function Methods:Layout()
+    local open, content = self:Open(), self.list.content
+    local width = math.max(1, content:GetWidth())
+    local y = 0
+    local function Head(h)
+        h:SetPoint("TOPLEFT", 0, -y)
+        h:SetPoint("RIGHT", -GUTTER, 0)
+        h.chevron:Point(open[h.key] and "down" or "right")
+        y = y + HEAD + 4
+    end
+    Head(self.questHead)
+    for i = 1, #self.rows do
+        local r = self.rows[i]
+        if open.quests and i <= (self.questCount or 0) then
+            r:SetPoint("TOPLEFT", 0, -y)
+            r:SetPoint("RIGHT", -GUTTER, 0)
+            r:Show()
+            y = y + r:GetHeight() + 4
+        else
+            r:Hide()
+        end
+    end
+    self.empty:SetPoint("TOPLEFT", 4, -y)
+    self.empty:SetPoint("RIGHT", -GUTTER, 0)
+    self.empty:SetShown(open.quests and (self.questCount or 0) == 0)
+    if self.empty:IsShown() then y = y + self.empty:GetStringHeight() + 6 end
+    y = y + 8
+    Head(self.lootHead)
+    if open.loot then
+        local h = self.loot:Place(y, width - GUTTER)
+        if (self.loot.count or 0) == 0 then
+            self.noLoot:SetPoint("TOPLEFT", 4, -y)
+            self.noLoot:Show()
+            h = 20
+        else
+            self.noLoot:Hide()
+        end
+        y = y + h
+    else
+        self.loot:Hide()
+        self.noLoot:Hide()
+    end
+    content:SetHeight(math.max(1, y))
 end
 
 function Methods:ShowFor(id)
@@ -175,20 +301,38 @@ function Methods:ShowFor(id)
     self.list:SetVerticalScroll(0)
     self:PaintRun()
     self:PaintQuests()
+    self:PaintLoot()
+    self:SetShown(self:Wanted())
     self:Place()
-    self:Show()
 end
 
 function Methods:Refresh()
     if not self:IsShown() then return end
     self:PaintRun()
     self:PaintQuests()
+    self:PaintLoot()
 end
 
 function RunPanel.Create(window)
     local panel = CreateFrame("Frame", nil, window)
     for name, fn in pairs(Methods) do panel[name] = fn end
     panel.rows, panel.window = {}, window
+    local tab = CreateFrame("Button", nil, window)  -- fold the panel away and back
+    tab:SetSize(16, 64)
+    tab:SetFrameLevel(window:GetFrameLevel() + 40)
+    T.Fill(tab, "panelAlt", "BACKGROUND"):SetAllPoints()
+    T.Border(tab, "border")
+    T.Fill(tab, "hover", "HIGHLIGHT"):SetAllPoints()
+    tab.chevron = W.Chevron(tab, "accent", "left")
+    tab.chevron:SetPoint("CENTER")
+    tab:SetScript("OnClick", function() panel:Toggle() end)
+    tab:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(panel:IsShown() and L.runHide or L.runShow, T.Color("text"))
+        GameTooltip:Show()
+    end)
+    tab:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    panel.tab = tab
     panel:SetWidth(WIDTH)
     panel:Hide()
     T.Fill(panel, "bg", "BACKGROUND"):SetAllPoints()
@@ -221,25 +365,33 @@ function RunPanel.Create(window)
     rule:SetHeight(1)
     rule:SetPoint("TOPLEFT", tiles[1], "BOTTOMLEFT", 0, -16)
     rule:SetPoint("RIGHT", -PAD, 0)
-    local heading = T.Text(panel, "heading", "text")
-    heading:SetPoint("TOPLEFT", rule, "BOTTOMLEFT", 0, -12)
-    panel.heading = heading
-    panel.count = T.Text(panel, "small", "textMuted")
-    panel.count:SetPoint("LEFT", heading, "RIGHT", 8, 0)
-
     panel.list = W.ScrollArea(panel)
-    panel.list:SetPoint("TOPLEFT", heading, "BOTTOMLEFT", 0, -10)
+    panel.list:SetPoint("TOPLEFT", rule, "BOTTOMLEFT", 0, -8)
     panel.list:SetPoint("BOTTOMRIGHT", -PAD + 4, PAD)
+    panel.questHead = Section(panel, "quests")
+    panel.lootHead = Section(panel, "loot")
     panel.empty = T.Text(panel.list.content, "note", "textMuted")
-    panel.empty:SetPoint("TOPLEFT")
-    panel.empty:SetPoint("RIGHT")
     panel.empty:SetWordWrap(true)
     panel.empty:SetJustifyH("LEFT")
+    panel.noLoot = T.Text(panel.list.content, "note", "textMuted")
+    panel.loot = ns.RunLoot.Create(panel.list.content)
+    -- the loot rows follow the width, a frame later (never inside the client's layout pass: see W.ScrollArea)
+    local due
+    panel.list:HookScript("OnSizeChanged", function()
+        if due then return end
+        due = true
+        C_Timer.After(0, function()
+            due = nil
+            panel:Layout()
+        end)
+    end)
 
     -- labels follow a language switch
     function panel:Texts()
         title:SetText(L.runTitle)
-        heading:SetText(L.quests)
+        panel.questHead.title:SetText(L.quests)
+        panel.lootHead.title:SetText(L.loot)
+        panel.noLoot:SetText(L.noLoot)
         for _, t in ipairs(tiles) do t.label:SetText(L[t.key]) end
     end
     panel:Texts()
@@ -270,5 +422,6 @@ function RunPanel.Create(window)
             if panel:IsShown() then panel:PaintQuests() end
         end)
     end)
+    panel:Place()  -- anchored once, right away; later only moved
     return panel
 end

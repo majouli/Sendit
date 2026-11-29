@@ -2,8 +2,9 @@
   Art: the drawn dungeon and raid maps the client ships (Data/Art.lua), and where a world position lies on
   them. A floor's regions map a world box onto a part of its art (several boxes per floor, by height).
   Art.Has(id) / Art.Floors(id) -> floors | nil
-  Art.Locate(id, wx, wy[, wz]) -> floor index, x, y (art pixels) | nil  (the floor whose box holds the
-    point; with a height the box must hold that too, the smallest box wins)
+  Art.Locate(id, wx, wy[, wz]) -> floor index, x, y (art pixels) | nil  (the floor whose rooms hold the point,
+    as the client assigns floors by room (Data/ArtGroups.lua); else the floor whose box holds it - with a
+    height the box must hold that too, the smallest box wins)
   Art.Pins(id, floor) -> { { npc, x, y (art pixels) }, ... }  Blizzard's hand-set boss spots
   A world point goes through the box's mapping, the one the client itself uses for the player on these maps.
   The bosses sit at Blizzard's hand-set spots where there is one: the art is not everywhere to scale, and a
@@ -15,6 +16,8 @@
     (C_Map.GetBestMapForUnit) and its world -> map transform for Forever (C_Map.GetMapPosFromWorldPos)
   The client's map API comes first everywhere (its art layers, its transform); Data/Art.lua (the retail
   tables) only where the API gives nothing.
+  A floor may be one picture instead of the client's tiles (Data/Completed.lua: Blizzard's map with its
+  missing parts painted in; file, crop = the map's part of it); it keeps its client map ID, box and spots.
 ]]
 local _, ns = ...
 local Art = {}
@@ -30,8 +33,26 @@ end
 
 local MapPos  -- below: the client's world -> map transform
 
--- the floor and box that hold a world point (with a height: in its height range too; the smallest box)
+-- the floor whose rooms (Data/ArtGroups.lua: the client's own floor assignment by room) hold the point, the
+-- smallest room winning; its first region maps it
+local function ByRoom(floors, wx, wy, wz)
+    local bestArea, bestFloor
+    for f, floor in ipairs(floors) do
+        for _, g in ipairs(floor.groups or {}) do
+            if wx >= g[1] and wx <= g[4] and wy >= g[2] and wy <= g[5] and (wz == nil or (wz >= g[3] and wz <= g[6])) then
+                local area = (g[4] - g[1]) * (g[5] - g[2])
+                if not bestArea or area < bestArea then bestArea, bestFloor = area, f end
+            end
+        end
+    end
+    return bestFloor
+end
+
+-- the floor and box that hold a world point: by room, else by box (with a height: in its height range too;
+-- the smallest box)
 local function Find(floors, wx, wy, wz)
+    local byRoom = ByRoom(floors, wx, wy, wz)
+    if byRoom then return byRoom, floors[byRoom].regions[1] end
     local best, bestArea, bestFloor
     for f, floor in ipairs(floors) do
         for _, r in ipairs(floor.regions) do
@@ -57,7 +78,8 @@ function Art.Locate(id, wx, wy, wz)
     local f, r = Find(floors, wx, wy, wz)
     if not f then return nil end
     local drawn = Art.Floor(id, f) or floors[f]
-    local mx, my = MapPos(id, floors[f].ui, wx, wy)
+    local mx, my
+    if floors[f].ui then mx, my = MapPos(id, floors[f].ui, wx, wy) end
     if mx and my then return f, mx * drawn.w, my * drawn.h end
     local x, y = Plain(floors[f], r, wx, wy)
     return f, x * drawn.w / floors[f].w, y * drawn.h / floors[f].h
@@ -87,6 +109,7 @@ end
 function Art.Floor(id, f)
     local floor = Art.Floors(id) and Art.Floors(id)[f]
     if not floor then return nil end
+    if floor.file then return floor end
     if floor.client == nil then floor.client = ClientArt(floor.ui) or false end
     local c = floor.client
     if c then return { ui = floor.ui, w = c.w, h = c.h, tw = c.tw, th = c.th, cols = c.cols, tiles = c.tiles } end
@@ -152,15 +175,17 @@ local function Has(list, value)
     return false
 end
 
+-- the smallest room under the spot (a big hall spans several floors; its middle may lie on none of them)
 function Art.Height(map, x, y, level)
+    local z, bestArea
     for _, g in ipairs(map.groups) do
         local box = g.box
         if box and g.z and x >= box[1] and x <= box[1] + box[3] and y >= box[2] and y <= box[2] + box[4]
-            and (not level or Has(g.levels, level)) then
-            return (g.z[1] + g.z[2]) / 2
+            and (not level or Has(g.levels, level)) and (not bestArea or box[3] * box[4] < bestArea) then
+            z, bestArea = (g.z[1] + g.z[2]) / 2, box[3] * box[4]
         end
     end
-    return nil
+    return z
 end
 
 function Art.FromRooms(id, x, y, level)
@@ -177,6 +202,17 @@ local Methods = {}
 function Methods:Build(floor)
     self.map = { w = floor.w, h = floor.h }
     self:SetSize(floor.w, floor.h)
+    if floor.file then  -- one picture, the map in its top left part
+        local tex = self.tiles[1] or self:CreateTexture(nil, "ARTWORK")
+        self.tiles[1] = tex
+        tex:ClearAllPoints()
+        tex:SetAllPoints(self)
+        tex:SetTexture(floor.file)
+        tex:SetTexCoord(0, floor.crop[1], 0, floor.crop[2])
+        tex:Show()
+        for i = 2, #self.tiles do self.tiles[i]:Hide() end
+        return
+    end
     for i, file in ipairs(floor.tiles) do
         local tex = self.tiles[i] or self:CreateTexture(nil, "ARTWORK")
         self.tiles[i] = tex
@@ -184,6 +220,7 @@ function Methods:Build(floor)
         tex:ClearAllPoints()
         tex:SetPoint("TOPLEFT", self, "TOPLEFT", col * floor.tw, -row * floor.th)
         tex:SetSize(floor.tw, floor.th)
+        tex:SetTexCoord(0, 1, 0, 1)
         tex:SetTexture(tonumber(file))
         tex:SetShown(file ~= "0" and file ~= 0)
     end

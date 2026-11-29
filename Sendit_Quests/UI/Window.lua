@@ -393,7 +393,7 @@ function Window:Open(text)
     if ns.disabled then return end
     if not frame then Create() end
     ns.Progress.Invalidate()
-    frame:Show()
+    frame:Front()
     if text ~= nil and ns.Boost.Active() then
         self:Search("", true)
     elseif text ~= nil then

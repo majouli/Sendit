@@ -154,7 +154,6 @@ function W.Segmented(parent, options, get, set)
         for _, b in ipairs(self.buttons) do
             b.text:SetText(ns.Locale.Resolve(b.label))
             b:SetSize(b.text:GetStringWidth() + 28, 26)
-            b:ClearAllPoints()
             b:SetPoint("LEFT", x, 0)
             x = x + b:GetWidth()
             local on = b.value == v
@@ -390,17 +389,117 @@ function W.Search(parent, placeholder, onChange)
     return e
 end
 
+-- ScrollArea: a scrolling list like the sidebar's - the wheel eases the offset (at once without animations),
+-- a thin bar shows where the view is (drag it), a chevron at the foot that there is more. sf.content is the
+-- parent of the rows; sf:SetVerticalScroll(y) jumps, sf:ScrollTo(y[, now]) glides.
+local WHEEL, EASE, BAR_W, THUMB_MIN = 48, 14, 2, 24
 function W.ScrollArea(parent)
     local sf = CreateFrame("ScrollFrame", nil, parent)
     local content = CreateFrame("Frame", nil, sf)
     content:SetSize(1, 1)
     sf:SetScrollChild(content)
-    sf:EnableMouseWheel(true)
-    sf:SetScript("OnSizeChanged", function(_, w) content:SetWidth(w) end)
-    sf:SetScript("OnMouseWheel", function(self, delta)
-        local max = math.max(0, content:GetHeight() - self:GetHeight())
-        self:SetVerticalScroll(math.min(max, math.max(0, self:GetVerticalScroll() - delta * 40)))
-    end)
     sf.content = content
+    sf.offset, sf.target = 0, 0
+    local native = sf.SetVerticalScroll
+
+    local cover = CreateFrame("Frame", nil, parent)  -- above the rows: bar and chevron
+    cover:SetAllPoints(sf)
+    cover:SetFrameLevel(sf:GetFrameLevel() + 20)
+    local track = T.Fill(cover, "track", "OVERLAY")
+    track:SetWidth(BAR_W)
+    track:SetPoint("TOPRIGHT", sf, "TOPRIGHT", -1, -2)
+    track:SetPoint("BOTTOMRIGHT", sf, "BOTTOMRIGHT", -1, 2)
+    local thumb = CreateFrame("Button", nil, cover)
+    thumb:SetWidth(10)
+    thumb.fill = T.Fill(thumb, "accent", "OVERLAY", 0, 0.5)
+    thumb.fill:SetWidth(BAR_W)
+    thumb.fill:SetPoint("TOPRIGHT", -1, 0)
+    thumb.fill:SetPoint("BOTTOMRIGHT", -1, 0)
+    local more = CreateFrame("Frame", nil, cover)
+    more:SetSize(16, 10)
+    more:SetPoint("BOTTOM", sf, "BOTTOM", 0, 1)
+    W.Chevron(more, "textMuted", "down"):SetPoint("CENTER")
+    sf.thumb, sf.track, sf.more = thumb, track, more
+
+    local function Max() return math.max(0, content:GetHeight() - (sf:GetHeight() or 0)) end
+
+    local function Paint()
+        local view, max = sf:GetHeight() or 0, Max()
+        local scrolls = max > 0.5
+        track:SetShown(scrolls)
+        thumb:SetShown(scrolls)
+        more:SetShown(scrolls and sf.offset < max - 1)
+        if not scrolls then return end
+        local trackH = view - 4
+        local h = math.max(THUMB_MIN, trackH * view / content:GetHeight())
+        thumb:SetHeight(h)
+        thumb:SetPoint("TOPRIGHT", sf, "TOPRIGHT", 0, -2 - (trackH - h) * math.min(1, sf.offset / max))
+    end
+    sf.PaintBar = Paint
+
+    -- a jump (from code): no glide left over
+    function sf:SetVerticalScroll(y)
+        y = math.max(0, math.min(Max(), y or 0))
+        self.offset, self.target = y, y
+        self:SetScript("OnUpdate", nil)
+        native(self, y)
+        Paint()
+    end
+
+    local function Step(self, elapsed)
+        local d = self.target - self.offset
+        if math.abs(d) < 0.5 then
+            self.offset = self.target
+            self:SetScript("OnUpdate", nil)
+        else
+            self.offset = self.offset + d * math.min(1, elapsed * EASE)
+        end
+        native(self, self.offset)
+        Paint()
+    end
+
+    function sf:ScrollTo(y, now)
+        local target = math.max(0, math.min(Max(), y or 0))
+        if now or not T.Animated() then return self:SetVerticalScroll(target) end
+        self.target = target
+        self:SetScript("OnUpdate", Step)
+    end
+
+    sf:EnableMouseWheel(true)
+    sf:SetScript("OnMouseWheel", function(self, delta) self:ScrollTo(self.target - delta * WHEEL) end)
+    -- size changes come in while the client lays frames out: the offset and bar follow a frame later
+    -- (anchoring during its layout pass is refused - "SetPoint would result in anchor family connection")
+    local due
+    local function Later()
+        if due then return end
+        due = true
+        C_Timer.After(0, function()
+            due = nil
+            sf:SetVerticalScroll(sf.target)
+        end)
+    end
+    sf:SetScript("OnSizeChanged", function(_, w)
+        content:SetWidth(w)
+        Later()
+    end)
+    content:SetScript("OnSizeChanged", Later)
+    sf:SetScript("OnEnter", function() T.Paint(thumb.fill, "accent", 0.9) end)
+    sf:SetScript("OnLeave", function() T.Paint(thumb.fill, "accent", 0.5) end)
+
+    thumb:RegisterForDrag("LeftButton")
+    thumb:SetScript("OnEnter", function(self) T.Paint(self.fill, "accent", 1) end)
+    thumb:SetScript("OnLeave", function(self) T.Paint(self.fill, "accent", 0.5) end)
+    thumb:SetScript("OnDragStart", function(self)
+        local _, y = GetCursorPosition()
+        self.from, self.start = y / self:GetEffectiveScale(), sf.offset
+        self:SetScript("OnUpdate", function()
+            local _, now = GetCursorPosition()
+            local view = sf:GetHeight() or 1
+            local range = math.max(1, view - 4 - self:GetHeight())
+            sf:SetVerticalScroll(self.start + (self.from - now / self:GetEffectiveScale()) * Max() / range)
+        end)
+    end)
+    thumb:SetScript("OnDragStop", function(self) self:SetScript("OnUpdate", nil) end)
+    Paint()
     return sf
 end

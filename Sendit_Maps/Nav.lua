@@ -28,7 +28,7 @@ local function Walk()
     if not (search and search.done) then return end
     if from then way, length = ns.Route.Way(search, from[1], from[2], from[3], from[4]) end
     if way then return end
-    for _, p in ipairs(ns.maps[goal.id].portals or {}) do
+    for _, p in ipairs(ns.Entrances.Of(goal.id)) do
         local w, l = ns.Route.Way(search, math.max(1, p[1]), p[2], p[3])
         if w and (not length or l < length) then way, length = w, l end
     end

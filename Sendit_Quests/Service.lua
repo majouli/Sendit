@@ -2,11 +2,12 @@
   Service "quests": which quests reward an item, for other modules (the wardrobe's sources).
   Rewarding(itemID) -> { { id, name, level, faction = "alliance" | "horde" | nil, choice, done }, ... }
                        lowest level first; nil when no quest rewards it. done = already turned in.
-  ForInstance(mapID) -> { { id, name, level, minLevel, state, progress }, ... } | nil (no quests known there):
-                       the quests of an instance (its area or objectives inside it) this character may do and
-                       has not turned in - state "ready" (in the log, done: turn it in), "active" (in the log),
-                       "open" (can be taken now), "later" (why = "level" | "quest": an earlier quest is missing); in that order,
-                       then by level. progress = the log's objective texts ("3/8 ...") for active quests.
+  ForInstance(mapID) -> { { id, name, level, minLevel, state, why, progress, step, steps }, ... } | nil (none known):
+                       the quests of an instance (its area or objectives inside it) this character may do; a chain
+                       of them (an earlier / next quest among them) is one entry, its step to do now (step / steps).
+                       state "ready" (in the log, done: turn it in), "active" (in the log), "open" (can be taken),
+                       "later" (why = "level" | "quest": an earlier quest is missing), "done" (turned in; a chain:
+                       all of it); in that order, then by level. progress = the log's objective texts ("3/8 ...").
   Open(id)   the browser at that quest
   PinGiver(id) -> notice text: our map pin on the quest giver (or that it has no known place)
 ]]
@@ -84,7 +85,7 @@ local function Objectives(id)
     return #out > 0 and out or nil
 end
 
-local ORDER = { ready = 1, active = 2, open = 3, later = 4 }
+local ORDER = { ready = 1, active = 2, open = 3, later = 4, done = 5 }
 local inInstance, source = {}, nil  -- area key -> quest IDs there, built once per quest data
 
 local function QuestsIn(key)
@@ -99,32 +100,78 @@ local function QuestsIn(key)
     return ids
 end
 
+local function Entry(id, q, level)
+    local state, minLevel, why = ns.Progress.State(id), q.requiredLevel or 1, nil
+    if state == "active" then
+        local api = C_QuestLog
+        state = api and ns.Read(api.IsComplete, id) == true and "ready" or "active"
+    elseif state ~= "done" then
+        local pre = DB.Prerequisites(id)
+        why = minLevel > level and "level" or not (DoneAll(pre.all) and DoneAny(pre.any)) and "quest" or nil
+        state = why and "later" or "open"
+    end
+    return { id = id, name = DB.Name(id), level = q.questLevel or minLevel, minLevel = minLevel, state = state,
+        why = why, progress = (state == "active" or state == "ready") and Objectives(id) or nil }
+end
+
+-- the instance's quests joined into chains (an earlier / next quest among them), each chain in its order
+local function Chains(ids)
+    local inSet, prev = {}, {}
+    for _, id in ipairs(ids) do inSet[id] = true end
+    for _, id in ipairs(ids) do
+        local q = ns.quests[id]
+        local nxt = q.nextQuestInChain
+        if nxt and inSet[nxt] and not prev[nxt] then prev[nxt] = id end
+        for _, pre in ipairs(q.preQuestSingle or {}) do
+            if inSet[pre] and not prev[id] and ns.quests[pre].nextQuestInChain ~= id then prev[id] = pre end
+        end
+    end
+    local nextOf = {}
+    for id, before in pairs(prev) do nextOf[before] = nextOf[before] or id end
+    local chains, seen = {}, {}
+    for _, id in ipairs(ids) do
+        if not prev[id] and not seen[id] then
+            local chain, cur = {}, id
+            while cur and not seen[cur] do
+                seen[cur] = true
+                chain[#chain + 1] = cur
+                cur = nextOf[cur]
+            end
+            chains[#chains + 1] = chain
+        end
+    end
+    for _, id in ipairs(ids) do  -- a loop without a start
+        if not seen[id] then
+            seen[id] = true
+            chains[#chains + 1] = { id }
+        end
+    end
+    return chains
+end
+
 local function ForInstance(mapID)
     local area = ns.instanceAreas and ns.instanceAreas[mapID]
     if not area then return nil end
     local key, side = "area:" .. area, Faction()
     local level = ns.Read(UnitLevel, "player")
     level = type(level) == "number" and level or 0
-    local out = {}
+    local ids = {}
     for _, id in ipairs(QuestsIn(key)) do
         local q = ns.quests[id]
         local other = DB.Faction(id)
-        if (not other or not side or other == side) and ns.Track.Allowed(id) and not Excluded(q) then
-            local state = ns.Progress.State(id)
-            if state ~= "done" then
-                local minLevel, why = q.requiredLevel or 1, nil
-                if state == "active" then
-                    local api = C_QuestLog
-                    state = api and ns.Read(api.IsComplete, id) == true and "ready" or "active"
-                else
-                    local pre = DB.Prerequisites(id)
-                    why = minLevel > level and "level" or not (DoneAll(pre.all) and DoneAny(pre.any)) and "quest" or nil
-                    state = why and "later" or "open"
-                end
-                out[#out + 1] = { id = id, name = DB.Name(id), level = q.questLevel or minLevel, minLevel = minLevel,
-                    state = state, why = why, progress = (state == "active" or state == "ready") and Objectives(id) or nil }
-            end
+        if (not other or not side or other == side) and ns.Track.Allowed(id) and not Excluded(q) then ids[#ids + 1] = id end
+    end
+    table.sort(ids)
+    local out = {}
+    for _, chain in ipairs(Chains(ids)) do
+        local shown, step = nil, nil
+        for k, id in ipairs(chain) do  -- the step to do now: the first not turned in, else the last
+            local e = Entry(id, ns.quests[id], level)
+            shown, step = e, k
+            if e.state ~= "done" then break end
         end
+        if #chain > 1 then shown.step, shown.steps = step, #chain end
+        out[#out + 1] = shown
     end
     table.sort(out, function(a, b)
         if a.state ~= b.state then return ORDER[a.state] < ORDER[b.state] end

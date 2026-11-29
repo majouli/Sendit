@@ -103,11 +103,11 @@ local function View()
     local ok, model = pcall(CreateFrame, "PlayerModel", nil, view)
     if ok and model then
         model:SetPoint("TOPLEFT", 6, -6)
-        model:SetPoint("BOTTOMRIGHT", -6, 26)
         view.model = model
     end
     view.name = T.Text(view, "label", "accent")
-    view.name:SetPoint("BOTTOM", 0, 8)
+    view.hint = T.Text(view, "caption", "textMuted")
+    view.hint:SetPoint("BOTTOM", 0, 7)
     view.facing = 0
     view:SetScript("OnUpdate", function(self, elapsed)
         if not self.model then return end
@@ -118,9 +118,17 @@ local function View()
     return view
 end
 
-function Art.ShowModel(owner, boss)
+-- opts: { small = a compact card, hint = a line under the name }
+function Art.ShowModel(owner, boss, opts)
+    opts = opts or {}
     local v = View()
     if not v.model or not Load(v.model, boss) then return end
+    local hint = opts.hint or ""
+    v:SetSize(opts.small and 150 or 240, (opts.small and 170 or 280) + (hint ~= "" and 14 or 0))
+    v.model:SetPoint("BOTTOMRIGHT", -6, hint ~= "" and 40 or 26)
+    v.name:ClearAllPoints()
+    v.name:SetPoint("BOTTOM", 0, hint ~= "" and 22 or 8)
+    v.hint:SetText(hint)
     v.name:SetText(ns.Database.BossName(boss))
     v:ClearAllPoints()
     v:SetPoint("RIGHT", owner, "LEFT", -10, 0)
@@ -128,4 +136,9 @@ function Art.ShowModel(owner, boss)
     v:Show()
 end
 
-function Art.HideModel() if view then view:Hide() end end
+-- hidden it lets go of its owner: anchored on, the owner's frames could no longer move (their anchors would join)
+function Art.HideModel()
+    if not view then return end
+    view:Hide()
+    view:ClearAllPoints()
+end

@@ -2,9 +2,9 @@
   Window: the map window - instances on the left (yours marked), the map with its levels on the right.
   Window.Open([id]) the instance you are in, else the last one shown / Toggle() / Hide() / Shown()
   Window.ShowBoss(npc) the boss and its loot beside the map
-  Looks (Catalog.Look, profile mapStyle): the rooms in the drawn look (default) or as pictures (levels, level
-  changes, the portal, the player's room tinted), or the client's own drawn map (its floors in the level
-  column; raids without room data always).
+  Looks (Catalog.Look, profile mapStyle, also switched in the header): the rooms in the drawn look (default)
+  or as pictures (levels, level changes, the portal, the player's room tinted), or the client's own drawn map
+  (its floors in the level column; raids without room data always).
   Inside the instance shown: the player's arrow (Tracker), the level / floor following the player when it
   changes. The way to the goal (Nav, RouteLine); a shift-click on the room map sets the goal there.
   Window.Tracking() -> on
@@ -110,6 +110,7 @@ local function Show(id)
     current = id
     ns.module.db.last = id
     boss:Close()
+    frame.noArt:SetShown(not ns.Art.Has(id))
     run:ShowFor(id)
     follow, lastLevel, room = true, nil, nil
     if player then player:Hide() end
@@ -265,6 +266,36 @@ local function Create()
     end)
     frame.world:SetPoint("RIGHT", frame.compact, "LEFT", -8, 0)
     frame.world:SetFrameLevel(drag:GetFrameLevel() + 5)
+    -- the map style, switched right here (the same setting as on the Maps page)
+    frame.style = W.Segmented(frame, { { "drawn", Sendit.Locale.Text(L, "styleDrawn") },
+        { "blizzard", Sendit.Locale.Text(L, "styleBlizzard") }, { "rooms", Sendit.Locale.Text(L, "styleRooms") } },
+        function() return ns.Catalog.Style() end,
+        function(v)
+            ns.module.profile.mapStyle = v
+            Sendit.SettingsChanged()
+        end)
+    frame.style:SetPoint("RIGHT", frame.world, "LEFT", -12, 0)
+    frame.style:SetFrameLevel(drag:GetFrameLevel() + 5)
+    -- Blizzard drew no map of this instance: a small gold "!" on its style button says so
+    local blizzard = frame.style.buttons[2]
+    frame.noArt = CreateFrame("Frame", nil, blizzard)
+    frame.noArt:SetSize(14, 14)
+    frame.noArt:SetPoint("CENTER", blizzard, "TOPRIGHT", -3, -3)
+    frame.noArt:SetFrameLevel(blizzard:GetFrameLevel() + 3)
+    T.Circle(frame.noArt, "warning", 14, "ARTWORK"):SetPoint("CENTER")
+    local mark = T.Text(frame.noArt, "caption", "onAccent", "OVERLAY")
+    T.NoShadow(mark)
+    mark:SetPoint("CENTER", 0, 0)
+    mark:SetText("!")
+    frame.noArt:Hide()
+    blizzard:HookScript("OnEnter", function(self)
+        if not frame.noArt:IsShown() then return end
+        GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+        GameTooltip:SetText(L.noBlizzard, T.Color("warning"))
+        GameTooltip:AddLine(L.noBlizzardTip, 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    blizzard:HookScript("OnLeave", function() GameTooltip:Hide() end)
     close:SetFrameLevel(drag:GetFrameLevel() + 5)
     frame.compact.on = T.Fill(frame.compact, "accent", "ARTWORK")
     frame.compact.on:SetPoint("BOTTOMLEFT", 1, 1)
@@ -414,6 +445,7 @@ function Window.Refresh()
         frame.compact.on:SetShown(ns.module.profile.overlay == true)  -- the compact map's switch state
         frame.compact:Refresh()  -- labels follow a language switch
         frame.world:Refresh()
+        frame.style:Refresh()  -- also a style chosen on the Maps page
         frame.fadeColor()
     end
     if not Window.Shown() then return end

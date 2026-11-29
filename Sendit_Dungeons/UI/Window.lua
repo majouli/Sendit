@@ -250,7 +250,7 @@ end
 function Window:Open(text)
     if ns.disabled then return end
     if not frame then Create() end
-    frame:Show()
+    frame:Front()
     if text and text ~= "" then
         frame.search:SetText(text)
         self:Search(text)

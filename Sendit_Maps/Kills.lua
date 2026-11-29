@@ -11,10 +11,15 @@
   - looting a boss (the loot's source is its corpse: GetLootSourceInfo) - works solo, where the lock keeps
     nothing and not every boss fight sends an encounter.
   Not used: the combat log and its death chat lines (forbidden to addons in this client).
-  A run ends when the instance is reset (the client's reset message), the player stayed out longer than
-  EMPTY_RESET (the client resets an empty instance by then), or a creature of another copy of the instance
-  shows (the copy's ID in its GUID: target, mouseover, name plates; run.uid). A run without run.uid but
-  with kills (kept from before run.uid existed) counts as another copy.
+  A run ends when
+  - the instance is reset: the client's reset message (in a group only the one who resets gets it), or on
+    entering the lock lists the bosses with none killed;
+  - a boss of the run is pulled again (ENCOUNTER_START): another copy;
+  - the player comes back into a run with every boss down (RunStats' run.ended);
+  - the player stayed out longer than EMPTY_RESET (the client resets an empty instance by then; also checked
+    while the map shows it from outside); a run left unseen (logout, crash) ends on entering anywhere else;
+  - a creature of another copy shows (the copy's ID in its GUID - secret in Forever dungeons; run.uid). A run
+    without run.uid but with kills (kept from before run.uid existed) counts as another copy.
   Kills.Killed(id, enc, npc) -> true | nil;  Kills.OnChange(fn);  Kills.Report() -> lines (/maps probe kills)
   Kills.Current() -> instance map ID, its run (the record other run data may join) | nil outside
   Kills.Peek(id) -> that instance's run | nil
@@ -54,10 +59,21 @@ function Kills.Current()
     return inside, Run(inside)
 end
 
-function Kills.Peek(id) return id and Store()[id] end
+-- a run of an instance the player is not in: over once the client has reset the empty instance
+local function Live(id)
+    local store = Store()
+    local run = id and store[id]
+    if run and id ~= inside and run.left and time() - run.left > EMPTY_RESET then
+        store[id] = nil
+        return nil
+    end
+    return run
+end
+
+function Kills.Peek(id) return Live(id) end
 
 function Kills.Killed(id, enc, npc)
-    local run = id and Store()[id]
+    local run = Live(id)
     if not run then return nil end
     if enc and enc ~= 0 and run.encs and run.encs[enc] then return true end
     if npc and run.npcs and run.npcs[npc] then return true end
@@ -72,13 +88,21 @@ local function Mark(npc, enc)
     if changed then Changed() end
 end
 
--- the client's own record of this instance's killed bosses (by name)
-local function Sync()
+-- the client's own record of this instance's killed bosses (by name). On entering, a record that lists the
+-- bosses with none killed while the run has kills: a fresh copy (a reset the player did not do) - a new run
+local function Sync(entering)
     local lock, encounter = _G["GetInstanceLockTimeRemaining"], _G["GetInstanceLockTimeRemainingEncounter"]
     local svc = Sendit.Service("dungeons")
     if not (inside and lock and encounter and svc and svc.BossByName) then return end
-    local ok, _, _, total = pcall(lock)
+    local ok, _, _, total, done = pcall(lock)
     if not ok or not Plain(total) or type(total) ~= "number" then return end
+    local run = Store()[inside]
+    if entering and total > 0 and Plain(done) and done == 0 and run
+        and (next(run.encs or {}) or next(run.npcs or {})) then
+        Store()[inside] = nil
+        Run(inside)
+        Changed()
+    end
     for i = 1, total do
         local ok2, name, _, killed = pcall(encounter, i)
         if ok2 and Plain(name) and killed == true then
@@ -167,7 +191,7 @@ local function DeadUnit(unit)
 end
 
 local events = CreateFrame("Frame")
-for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "ENCOUNTER_END", "BOSS_KILL", "CHAT_MSG_SYSTEM", "LOOT_OPENED",
+for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "ENCOUNTER_START", "ENCOUNTER_END", "BOSS_KILL", "CHAT_MSG_SYSTEM", "LOOT_OPENED",
     "PLAYER_TARGET_CHANGED", "PLAYER_REGEN_ENABLED", "UPDATE_MOUSEOVER_UNIT", "NAME_PLATE_UNIT_ADDED" }) do
     events:RegisterEvent(e)
 end
@@ -176,12 +200,24 @@ events:SetScript("OnEvent", function(_, event, a, b, _, _, success)
     if event == "PLAYER_ENTERING_WORLD" then
         local here = ns.Catalog.Here()
         if inside and inside ~= here and store[inside] then store[inside].left = time() end
+        for id, kept in pairs(store) do  -- left unseen (logout, crash): when is unknown, the run is over
+            if id ~= here and type(kept) == "table" and not kept.left then store[id] = nil end
+        end
         inside = here
         local run = here and store[here]
-        if run and run.left and time() - run.left > EMPTY_RESET then store[here] = nil end
+        if run and run.left and (time() - run.left > EMPTY_RESET or run.ended) then store[here] = nil end
         if here and store[here] then store[here].left = nil end
-        C_Timer.After(SYNC_DELAY, Sync)
+        C_Timer.After(SYNC_DELAY, function() Sync(true) end)
         Changed()
+    elseif event == "ENCOUNTER_START" then  -- a boss of this run pulled again: another copy
+        local run = inside and Store()[inside]
+        local svc = Sendit.Service("dungeons")
+        local npc = Plain(b) and svc and svc.BossByName and svc.BossByName(inside, b)
+        if run and ((Plain(a) and a ~= 0 and run.encs[a]) or (npc and run.npcs[npc])) then
+            store[inside] = nil
+            Run(inside)
+            Changed()
+        end
     elseif event == "LOOT_OPENED" then
         Looted()
     elseif event == "ENCOUNTER_END" then

@@ -1,0 +1,161 @@
+--[[
+  RunLoot: the run panel's loot part - every boss of the instance (round portrait - its turning 3D model on hover
+  - and name) with its drops as a row of small icons (the "dungeons" service's Loot), then what drops anywhere; a
+  killed boss greyed; a click on a boss shows its panel, a shift-click the way to it. The cells (LootCells) show the quality and an upgrade's gain (Sendit Upgrade, rated in the
+  background); drop chance and gain in the tooltip.
+  RunLoot.Create(content) -> loot;  loot:Fill(id) -> item count;  loot:Place(y, width) -> height;  loot:Hide()
+]]
+local _, ns = ...
+local T = Sendit.Theme
+local L = ns.L
+local RunLoot = {}
+ns.RunLoot = RunLoot
+
+local CELL, GAP, CAPTION, FACE, SPACE = 32, 4, 28, 22, 18  -- SPACE: between two bosses, a hairline in it
+local MASK = "Interface\\CHARACTERFRAME\\TempPortraitAlphaMask"
+local SKULL = "Interface\\TargetingFrame\\UI-TargetingFrame-Skull"
+local BAG = "Interface\\Icons\\INV_Misc_Bag_10"
+
+-- a boss's head line: portrait in a gold ring, name; hovering the portrait shows the boss's 3D model
+local function Head(parent)
+    local h = CreateFrame("Button", nil, parent)
+    h:SetHeight(CAPTION - 4)
+    h.hover = T.Fill(h, "hover", "BACKGROUND")
+    h.hover:SetAllPoints()
+    h.hover:Hide()
+    h.ring = T.Circle(h, "accent", FACE + 2, "BACKGROUND")
+    h.ring:SetPoint("LEFT", 0, 0)
+    h.face = h:CreateTexture(nil, "ARTWORK")
+    h.face:SetSize(FACE, FACE)
+    h.face:SetPoint("CENTER", h.ring)
+    pcall(h.face.SetMask, h.face, MASK)
+    h.name = T.Text(h, "small", "text")
+    h.name:SetPoint("LEFT", h.ring, "RIGHT", 7, 0)
+    h.name:SetPoint("RIGHT")
+    h.name:SetJustifyH("LEFT")
+    h:SetScript("OnEnter", function(self)
+        if not self.bossNpc then return end
+        self.hover:Show()
+        local svc = Sendit.Service("dungeons")
+        if svc and svc.ShowModel then
+            svc.ShowModel(self, self.bossNpc, { small = true, hint = ns.maps[self.mapId] and L.routeTip or nil })
+        end
+    end)
+    h:SetScript("OnLeave", function(self)
+        self.hover:Hide()
+        local svc = Sendit.Service("dungeons")
+        if svc and svc.HideModel then svc.HideModel() end
+    end)
+    -- a click shows the boss and its loot beside the map, a shift-click the way to it (as its pin on the map)
+    h:SetScript("OnClick", function(self)
+        if not self.bossNpc then return end
+        if IsShiftKeyDown() then return ns.Nav.ToBoss(self.mapId, self.bossNpc) end
+        ns.Window.ShowBoss(self.bossNpc)
+    end)
+    return h
+end
+
+local Methods = {}
+
+function Methods:Fill(id)
+    local svc = Sendit.Service("dungeons")
+    self.id = id
+    self.groups = (svc and svc.Loot and id and svc.Loot(id)) or {}
+    local n, ids = 0, {}
+    local dungeons = Sendit.Service("dungeons")
+    for g, group in ipairs(self.groups) do
+        local cap = self.captions[g] or Head(self.content)
+        self.captions[g] = cap
+        cap.name:SetText(group.name or "")
+        cap.bossNpc, cap.mapId = not group.anywhere and group.npc or nil, id
+        local info = cap.bossNpc and dungeons and dungeons.Boss and dungeons.Boss(cap.bossNpc)
+        local fn = _G["SetPortraitTextureFromCreatureDisplayID"]
+        if group.anywhere then
+            cap.face:SetTexture(BAG)
+        elseif not (fn and info and (info.display or 0) > 0 and pcall(fn, cap.face, info.display)) then
+            cap.face:SetTexture(SKULL)
+        end
+        for _, drop in ipairs(group.loot) do
+            n = n + 1
+            local cell = self.cells[n] or ns.LootCells.Create(self.content, CELL, true)
+            self.cells[n] = cell
+            cell:SetItem(drop[1], drop[2])
+            cell.group = g
+            ids[#ids + 1] = drop[1]
+        end
+    end
+    self.count = n
+    for g = #self.groups + 1, #self.captions do self.captions[g]:Hide() end
+    for g, r in pairs(self.rules) do if g > #self.groups then r:Hide() end end
+    for i = n + 1, #self.cells do self.cells[i]:Hide() end
+    if self.ratings then
+        self.ratings.Stop()
+        if #ids > 0 and ns.LootCells.Wanted() then
+            self.ratings.Start(ids, function() self:Paint() end, function() self:Paint() end)
+        end
+    end
+    self:Paint()
+    return n
+end
+
+function Methods:Paint()
+    for i = 1, self.count or 0 do self.cells[i]:Paint(self.ratings) end
+    for g, group in ipairs(self.groups or {}) do
+        local cap = self.captions[g]
+        local dead = group.npc and not group.anywhere and self.id and ns.Kills.Killed(self.id, nil, group.npc) or false
+        T.Paint(cap.name, dead and "textMuted" or "text")
+        cap.face:SetDesaturated(dead)
+        T.Paint(cap.ring, dead and "border" or (group.anywhere and "border" or "accent"))
+    end
+end
+
+function Methods:Place(y, width)
+    local perRow = math.max(1, math.floor((width + GAP) / (CELL + GAP)))
+    local top, n = y, 0
+    for g, group in ipairs(self.groups or {}) do
+        local cap = self.captions[g]
+        local rule = self.rules[g]
+        if g > 1 then  -- a hairline from the portrait's edge, fading out to the right
+            rule = rule or T.Fill(self.content, "divider", "ARTWORK")
+            self.rules[g] = rule
+            rule:SetHeight(1)
+            rule:SetPoint("TOPLEFT", FACE + 10, -(y + SPACE / 2 - 4))
+            rule:SetPoint("RIGHT")
+            rule:Show()
+            y = y + SPACE
+        elseif rule then
+            rule:Hide()
+        end
+        cap:SetPoint("TOPLEFT", 0, -y)
+        cap:SetPoint("RIGHT")
+        cap:Show()
+        y = y + CAPTION
+        for k = 1, #group.loot do
+            n = n + 1
+            local cell = self.cells[n]
+            local col, row = (k - 1) % perRow, math.floor((k - 1) / perRow)
+            cell:SetPoint("TOPLEFT", col * (CELL + GAP), -(y + row * (CELL + GAP)))
+            cell:Show()
+        end
+        y = y + math.ceil(#group.loot / perRow) * (CELL + GAP) - GAP
+    end
+    return y - top
+end
+
+function Methods:Hide()
+    for _, r in pairs(self.rules) do r:Hide() end
+    for _, c in ipairs(self.captions) do c:Hide() end
+    for _, c in ipairs(self.cells) do c:Hide() end
+    if self.ratings then self.ratings.Stop() end
+end
+
+function RunLoot.Create(content)
+    local loot = { content = content, captions = {}, cells = {}, rules = {}, groups = {}, count = 0,
+        ratings = Sendit.ItemRatings and Sendit.ItemRatings.New() }
+    for name, fn in pairs(Methods) do loot[name] = fn end
+    local events = CreateFrame("Frame", nil, content)
+    events:RegisterEvent("GET_ITEM_INFO_RECEIVED")
+    events:SetScript("OnEvent", function() if content:IsVisible() then loot:Paint() end end)
+    ns.Kills.OnChange(function() if content:IsVisible() then loot:Paint() end end)
+    return loot
+end
