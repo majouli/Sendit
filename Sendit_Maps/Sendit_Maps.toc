@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: Sendit: Maps
 ## Notes: Maps of every dungeon and raid, level by level, with the bosses. The map key opens it inside an instance. Part of the Sendit suite.
-## Version: 1.1.0
+## Version: 1.2.0
 ## X-License: GPL-3.0
 ## X-Curse-Project-ID: 1836843
 ## IconTexture: Interface\Icons\INV_Misc_Map_01
@@ -11,6 +11,7 @@
 Locale.lua
 Init.lua
 Data\Maps.lua
+Data\Walk.lua
 Data\Anchors.lua
 Data\Bosses.lua
 Data\Art.lua
@@ -27,6 +28,9 @@ Motion.lua
 Camera.lua
 Position.lua
 Tracker.lua
+Route.lua
+Nav.lua
+RouteLine.lua
 Kills.lua
 Window.lua
 Overlay.lua

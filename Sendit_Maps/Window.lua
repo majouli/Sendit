@@ -6,7 +6,8 @@
   changes, the portal, the player's room tinted), or the client's own drawn map (its floors in the level
   column; raids without room data always).
   Inside the instance shown: the player's arrow (Tracker), the level / floor following the player when it
-  changes. Window.Tracking() -> on
+  changes. The way to the goal (Nav, RouteLine); a shift-click on the room map sets the goal there.
+  Window.Tracking() -> on
   Window.Refresh() after a settings or language change.  Account: ns.module.db.window (point); a fixed size.
 ]]
 local _, ns = ...
@@ -18,7 +19,7 @@ ns.Window = Window
 local WIDTH, HEIGHT = 1040, 680
 local HEADER, PAD, SIDE, ROW = 64, 16, 230, 26
 
-local frame, canvas, rooms, drawn, view, marks, levels, boss, player
+local frame, canvas, rooms, drawn, view, marks, levels, boss, player, route
 local mode  -- "art" | "rooms" for the map shown
 local FLOOR = { 0.85, 0.72, 0.45 }  -- the level column's stripe for a drawn map's floors
 local PARCHMENT = { 0.62, 0.5, 0.33 }  -- the ground under the drawn look
@@ -41,6 +42,20 @@ local function Floors(n)  -- the level column's model of n drawn floors
     return floorLevels[n]
 end
 
+-- the way to the goal on the level / floor shown
+local function DrawRoute()
+    local way = current and ns.Nav.Way(current)
+    if not way then return route:Hide() end
+    route:Show(way, function(p)
+        if mode == "art" then
+            local f, x, y = ns.Art.FromRooms(current, p[2], p[3], p[1])
+            if f == level then return x, y, true end
+        else
+            return p[2], p[3], level == 0 or p[1] == level
+        end
+    end)
+end
+
 local function SetLevel(value)
     if value ~= level and canvas.fade then canvas.fade:Restart() end  -- a new level blends in
     level = value
@@ -53,11 +68,12 @@ local function SetLevel(value)
         end
         marks:ShowArt(current, level)
         levels:Set(Floors(#floors), level, lastLevel, true)
-        return
+        return DrawRoute()
     end
     canvas:Paint(level, Profile().others ~= false, room)
     marks:Show(current, ns.maps[current], level, SetLevel)
     levels:Set(ns.maps[current], level, lastLevel)
+    DrawRoute()
 end
 
 -- the header: the instance's loading screen behind the title, fading into the window
@@ -299,6 +315,12 @@ local function Create()
     view = ns.View.Create(frame.viewport, canvas)
     marks = ns.Marks.Create(view)
     player = ns.Arrow.Create(view)
+    route = ns.RouteLine.Create(view)
+    view.onShiftClick = function(x, y)  -- a spot of the room map becomes the goal
+        if mode ~= "rooms" or not ns.maps[current] then return end
+        local prefer = level ~= 0 and level or lastLevel
+        ns.Nav.Set(current, ns.Nav.LevelAt(current, x, y, prefer), x, y)
+    end
     frame:SetScript("OnShow", function() ns.Tracker.Want("window", true) end)
     frame:SetScript("OnHide", function() ns.Tracker.Want("window", false) end)
     frame.viewport:SetScript("OnSizeChanged", function() if view.canvas.map then view:Apply() end end)
@@ -379,6 +401,8 @@ function Window.Shown() return frame ~= nil and frame:IsShown() end
 function Window.Refresh()
     if frame then
         frame.compact.on:SetShown(ns.module.profile.overlay == true)  -- the compact map's switch state
+        frame.compact:Refresh()  -- labels follow a language switch
+        frame.world:Refresh()
         frame.fadeColor()
     end
     if not Window.Shown() then return end
@@ -393,5 +417,6 @@ function Window.Refresh()
 end
 
 Sendit.OnSettingsChanged(function() Window.Refresh() end)
+ns.Nav.OnChange(function() if Window.Shown() then DrawRoute() end end)
 ns.Kills.OnChange(function() if Window.Shown() and current then SetLevel(level) end end)  -- cross out the dead
 

@@ -41,7 +41,7 @@ local function Attach()
     local holder = CreateFrame("Frame", "SenditQuestsQuestLogEntry", parent)
     holder:SetPoint("TOPLEFT", parent, "BOTTOMLEFT", 4, -4)
     Sendit.ownFrames[holder] = true
-    local b = Sendit.Widgets.Button(holder, "Sendit · " .. ns.L.chain, function()
+    local b = Sendit.Widgets.Button(holder, function() return "Sendit · " .. ns.L.chain end, function()
         ns.Window:OpenQuest(lastSelection or ns.Progress.Selected())
     end)
     b:SetPoint("TOPLEFT")

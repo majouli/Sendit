@@ -209,9 +209,9 @@ local function Build(frame)
     searchBox:SetPoint("TOPLEFT", SIZE.pad, -20)
     searchBox:SetWidth(220)
 
-    local rescan = W.Button(frame, L.RESCAN, function() ns:Rescan() end)
+    local rescan = W.Button(frame, Sendit.Locale.Text(L, "RESCAN"), function() ns:Rescan() end)
     rescan:SetPoint("TOPRIGHT", -SIZE.pad, -20)
-    local onScreen = W.Button(frame, L.SHOW_ON_SCREEN, function() ns.Overlay:Show() end, "primary")
+    local onScreen = W.Button(frame, Sendit.Locale.Text(L, "SHOW_ON_SCREEN"), function() ns.Overlay:Show() end, "primary")
     onScreen:SetPoint("RIGHT", rescan, "LEFT", -8, 0)
 
     local list = CreateFrame("Frame", nil, frame)

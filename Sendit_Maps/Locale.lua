@@ -24,6 +24,7 @@ ns.L = Sendit.Locale.New({
         style = "Map style", styleDesc = "Drawn: the real rooms in the classic map look. Blizzard: the original dungeon maps (not every one is true to scale). Rooms: the rooms as seen from above.", styleDrawn = "Drawn", styleRooms = "Rooms",
         killed = "Killed in this run",
         styleBlizzard = "Blizzard",
+        routeTip = "Shift-click: the way there", goal = "Your goal", goalLeft = "%d yards to go", goalTip = "Click: drop the way. Shift-click a boss or a spot of the map for a new goal.",
     },
     deDE = {
         title = "Karten", subtitle = "Jeder Dungeon und Schlachtzug, Ebene für Ebene",
@@ -46,6 +47,7 @@ ns.L = Sendit.Locale.New({
         style = "Kartenstil", styleDesc = "Gezeichnet: die echten Räume im Stil der klassischen Karten. Blizzard: die Originalkarten (nicht jede ist maßstabsgetreu). Räume: die Räume von oben.", styleDrawn = "Gezeichnet", styleRooms = "Räume",
         killed = "In diesem Lauf getötet",
         styleBlizzard = "Blizzard",
+        routeTip = "Shift-Klick: der Weg dorthin", goal = "Dein Ziel", goalLeft = "Noch %d Meter", goalTip = "Klick: Weg entfernen. Shift-Klick auf einen Boss oder eine Stelle der Karte setzt ein neues Ziel.",
     },
     frFR = {
         title = "Cartes", subtitle = "Chaque donjon et raid, niveau par niveau",
@@ -68,6 +70,7 @@ ns.L = Sendit.Locale.New({
         style = "Style de carte", styleDesc = "Dessinée : les vraies salles dans le style des cartes classiques. Blizzard : les cartes d'origine (pas toutes à l'échelle). Salles : les salles vues du dessus.", styleDrawn = "Dessinée", styleRooms = "Salles",
         killed = "Tué pendant ce passage",
         styleBlizzard = "Blizzard",
+        routeTip = "Maj-clic : le chemin jusque-là", goal = "Votre destination", goalLeft = "Encore %d mètres", goalTip = "Clic : retirer le chemin. Maj-clic sur un boss ou un endroit de la carte pour une nouvelle destination.",
     },
     esES = {
         title = "Mapas", subtitle = "Cada mazmorra y banda, nivel a nivel",
@@ -90,6 +93,7 @@ ns.L = Sendit.Locale.New({
         style = "Estilo del mapa", styleDesc = "Dibujado: las salas reales al estilo de los mapas clásicos. Blizzard: los mapas originales (no todos a escala). Salas: las salas vistas desde arriba.", styleDrawn = "Dibujado", styleRooms = "Salas",
         killed = "Muerto en esta incursión",
         styleBlizzard = "Blizzard",
+        routeTip = "Mayús-clic: el camino hasta allí", goal = "Tu destino", goalLeft = "Faltan %d metros", goalTip = "Clic: quitar el camino. Mayús-clic en un jefe o un punto del mapa para un nuevo destino.",
     },
     ruRU = {
         title = "Карты", subtitle = "Каждое подземелье и рейд, уровень за уровнем",
@@ -112,5 +116,6 @@ ns.L = Sendit.Locale.New({
         style = "Стиль карты", styleDesc = "Рисованная: настоящие залы в стиле классических карт. Blizzard: оригинальные карты (не все в масштабе). Залы: залы сверху.", styleDrawn = "Рисованная", styleRooms = "Залы",
         killed = "Убит в этом забеге",
         styleBlizzard = "Blizzard",
+        routeTip = "Shift-клик: путь туда", goal = "Ваша цель", goalLeft = "Осталось %d м", goalTip = "Клик: убрать путь. Shift-клик по боссу или точке карты задаёт новую цель.",
     },
 })

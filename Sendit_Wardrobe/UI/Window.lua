@@ -154,7 +154,7 @@ local function Footer(col)
     rule:SetPoint("TOPRIGHT")
     frame.saveLabel = T.Text(foot, "caption", "textMuted")
     frame.saveLabel:SetPoint("TOPLEFT", 0, -10)
-    local save = W.Button(foot, L.save, function()
+    local save = W.Button(foot, Sendit.Locale.Text(L, "save"), function()
         if not Outfit.Save(frame.name:GetText()) then frame.name:SetFocus() return end
         frame.name:ClearFocus()
         Window.Refresh(true)
@@ -164,11 +164,11 @@ local function Footer(col)
     frame.name:SetPoint("TOPLEFT", 0, -24)
     frame.name:SetPoint("RIGHT", save, "LEFT", -8, 0)
     frame.name:SetScript("OnEnterPressed", function() save:Click() end)
-    local gear = W.Button(foot, L.myGear, function() Outfit.FromEquipped() end)
+    local gear = W.Button(foot, Sendit.Locale.Text(L, "myGear"), function() Outfit.FromEquipped() end)
     gear:SetPoint("BOTTOMLEFT", 0, 0)
-    local undress = W.Button(foot, L.undress, function() Outfit.Empty() frame.name:SetText("") end)
+    local undress = W.Button(foot, Sendit.Locale.Text(L, "undress"), function() Outfit.Empty() frame.name:SetText("") end)
     undress:SetPoint("LEFT", gear, "RIGHT", 6, 0)
-    frame.delete = W.Button(foot, L.delete, function()
+    frame.delete = W.Button(foot, Sendit.Locale.Text(L, "delete"), function()
         for i, o in ipairs(Outfit.Saved()) do
             if o.name == Outfit.Name() then Outfit.Delete(i) break end
         end

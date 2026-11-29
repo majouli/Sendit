@@ -5,7 +5,9 @@
   view:Fit([x, y, w, h])   whole map, or that map rect          view:ZoomAt(factor) at the cursor
   view:Add(mark)           mark.mapX / mapY follow the map (dx / dy: a screen offset)   view:Apply()  after a change
   view:Place(mark)         only that mark (the player, every tick)
-  Mouse: wheel zooms, left drag pans, a right click fits the map.
+  view:AddLayer(layer)     layer:Layout() after every change (the route line)
+  Mouse: wheel zooms, left drag pans, a right click fits the map, a shift-click calls view.onShiftClick(x, y)
+  (map pixels) when set.
 ]]
 local _, ns = ...
 local View = {}
@@ -32,6 +34,7 @@ function Methods:Apply()
                 -(self.y + mark.mapY * self.zoom) - (mark.dy or 0))
         end
     end
+    for _, layer in ipairs(self.layers) do layer:Layout() end
 end
 
 function Methods:FitZoom()
@@ -76,6 +79,7 @@ function Methods:CenterOn(mx, my)
 end
 
 function Methods:Add(mark) self.marks[#self.marks + 1] = mark end
+function Methods:AddLayer(layer) self.layers[#self.layers + 1] = layer end
 
 function Methods:Place(mark)
     mark:ClearAllPoints()
@@ -84,7 +88,7 @@ function Methods:Place(mark)
 end
 
 function View.Create(viewport, canvas, fixed)
-    local view = { viewport = viewport, canvas = canvas, marks = {}, zoom = 1, x = 0, y = 0 }
+    local view = { viewport = viewport, canvas = canvas, marks = {}, layers = {}, zoom = 1, x = 0, y = 0 }
     for name, fn in pairs(Methods) do view[name] = fn end
     viewport:SetClipsChildren(true)
     if fixed then return view end
@@ -97,6 +101,9 @@ function View.Create(viewport, canvas, fixed)
         if not view.canvas.map then return end
         if button == "RightButton" then return view:Fit() end
         local cx, cy = view:Cursor()
+        if IsShiftKeyDown() and view.onShiftClick then
+            return view.onShiftClick((cx - view.x) / view.zoom, (cy - view.y) / view.zoom)
+        end
         view.drag = { cx = cx, cy = cy, x = view.x, y = view.y }
     end)
     viewport:SetScript("OnMouseUp", function() view.drag = nil end)

@@ -8,7 +8,7 @@ O:Register({
     key = "quests", module = ns.module, title = "Quests", subtitle = Tx("subtitle"),
     build = O.SettingsPage(function(Lay, content)
         Lay:Section("Quests")
-        Lay:Row(Tx("page"), Tx("pageDesc"), W.Button(content, ns.L.open, function()
+        Lay:Row(Tx("page"), Tx("pageDesc"), W.Button(content, Sendit.Locale.Text(ns.L, "open"), function()
             O:Hide()
             ns.Window:Open()
         end))

@@ -4,12 +4,17 @@
   left = time the player left } }). Any of these marks a boss:
   - the client's lock of the instance the player is in (GetInstanceLockTimeRemainingEncounter: killed
     bosses by name, also those killed before the addon ran), read on entering and after every kill;
-  - a won encounter (ENCOUNTER_END, BOSS_KILL);
+  - a won encounter (ENCOUNTER_END, BOSS_KILL), by its ID and by its name (bosses without an encounter ID
+    in the data);
+  - a dead boss as target or under the mouse (on targeting or hovering it, when combat ends and DEAD_LATE
+    seconds later - unit values can stay secret until then);
   - looting a boss (the loot's source is its corpse: GetLootSourceInfo) - works solo, where the lock keeps
     nothing and not every boss fight sends an encounter.
   Not used: the combat log and its death chat lines (forbidden to addons in this client).
-  A run ends when the instance is reset (the client's reset message) or the player stayed out longer than
-  EMPTY_RESET (the client resets an empty instance by then).
+  A run ends when the instance is reset (the client's reset message), the player stayed out longer than
+  EMPTY_RESET (the client resets an empty instance by then), or a creature of another copy of the instance
+  shows (the copy's ID in its GUID: target, mouseover, name plates; run.uid). A run kept from before
+  run.uid existed counts as another copy.
   Kills.Killed(id, enc, npc) -> true | nil;  Kills.OnChange(fn);  Kills.Report() -> lines (/maps probe kills)
 ]]
 local _, ns = ...
@@ -18,6 +23,7 @@ ns.Kills = Kills
 
 local EMPTY_RESET = 30 * 60  -- seconds
 local SYNC_DELAY = 2         -- seconds after entering: the lock is known by then
+local DEAD_LATE = 1.5        -- seconds after combat: the target checked once more
 
 local listeners = {}
 local inside  -- the instance map ID the player is in
@@ -94,6 +100,32 @@ local function NpcOf(guid)
     return tonumber(npc)
 end
 
+-- a creature's instance copy: map ID, copy ID (nil for anything else)
+local function CopyOf(guid)
+    if not (Plain(guid) and type(guid) == "string") then return nil end
+    local kind, map, uid = guid:match("^(%a+)%-%d+%-%d+%-(%d+)%-(%d+)%-")
+    if kind ~= "Creature" and kind ~= "Vehicle" then return nil end
+    return tonumber(map), uid
+end
+
+-- a unit of this instance names its copy: another copy than the run's starts a new run
+local function Seen(unit)
+    if not inside then return end
+    local ok, guid = pcall(UnitGUID, unit)
+    local map, uid = CopyOf(ok and guid)
+    if map ~= inside or not uid then return end
+    local store = Store()
+    local run = store[inside]
+    if run and run.uid == uid then return end
+    if run and (next(run.encs or {}) or next(run.npcs or {})) then
+        store[inside] = nil
+        run = Run(inside)
+        run.uid = uid
+        return Changed()
+    end
+    Run(inside).uid = uid
+end
+
 -- the loot window's sources: a boss's corpse marks the boss
 local function Looted()
     local count, source = _G["GetNumLootItems"], _G["GetLootSourceInfo"]
@@ -107,11 +139,30 @@ local function Looted()
     end
 end
 
+-- the won encounter's boss by its name
+local function Won(name)
+    local svc = Sendit.Service("dungeons")
+    local npc = inside and Plain(name) and svc and svc.BossByName and svc.BossByName(inside, name)
+    if npc then Mark(npc) end
+end
+
+-- the unit is a dead boss (unit values can be secret: then nothing)
+local function DeadUnit(unit)
+    local svc = Sendit.Service("dungeons")
+    if not (inside and svc and svc.Boss) then return end
+    local ok, dead = pcall(UnitIsDead, unit)
+    if not (ok and Plain(dead) and dead == true) then return end
+    local ok2, guid = pcall(UnitGUID, unit)
+    local npc = ok2 and NpcOf(guid)
+    if npc and svc.Boss(npc) then Mark(npc) end
+end
+
 local events = CreateFrame("Frame")
-for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "ENCOUNTER_END", "BOSS_KILL", "CHAT_MSG_SYSTEM", "LOOT_OPENED" }) do
+for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "ENCOUNTER_END", "BOSS_KILL", "CHAT_MSG_SYSTEM", "LOOT_OPENED",
+    "PLAYER_TARGET_CHANGED", "PLAYER_REGEN_ENABLED", "UPDATE_MOUSEOVER_UNIT", "NAME_PLATE_UNIT_ADDED" }) do
     events:RegisterEvent(e)
 end
-events:SetScript("OnEvent", function(_, event, a, _, _, _, success)
+events:SetScript("OnEvent", function(_, event, a, b, _, _, success)
     local store = Store()
     if event == "PLAYER_ENTERING_WORLD" then
         local here = ns.Catalog.Here()
@@ -125,11 +176,26 @@ events:SetScript("OnEvent", function(_, event, a, _, _, _, success)
     elseif event == "LOOT_OPENED" then
         Looted()
     elseif event == "ENCOUNTER_END" then
-        if Plain(a) and Plain(success) and success == 1 then Mark(nil, a) end
+        if Plain(a) and Plain(success) and success == 1 then
+            Mark(nil, a)
+            Won(b)
+        end
         C_Timer.After(SYNC_DELAY, Sync)
     elseif event == "BOSS_KILL" then
         if Plain(a) then Mark(nil, a) end
+        Won(b)
         C_Timer.After(SYNC_DELAY, Sync)
+    elseif event == "PLAYER_TARGET_CHANGED" then
+        Seen("target")
+        DeadUnit("target")
+    elseif event == "PLAYER_REGEN_ENABLED" then
+        DeadUnit("target")
+        C_Timer.After(DEAD_LATE, function() DeadUnit("target") end)
+    elseif event == "UPDATE_MOUSEOVER_UNIT" then
+        Seen("mouseover")
+        DeadUnit("mouseover")
+    elseif event == "NAME_PLATE_UNIT_ADDED" then
+        if Plain(a) and type(a) == "string" then Seen(a) end
     elseif event == "CHAT_MSG_SYSTEM" then
         local pattern = Patterns().reset
         if not (pattern and Plain(a) and type(a) == "string" and a:match(pattern)) then return end
@@ -158,6 +224,12 @@ function Kills.Report()
     local encs, npcs = {}, {}
     for k in pairs(run and run.encs or {}) do encs[#encs + 1] = k end
     for k in pairs(run and run.npcs or {}) do npcs[#npcs + 1] = k end
+    for _, unit in ipairs({ "target", "mouseover" }) do
+        local ok, dead = pcall(UnitIsDead, unit)
+        local ok2, guid = pcall(UnitGUID, unit)
+        out[#out + 1] = ("%s: dead=%s guid=%s"):format(unit, ok and (Plain(dead) and tostring(dead) or "secret") or "error",
+            ok2 and (Plain(guid) and tostring(guid) or "secret") or "error")
+    end
     out[#out + 1] = "marked encounters: " .. table.concat(encs, ", ") .. " | npcs: " .. table.concat(npcs, ", ")
     return out
 end

@@ -40,7 +40,7 @@ O:Register({
                 function() return ns.Settings.TargetDelta() end,
                 function(v) ns.Settings.Set("targetDelta", v ~= 0 and v or nil) end))
         Lay:Row(Tx("pageWindow"), Tx("pageWindowDesc"),
-            W.Button(c, L.pageOpen, function()
+            W.Button(c, Sendit.Locale.Text(L, "pageOpen"), function()
                 O:Hide()
                 ns.Window:Toggle()
             end))
@@ -52,7 +52,7 @@ O:Register({
         Lay:EndSection()
         Lay:Section(Tx("pageAuction"))
         Lay:Row(Tx("pageScan"), Tx("pageScanDesc"),
-            W.Button(c, L.pageOpen, function()
+            W.Button(c, Sendit.Locale.Text(L, "pageOpen"), function()
                 O:Hide()
                 ns.AuctionWindow.Open()
             end))

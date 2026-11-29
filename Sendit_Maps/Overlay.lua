@@ -1,6 +1,7 @@
 --[[
   Overlay: the compact map - a small see-through map of the instance you are in, centred on you, on your
-  level. Shown while the profile's "overlay" is on and you are inside an instance with a map.
+  level, with the way to the goal (Nav). Shown while the profile's "overlay" is on and you are inside an
+  instance with a map.
   Drag moves it, the wheel zooms, a click opens the map window. Account: overlay = { point, zoom }.
   Overlay.Refresh() / Overlay.Shown()
 ]]
@@ -12,7 +13,7 @@ ns.Overlay = Overlay
 local SIZE, MIN_ZOOM, MAX_ZOOM, STEP = 240, 0.4, 4, 1.2
 local ALPHA = 0.85
 
-local frame, rooms, drawn, view, marks, player
+local frame, rooms, drawn, view, marks, player, route
 local shown, level, room, art
 
 local function Store()
@@ -40,6 +41,7 @@ local function Create()
     view.zoom = db.zoom or 1.2
     marks = ns.Marks.Create(view)
     player = ns.Arrow.Create(view, function(x, y) view:CenterOn(x, y) end)  -- the map keeps you centred
+    route = ns.RouteLine.Create(view)
 
     W.Movable(frame, frame.viewport, { store = db, key = "point", default = { "TOPRIGHT", "TOPRIGHT", -24, -240 } })
     frame.viewport:EnableMouseWheel(true)
@@ -53,6 +55,20 @@ local function Create()
         frame.moved = nil
     end)
     frame.viewport:HookScript("OnDragStart", function() frame.moved = true end)
+end
+
+-- the way to the goal on the level / floor shown
+local function DrawRoute()
+    local way = shown and ns.Nav.Way(shown)
+    if not way then return route:Hide() end
+    route:Show(way, function(p)
+        if art then
+            local f, x, y = ns.Art.FromRooms(shown, p[2], p[3], p[1])
+            if f == level then return x, y, true end
+        else
+            return p[2], p[3], (level or 0) == 0 or p[1] == level
+        end
+    end)
 end
 
 -- the same look as the window (Catalog.Look)
@@ -78,6 +94,7 @@ local function Build(id)
     view:Fit()
     view.zoom = Store().zoom or 1.2
     view:Apply()
+    DrawRoute()
 end
 
 local function Track(s, id)
@@ -91,6 +108,7 @@ local function Track(s, id)
             level = floor
             drawn:Build(ns.Art.Floor(id, floor))
             marks:ShowArt(id, floor)
+            DrawRoute()
         end
         return player:Target(px, py, s.facing)
     end
@@ -103,7 +121,10 @@ local function Track(s, id)
         local moved = want ~= level
         level, room = want, s.room
         rooms:Paint(level, false, room)
-        if moved then marks:Show(id, ns.maps[id], level, function() end) end
+        if moved then
+            marks:Show(id, ns.maps[id], level, function() end)
+            DrawRoute()
+        end
     end
     player:Target(s.x, s.y, s.facing)
 end
@@ -112,6 +133,8 @@ ns.Kills.OnChange(function()  -- cross out the dead
     if not (frame and frame:IsShown() and shown) then return end
     if art then marks:ShowArt(shown, level or 1) else marks:Show(shown, ns.maps[shown], level or 0, function() end) end
 end)
+
+ns.Nav.OnChange(function() if frame and frame:IsShown() then DrawRoute() end end)
 
 function Overlay.Refresh()
     local here = ns.Catalog.Here()

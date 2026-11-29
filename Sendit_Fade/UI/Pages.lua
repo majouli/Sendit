@@ -59,7 +59,7 @@ Options:Register({
         Lay:Row(Tx("WALK"), Tx("WALK_DESC"), W.Switch(c, get, set))
         get, set = DB("cinemaServices")
         Lay:Row(Tx("SERVICES"), Tx("SERVICES_DESC"), W.Switch(c, get, set))
-        Lay:Row(Tx("PREVIEW"), Tx("PREVIEW_DESC"), W.Button(c, L.PREVIEW, function() ns.Cinema:Preview(8) end))
+        Lay:Row(Tx("PREVIEW"), Tx("PREVIEW_DESC"), W.Button(c, Sendit.Locale.Text(L, "PREVIEW"), function() ns.Cinema:Preview(8) end))
         Lay:EndSection()
 
         Lay:Section(Tx("INTERFACE"))

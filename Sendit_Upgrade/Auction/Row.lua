@@ -57,7 +57,7 @@ function Row.Create(parent)
     r.name:SetPoint("TOPLEFT", r.icon, "TOPRIGHT", 10, -1)
     r.meta = T.Text(r, "small", "textMuted")
     r.meta:SetPoint("BOTTOMLEFT", r.icon, "BOTTOMRIGHT", 10, 1)
-    r.buy = W.Button(r, AL.buy, function(self)
+    r.buy = W.Button(r, Sendit.Locale.Text(AL, "buy"), function(self)
         local c = self.c
         if not c then return end
         if c.buy == "ready" then Buy.Confirm(c) elseif not c.buy then Buy.Find(c) end

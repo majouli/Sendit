@@ -1,9 +1,13 @@
 --[[
   Marks: what sits on the map at screen size.
-  - level changes: a gold-rimmed disc in the target level's colour with its number (click: that level);
+  - level changes: a gold-rimmed disc in the target level's colour with its number (click: that level); one
+    closer than CROWD screen pixels to another stays hidden until zoomed in (doorways of open ruins);
   - the instance portal: a round portal emblem, nudged aside when a level change sits on it;
-  - bosses: round portraits from the "dungeons" service (rares silver). A click shows the boss and its loot
-    beside the map (ns.Window.ShowBoss); a boss the service does not know gets no pin.
+  - bosses: round portraits from the "dungeons" service (rares silver) with their number in the kill order
+    (the next living boss's number in gold) and their name where the screen has room (NAME_ROOM). Pins
+    overlapping on screen stand side by side; a level change on a pin moves beside it. A click shows the
+    boss and its loot beside the map (ns.Window.ShowBoss), a shift-click makes it the goal (ns.Nav); a boss
+    the service does not know gets no pin.
   A boss killed in this run (Kills) is greyed and crossed out.
   Marks.Create(view) -> marks;  marks:Show(id, map, level, onLevel(target)) on the room map;
   marks:ShowArt(id, floor) on the client's drawn map (bosses only)
@@ -15,6 +19,9 @@ local Marks = {}
 ns.Marks = Marks
 
 local LINK, PORTAL, PIN = 22, 26, 30
+local BADGE = 15
+local NAME_ROOM = 96  -- screen pixels to the next pin: room for the name
+local CROWD = 56  -- screen pixels: level changes closer than this to a shown one wait for more zoom
 local NEAR = 12  -- map pixels: a level change this close pushes the portal emblem aside
 local SKULL = "Interface\\TargetingFrame\\UI-TargetingFrame-Skull"
 local PORTAL_ICON = "Interface\\Icons\\Spell_Arcane_PortalDarnassus"
@@ -29,7 +36,10 @@ local function Tip(owner, title, ...)
     GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
     GameTooltip:SetText(title, T.Color("text"))
     local r, g, b = T.Color("textDim")
-    for i = 1, select("#", ...) do GameTooltip:AddLine((select(i, ...)), r, g, b, true) end
+    for i = 1, select("#", ...) do
+        local line = select(i, ...)
+        if line then GameTooltip:AddLine(line, r, g, b, true) end
+    end
     GameTooltip:Show()
 end
 
@@ -79,10 +89,21 @@ local function Pin(parent)
     pin.dead:SetPoint("CENTER")
     pin.dead:SetTexture("Interface\\RaidFrame\\ReadyCheck-NotReady")
     pin.dead:Hide()
+    pin.badge = T.Circle(pin, "onAccent", BADGE, "OVERLAY")
+    pin.badge:SetPoint("CENTER", pin, "BOTTOMRIGHT", -2, 2)
+    pin.number = T.Text(pin, "caption", "text", "OVERLAY")
+    pin.number:SetDrawLayer("OVERLAY", 7)
+    pin.number:SetPoint("CENTER", pin.badge, "CENTER", 0, 0)
+    pin.name = T.Text(pin, "small", "text", "OVERLAY")
+    pin.name:SetPoint("TOP", pin, "BOTTOM", 0, -3)
     pin:SetScript("OnEnter", function(self)
-        Tip(self, self.title, self.killed and L.killed or (self.rare and L.rare or L.boss), L.bossTip)
+        Tip(self, self.title, self.killed and L.killed or (self.rare and L.rare or L.boss), L.bossTip,
+            ns.maps[self.mapId] and L.routeTip or nil)
     end)
-    pin:SetScript("OnClick", function(self) ns.Window.ShowBoss(self.npc) end)
+    pin:SetScript("OnClick", function(self)
+        if IsShiftKeyDown() then return ns.Nav.ToBoss(self.mapId, self.npc) end
+        ns.Window.ShowBoss(self.npc)
+    end)
     return pin
 end
 
@@ -98,6 +119,35 @@ local function Dead(pin, id, info)
     pin.face:SetDesaturated(pin.killed == true)
     pin.dead:SetShown(pin.killed == true)
     pin:SetAlpha(pin.killed and 0.75 or 1)
+end
+
+local function Fill(pin, id, npc, info, x, y)
+    pin.mapX, pin.mapY = x, y
+    pin.title, pin.npc, pin.rare, pin.mapId = info.name, npc, info.rare, id
+    pin.order = not info.rare and info.boss or nil
+    Face(pin.face, info.display)
+    Dead(pin, id, info)
+    T.Paint(pin.ring, info.rare and "textDim" or "accent")
+    pin.name:SetText(info.name)
+    T.Paint(pin.name, pin.killed and "textMuted" or "text")
+    pin.badge:SetShown(pin.order ~= nil)
+    pin.number:SetText(pin.order or "")
+    pin:Show()
+end
+
+-- the next living boss in the kill order: its number in gold
+local function Next(pins, shown)
+    local first
+    for i = 1, shown do
+        local p = pins[i]
+        if p.order and not p.killed and (not first or p.order < first) then first = p.order end
+    end
+    for i = 1, shown do
+        local p = pins[i]
+        local next = p.order ~= nil and p.order == first
+        T.Paint(p.badge, next and "accent" or "onAccent")
+        T.Paint(p.number, next and "onAccent" or "text")
+    end
 end
 
 local Methods = {}
@@ -128,12 +178,16 @@ function Methods:Show(id, map, level, onLevel)
                 m.text:SetText(target)
                 m.title = (target > level and L.upTip or L.downTip):format(target)
                 m:SetScript("OnClick", function() onLevel(target) end)
+                m.wanted = true
                 m:Show()
                 links[#links + 1] = m
             end
         end
     end
-    for i = used + 1, #self.links do self.links[i]:Hide() end
+    for i = used + 1, #self.links do
+        self.links[i].wanted = nil
+        self.links[i]:Hide()
+    end
 
     used = 0
     for _, portal in ipairs(map.portals or {}) do
@@ -155,37 +209,21 @@ function Methods:Show(id, map, level, onLevel)
         local info = svc and svc.Boss and svc.Boss(b.npc)
         if info and (level == 0 or not b.levels or #b.levels == 0 or Has(b.levels, level)) then
             shown = shown + 1
-            local pin = self:Pool("pins", Pin, shown, 620)
-            pin.mapX, pin.mapY = b.x, b.y
-            pin.title, pin.npc, pin.rare = info.name, b.npc, info.rare
-            Face(pin.face, info.display)
-        Dead(pin, id, info)
-            Dead(pin, id, info)
-            T.Paint(pin.ring, info.rare and "textDim" or "accent")
-            pin:Show()
+            Fill(self:Pool("pins", Pin, shown, 620), id, b.npc, info, b.x, b.y)
         end
     end
     for i = shown + 1, #self.pins do self.pins[i]:Hide() end
+    Next(self.pins, shown)
     self.view:Apply()
-end
-
--- the height of the room a boss stands in (the room map's group under its pin), for the drawn map's floors
-local function PinHeight(map, b)
-    local want = b.levels and b.levels[1]
-    for _, g in ipairs(map.groups) do
-        local box = g.box
-        if box and g.z and b.x >= box[1] and b.x <= box[1] + box[3] and b.y >= box[2] and b.y <= box[2] + box[4]
-            and (not want or Has(g.levels, want)) then
-            return (g.z[1] + g.z[2]) / 2
-        end
-    end
-    return nil
 end
 
 -- the drawn map: only the bosses (stairs and the entrance are drawn on it) - at Blizzard's hand-set spot,
 -- else through the world (Art.Locate)
 function Methods:ShowArt(id, floor)
-    for _, m in ipairs(self.links) do m:Hide() end
+    for _, m in ipairs(self.links) do
+        m.wanted = nil
+        m:Hide()
+    end
     for _, m in ipairs(self.portals) do m:Hide() end
     local svc = Sendit.Service("dungeons")
     local shown, placed = 0, {}
@@ -194,30 +232,83 @@ function Methods:ShowArt(id, floor)
         if not info or placed[npc] then return end
         placed[npc] = true
         shown = shown + 1
-        local pin = self:Pool("pins", Pin, shown, 620)
-        pin.mapX, pin.mapY = px, py
-        pin.title, pin.npc, pin.rare = info.name, npc, info.rare
-        Face(pin.face, info.display)
-        Dead(pin, id, info)
-        T.Paint(pin.ring, info.rare and "textDim" or "accent")
-        pin:Show()
+        Fill(self:Pool("pins", Pin, shown, 620), id, npc, info, px, py)
     end
     for _, p in ipairs(ns.Art.Pins(id, floor)) do Put(p[1], p[2], p[3]) end
     local map = ns.maps[id]
     for _, b in ipairs(map and ns.bossPins[id] or {}) do
         if not placed[b.npc] then
-            local wx, wy = ns.Art.FromTiles(map, b.x, b.y)
-            local f, px, py
-            if wx then f, px, py = ns.Art.Locate(id, wx, wy, PinHeight(map, b)) end
+            local f, px, py = ns.Art.FromRooms(id, b.x, b.y, b.levels and b.levels[1])
             if f == floor then Put(b.npc, px, py) end
         end
     end
     for i = shown + 1, #self.pins do self.pins[i]:Hide() end
+    Next(self.pins, shown)
     self.view:Apply()
+end
+
+-- pins overlapping on screen: each group side by side, centred on its first pin
+local function Spread(pins, zoom)
+    local groups = {}
+    for _, p in ipairs(pins) do
+        if p:IsShown() then
+            local x, y = p.mapX * zoom, p.mapY * zoom
+            local home
+            for _, g in ipairs(groups) do
+                if math.abs(g.x - x) < PIN + 4 and math.abs(g.y - y) < PIN + 4 then home = g break end
+            end
+            if home then home[#home + 1] = p else groups[#groups + 1] = { p, x = x, y = y } end
+        end
+    end
+    for _, g in ipairs(groups) do
+        for i, p in ipairs(g) do
+            p.dx = g.x - p.mapX * zoom + (i - (#g + 1) / 2) * (PIN + 6)
+            p.dy = g.y - p.mapY * zoom
+        end
+    end
+end
+
+local function Near(list, x, y, room, skip)
+    for _, q in ipairs(list) do
+        if q ~= skip and (q.sx - x) ^ 2 + (q.sy - y) ^ 2 < room * room then return true end
+    end
+    return false
+end
+
+-- after every zoom or pan: pins apart, names where there is room, level changes far enough apart and off
+-- the pins
+function Methods:Layout()
+    local view, zoom = self.view, self.view.zoom
+    Spread(self.pins, zoom)
+    local pins = {}
+    for _, p in ipairs(self.pins) do
+        if p:IsShown() then
+            p.sx, p.sy = p.mapX * zoom + p.dx, p.mapY * zoom + p.dy
+            pins[#pins + 1] = p
+            view:Place(p)
+        end
+    end
+    for _, p in ipairs(pins) do p.name:SetShown(not Near(pins, p.sx, p.sy, NAME_ROOM, p)) end
+    local kept = {}
+    for _, m in ipairs(self.links) do
+        local show = m.wanted or false
+        m.dx, m.dy = 0, 0
+        if show then
+            local x, y = m.mapX * zoom, m.mapY * zoom
+            show = not Near(kept, x, y, CROWD)
+            if show then
+                if Near(pins, x, y, (PIN + LINK) / 2 + 2) then m.dx = -((PIN + LINK) / 2 + 4) end
+                kept[#kept + 1] = { sx = x, sy = y }
+            end
+        end
+        m:SetShown(show)
+        if show then view:Place(m) end
+    end
 end
 
 function Marks.Create(view)
     local marks = { view = view, links = {}, portals = {}, pins = {} }
     for name, fn in pairs(Methods) do marks[name] = fn end
+    view:AddLayer(marks)
     return marks
 end

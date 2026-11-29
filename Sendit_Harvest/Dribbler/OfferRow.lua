@@ -41,7 +41,7 @@ function Row.Create(parent)
     r.meta:SetPoint("BOTTOMLEFT", r.icon, "BOTTOMRIGHT", 10, 1)
     r.meta:SetJustifyH("LEFT")
     r.meta:SetWordWrap(false)
-    r.buy = W.Button(r, L.dribBuy, function(self)
+    r.buy = W.Button(r, Sendit.Locale.Text(L, "dribBuy"), function(self)
         if self.offer then Market.Buy(self.offer) end
     end, "primary")
     r.buy:SetSize(BUY_W, 26)

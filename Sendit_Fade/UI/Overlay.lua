@@ -260,7 +260,7 @@ local function Build()
     local last = Legend(legend, nil, "success", ns.L.ST_FADED)
     last = Legend(legend, last, "danger", ns.L.R_EXCLUDED)
     last = Legend(legend, last, "textMuted", ns.L.LOCK_builtin)
-    local done = W.Button(banner, ns.L.OV_DONE, function() Overlay:Hide() end, "primary")
+    local done = W.Button(banner, Sendit.Locale.Text(ns.L, "OV_DONE"), function() Overlay:Hide() end, "primary")
     done:SetPoint("TOPRIGHT", -10, -10)
 
     local tolLabel = T.Text(banner, "label", "textDim")

@@ -146,7 +146,7 @@ local function Build(Lay, c)
     Lay:Section(Tx("dribTitle"))
     Row(Lay, function() return "|TInterface\\Icons\\INV_Enchant_Disenchant:18:18:0:0:64:64:5:59:5:59|t  " .. L.dribTitle end,
         function() return L.dribWhat .. "  -  /harvest dribbler" end,
-        W.Button(c, L.dribOpen, function() ns.DribblerWindow.Open() end))
+        W.Button(c, Sendit.Locale.Text(L, "dribOpen"), function() ns.DribblerWindow.Open() end))
     Lay:EndSection()
 
     Lay:Section(Tx("secDisplay"))

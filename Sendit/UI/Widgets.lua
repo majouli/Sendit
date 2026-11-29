@@ -116,6 +116,7 @@ function W.Button(parent, text, onClick, style)
     end
     b:SetLabel(text)
     function b:Refresh() self:SetLabel(self.label) end  -- a function label follows a language switch
+    b:SetScript("OnShow", b.Refresh)
     b:SetScript("OnClick", function(self, ...)
         ClickSound()
         onClick(self, ...)

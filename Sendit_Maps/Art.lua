@@ -9,6 +9,8 @@
   The bosses sit at Blizzard's hand-set spots where there is one: the art is not everywhere to scale, and a
   boss's real spot can lie beside its drawn place.
   Art.FromTiles(map, mx, my) -> wx, wy  (a room-tile map pixel back to world, for the boss pins)
+  Art.Height(map, x, y, level) -> the height of the room (WMO group) under a room-map pixel | nil
+  Art.FromRooms(id, x, y, level) -> floor index, x, y (art pixels) | nil  a room-map spot on the drawn map
   Art.Player(id) -> floor index, x, y | nil  the player through the client's own map API: its floor
     (C_Map.GetBestMapForUnit) and its world -> map transform for Forever (C_Map.GetMapPosFromWorldPos)
   The client's map API comes first everywhere (its art layers, its transform); Data/Art.lua (the retail
@@ -143,6 +145,30 @@ function Art.FromTiles(map, mx, my)
     local det = t[1] * t[5] - t[2] * t[4]
     if det == 0 then return nil end
     return ((mx - t[3]) * t[5] - t[2] * (my - t[6])) / det, (t[1] * (my - t[6]) - (mx - t[3]) * t[4]) / det
+end
+
+local function Has(list, value)
+    for _, v in ipairs(list or {}) do if v == value then return true end end
+    return false
+end
+
+function Art.Height(map, x, y, level)
+    for _, g in ipairs(map.groups) do
+        local box = g.box
+        if box and g.z and x >= box[1] and x <= box[1] + box[3] and y >= box[2] and y <= box[2] + box[4]
+            and (not level or Has(g.levels, level)) then
+            return (g.z[1] + g.z[2]) / 2
+        end
+    end
+    return nil
+end
+
+function Art.FromRooms(id, x, y, level)
+    local map = ns.maps[id]
+    if not map then return nil end
+    local wx, wy = Art.FromTiles(map, x, y)
+    if not wx then return nil end
+    return Art.Locate(id, wx, wy, Art.Height(map, x, y, level))
 end
 
 -- ArtCanvas: one floor's art as a canvas the View can zoom and move (same calls as Canvas)
