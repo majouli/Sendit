@@ -33,7 +33,7 @@ profiles. Pick a palette once and everything follows.
 | **Upgrade** | How much better is that item, really? Upgrade recalculates your whole character - damage, healing or survival - for every class and talent tree. Alt-click any item to compare. ✨ **Upgrade scan:** every item in the auction house rated for you, the best upgrades per slot, bought in two clicks. ✨ **Green arrows** mark every upgrade in your bags, loot, rolls, at the merchant and on quest rewards. |
 | **Quests** | Over 6,000 Forever quests, offline. Search texts, items, NPCs or IDs (wildcards too), filter by zone, dungeon or raid and faction, follow whole quest chains with rewards, and right-click any quest for a map pin on its giver, objective or turn-in. |
 | **Dungeons** | Every dungeon, its bosses and their loot - and how much each drop would improve your gear. Bosses without an encounter (Aku'mai, Old Serra'kis, The Baron and more) and what drops anywhere in an instance are in too. |
-| **Maps** 🗺️ new | A map of every dungeon and raid, level by level - drawn from the instance's real rooms, or Blizzard's original maps. **Inside the instance you see yourself on it** 📍: an arrow that walks and turns with you, the map follows your level. Press **M** in an instance to open it, or turn on the **compact map** that follows you in a corner. Bosses sit on the map with their portrait: click one for its loot and how much it improves your gear; ❌ bosses you killed in this run are crossed out. |
+| **Maps** 🗺️ new | A map of every dungeon and raid, level by level - drawn from the instance's real rooms, or Blizzard's original maps. **Inside the instance you see yourself on it** 📍: an arrow that walks and turns with you, the map follows your level. Press **M** in an instance to open it, or turn on the **compact map** that follows you in a corner. Bosses sit on the map with their portrait and kill-order number: click one for its loot and how much it improves your gear; ❌ bosses you killed in this run are crossed out. **Shift-click a boss or any spot** 🧭 and flowing dots show the way there - over stairs and levels, around walls. ⏱️ **Beside the map: your run** - time, gold and experience per hour, bosses down - and the dungeon's quests from Sendit Quests: what to turn in, what's in your log, what you can still take. |
 | **Talents** | Talent routes for every tree, right in Blizzard's talent window: leveling, dungeons & raids and PvP builds as cards that say what each build is for and what its talents do. The next talent glows, free points are numbered, and a timeline shows all 51 points. Go your own way and the route adapts. |
 | **Graphics** | Squeeze the last bit of beauty out of the game: denser grass, longer view distance, more detail in the distance, sharper shadows - everything the graphics menu can't reach, as simple sliders. A "!" warns you where it starts costing frame rate, tooltips explain every setting, and raids can get their own values. One click on **Maximum** and you're there. |
 | **Experience** | Every bit of experience you earn - kills, quests, exploring, level-ups - tumbles down as little glowing bubbles that fly into your character, and the gain rises above your head. |
@@ -69,8 +69,11 @@ profiles. Pick a palette once and everything follows.
 - **Wardrobe:** `/wardrobe` or the app bar. Click a set or look to put it on, drag the model to turn it, the wheel zooms. Click a source on the right for its map pin, quest or boss; name your outfit and **Save** it. Gear seen in the auction house that the wardrobe doesn't know yet is added by itself.
 - **Maps:** inside a dungeon or raid press **M** (the world map is one click away
   in the window). Wait a moment for your arrow to appear; the map follows your
-  level. Click a boss for its loot, turn on the compact map with the button at
-  the top. Settings - Maps picks the map style (Drawn, Blizzard, Rooms).
+  level. Click a boss for its loot, shift-click a boss or a spot for the way
+  there (click the goal ring to drop it), turn on the compact map with the button at
+  the top. Beside the map: your run (time, gold, experience) and the dungeon's
+  quests - click one to open it, right-click to pin its quest giver. Settings -
+  Maps picks the map style (Drawn, Blizzard, Rooms).
 - **Talents:** open the talent window and click the route button bottom left:
   one column per tree, one card per build - hover a card to see what it gives
   you. Fold out the timeline with the tab on the right.
@@ -83,6 +86,7 @@ profiles. Pick a palette once and everything follows.
 |---|---|
 | `/sendit` | the Sendit window (`/sendit profile <name>`, `/sendit <page>`) |
 | `/sendit graphics` | the graphics sliders |
+| `/sendit news` | what's new in this version |
 | `/fade`, `/fa` | Fade |
 | `/chat` | the messenger (`/chat rolltest`, `/chat reset`, `/chat off`, `/chat on`) |
 | `/gs`, `/gearscore` | GearScore (`/gs score`, `/gs auto`) |
