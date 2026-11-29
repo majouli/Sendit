@@ -13,9 +13,11 @@
   Not used: the combat log and its death chat lines (forbidden to addons in this client).
   A run ends when the instance is reset (the client's reset message), the player stayed out longer than
   EMPTY_RESET (the client resets an empty instance by then), or a creature of another copy of the instance
-  shows (the copy's ID in its GUID: target, mouseover, name plates; run.uid). A run kept from before
-  run.uid existed counts as another copy.
+  shows (the copy's ID in its GUID: target, mouseover, name plates; run.uid). A run without run.uid but
+  with kills (kept from before run.uid existed) counts as another copy.
   Kills.Killed(id, enc, npc) -> true | nil;  Kills.OnChange(fn);  Kills.Report() -> lines (/maps probe kills)
+  Kills.Current() -> instance map ID, its run (the record other run data may join) | nil outside
+  Kills.Peek(id) -> that instance's run | nil
 ]]
 local _, ns = ...
 local Kills = {}
@@ -46,6 +48,13 @@ end
 local function Changed() for _, fn in ipairs(listeners) do pcall(fn) end end
 
 function Kills.OnChange(fn) listeners[#listeners + 1] = fn end
+
+function Kills.Current()
+    if not inside then return nil end
+    return inside, Run(inside)
+end
+
+function Kills.Peek(id) return id and Store()[id] end
 
 function Kills.Killed(id, enc, npc)
     local run = id and Store()[id]
@@ -117,7 +126,7 @@ local function Seen(unit)
     local store = Store()
     local run = store[inside]
     if run and run.uid == uid then return end
-    if run and (next(run.encs or {}) or next(run.npcs or {})) then
+    if run and (run.uid or next(run.encs or {}) or next(run.npcs or {})) then  -- another copy
         store[inside] = nil
         run = Run(inside)
         run.uid = uid

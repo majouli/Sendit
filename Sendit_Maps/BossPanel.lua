@@ -2,6 +2,7 @@
   BossPanel: a panel flush beside the map window (right, or left when the screen ends) - the boss whose pin was clicked - portrait, name, its loot with drop chance and
   what it gains you (Sendit Upgrade, when on), and a button to the dungeon browser (opens next to the map).
   BossPanel.Create(window) -> panel;  panel:ShowBoss(npc) / panel:Close().  It moves and hides with the window.
+  BossPanel.Beside(panel, window, width): flush on the window's right edge, on its left when the screen ends.
 ]]
 local _, ns = ...
 local T, W = Sendit.Theme, Sendit.Widgets
@@ -112,19 +113,19 @@ function Methods:Close()
     end
 end
 
--- flush on the window's right edge; on its left when the screen has no room there
-function Methods:Place()
-    local window = self.window
-    self:ClearAllPoints()
+function BossPanel.Beside(panel, window, width)
+    panel:ClearAllPoints()
     local right = window:GetRight()
-    if right and right + WIDTH > UIParent:GetRight() then
-        self:SetPoint("TOPRIGHT", window, "TOPLEFT", 1, 0)
-        self:SetPoint("BOTTOMRIGHT", window, "BOTTOMLEFT", 1, 0)
+    if right and right + width > UIParent:GetRight() then
+        panel:SetPoint("TOPRIGHT", window, "TOPLEFT", 1, 0)
+        panel:SetPoint("BOTTOMRIGHT", window, "BOTTOMLEFT", 1, 0)
     else
-        self:SetPoint("TOPLEFT", window, "TOPRIGHT", -1, 0)
-        self:SetPoint("BOTTOMLEFT", window, "BOTTOMRIGHT", -1, 0)
+        panel:SetPoint("TOPLEFT", window, "TOPRIGHT", -1, 0)
+        panel:SetPoint("BOTTOMLEFT", window, "BOTTOMRIGHT", -1, 0)
     end
 end
+
+function Methods:Place() BossPanel.Beside(self, self.window, WIDTH) end
 
 function BossPanel.Create(window)
     local panel = CreateFrame("Frame", nil, window)

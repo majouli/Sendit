@@ -1,7 +1,7 @@
 --[[
   Options: the suite's settings window - sidebar (brand, search, then the scrolling Nav: modules that
   open into their pages or the sections of their one page - a second click folds them; a module without
-  a page opens its window; switched-off modules; the suite's own pages), header
+  a page opens its window; switched-off modules; the suite's own pages; at its foot the version and What's new), header
   (title, profile picker), body (the page), footer (Defaults, status, Reload UI, Close).
   Sendit.Options:Register{ key, module, title, subtitle, resetKeys, onReset, build(frame) -> page,
                            core, hidden }   page:Refresh() is required
@@ -326,6 +326,15 @@ local function Build()
     local version = T.Text(side, "small", "textMuted")
     version:SetPoint("BOTTOMLEFT", 24, 22)
     win.version = version
+    local news = CreateFrame("Button", nil, side)  -- the What's new window again
+    news.text = T.Text(news, "small", "accent")
+    news.text:SetPoint("RIGHT")
+    news:SetPoint("BOTTOMRIGHT", -20, 18)
+    news:SetHeight(20)
+    news:SetScript("OnEnter", function(self) T.Paint(self.text, "text") end)
+    news:SetScript("OnLeave", function(self) T.Paint(self.text, "accent") end)
+    news:SetScript("OnClick", function() ns.NewsWindow.Show(true) end)
+    win.news = news
 
     local header = CreateFrame("Frame", nil, win)
     header:SetPoint("TOPLEFT", side, "TOPRIGHT")
@@ -421,6 +430,8 @@ function Options:Refresh()
     local status = m and not current.core and m.status and m.status()
     win.tagline:SetText(L.TAGLINE)
     win.version:SetText(L.VERSION:format(ns.version))
+    win.news.text:SetText(ns.NewsL.TITLE)
+    win.news:SetWidth(win.news.text:GetStringWidth() + 4)
     win.profileLabel:SetText(L.PROFILE)
     win.defaults:SetLabel(L.DEFAULTS)
     win.closeBtn:SetLabel(L.CLOSE)

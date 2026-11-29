@@ -19,7 +19,7 @@ ns.Window = Window
 local WIDTH, HEIGHT = 1040, 680
 local HEADER, PAD, SIDE, ROW = 64, 16, 230, 26
 
-local frame, canvas, rooms, drawn, view, marks, levels, boss, player, route
+local frame, canvas, rooms, drawn, view, marks, levels, boss, run, player, route
 local mode  -- "art" | "rooms" for the map shown
 local FLOOR = { 0.85, 0.72, 0.45 }  -- the level column's stripe for a drawn map's floors
 local PARCHMENT = { 0.62, 0.5, 0.33 }  -- the ground under the drawn look
@@ -110,6 +110,7 @@ local function Show(id)
     current = id
     ns.module.db.last = id
     boss:Close()
+    run:ShowFor(id)
     follow, lastLevel, room = true, nil, nil
     if player then player:Hide() end
     local style
@@ -213,7 +214,10 @@ local function Create()
     drag:SetPoint("TOPRIGHT", -40, 0)
     drag:SetHeight(HEADER)
     W.Movable(frame, drag, { store = db, key = "point", default = { "CENTER", "CENTER", 0, 20 },
-        onDrop = function() if boss:IsShown() then boss:Place() end end })  -- the boss panel may change sides
+        onDrop = function()  -- the side panels may change sides
+            if boss:IsShown() then boss:Place() end
+            run:Place()
+        end })
 
     frame.banner = frame:CreateTexture(nil, "BACKGROUND", nil, 2)
     frame.banner:SetPoint("TOPLEFT", 1, -1)
@@ -283,7 +287,9 @@ local function Create()
     frame.mapArea = CreateFrame("Frame", nil, frame)
     frame.mapArea:SetPoint("TOPLEFT", SIDE + 1, -HEADER - 1)
     frame.mapArea:SetPoint("BOTTOMRIGHT", -1, 1)
+    run = ns.RunPanel.Create(frame)
     boss = ns.BossPanel.Create(frame)
+    boss:SetFrameLevel(run:GetFrameLevel() + 20)  -- a boss lies over the run
     frame.mapBg = T.Fill(frame.mapArea, "panel", "BACKGROUND")
     frame.mapBg:SetAllPoints()
     frame.viewport = CreateFrame("Frame", nil, frame.mapArea)
@@ -338,7 +344,12 @@ function Window.Open(id)
     end
     frame:Show()
     frame.sub:SetText(here and not ns.Catalog.Has(here) and L.noMap or L.subtitle)  -- inside one without a map
-    if id and id ~= current then Show(id) else PaintList() end
+    if id and id ~= current then
+        Show(id)
+    else
+        PaintList()
+        run:Refresh()
+    end
 end
 
 local function Status(text) frame.sub:SetText(text) end
@@ -413,6 +424,8 @@ function Window.Refresh()
         if look ~= mode or (look == "rooms" and style ~= rooms.style) then return Show(current) end  -- the style changed
         frame.title:SetText(ns.Catalog.Name(current))
         SetLevel(level)
+        run:Texts()
+        run:Refresh()
     end
 end
 
