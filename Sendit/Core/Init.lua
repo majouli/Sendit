@@ -13,14 +13,14 @@
     Sendit.OnSettingsChanged(fn) / SettingsChanged()
     Sendit.Provide(name, api) / Service(name) -> api | nil (nil: module off or missing)
     Sendit.Locale, Theme, Widgets, Options, Profiles, ItemRatings, GearSlots, BoostDialog, AuctionDock
-    Sendit:AddQuickToggle (minimap menu) / Sendit:AddLauncher (app bar)
+    Sendit:AddQuickToggle (minimap menu) / Sendit:AddLauncher (app bar) / Sendit:AddNews (What's new, Core/News.lua)
   Everything else on `Sendit` is internal. Registration works before and after ADDON_LOADED.
 ]]
 local ADDON, ns = ...
 
 Sendit = ns
 
-ns.API = 2
+ns.API = 3
 ns.DB_VERSION = 1
 
 local services = {}

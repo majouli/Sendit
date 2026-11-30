@@ -1,8 +1,9 @@
 --[[
-  NewsWindow: the "What's new" window (Sendit.News) - once per news id a few seconds after login, out of
-  combat, when at least one item's addon is loaded; closing it (button, X, Escape) marks the id seen
-  (SenditDB.newsSeen). /sendit news and the settings window open it again.
-  Sendit.NewsWindow.Show(all) / Maybe()
+  NewsWindow: the "What's new" window - a few seconds after login, out of combat, the entries the player
+  has not seen yet (News.Unseen: the loaded addons' own, over every version missed, each version under its
+  number when there are several); closing it (button, X, Escape) marks them seen. /sendit news and the
+  settings window show the newest version's entries again.
+  Sendit.NewsWindow.Show(entries) / Maybe()
 ]]
 local _, ns = ...
 local T, W = ns.Theme, ns.Widgets
@@ -11,17 +12,7 @@ ns.NewsWindow = NewsWindow
 
 local WIDTH, PAD, HEAD, ICON, GAP = 500, 22, 86, 38, 10
 local win ---@type table
-local cards = {}
-
--- the items of loaded addons; asked for by hand with none of them loaded: all
-local function Items(all)
-    local list = {}
-    for _, item in ipairs(ns.News.items) do
-        if C_AddOns.IsAddOnLoaded(item.addon) then list[#list + 1] = item end
-    end
-    if all and #list == 0 then return ns.News.items end
-    return list
-end
+local cards, heads = {}, {}
 
 local function Card(parent)
     local c = CreateFrame("Frame", nil, parent)
@@ -52,22 +43,39 @@ local function Card(parent)
     return c
 end
 
-local function Fill(all)
+local function Head(i)
+    heads[i] = heads[i] or T.Text(win, "caption", "accent")
+    return heads[i]
+end
+
+-- the entries as cards, under their version number when they span several; false when there are none
+local function Fill(entries)
     local L = ns.NewsL
     win.title:SetText(L.TITLE)
     win.sub:SetText(("Sendit %s  ·  %s"):format(ns.version, ns.L.TAGLINE))
     win.again:SetText(L.AGAIN)
     win.ok:SetLabel(L.OK)
-    local y = HEAD + 6
-    local items = Items(all)
-    for i, item in ipairs(items) do
+    local several = #entries > 0 and entries[#entries].version ~= entries[1].version
+    local y, usedHeads, version = HEAD + 6, 0, nil
+    for i, entry in ipairs(entries) do
+        if several and entry.version ~= version then
+            version = entry.version
+            usedHeads = usedHeads + 1
+            local h = Head(usedHeads)
+            h:ClearAllPoints()
+            h:SetPoint("TOPLEFT", PAD + 2, -y)
+            h:SetText("SENDIT " .. version)
+            h:Show()
+            y = y + (h:GetStringHeight() or 12) + 6
+        end
         local c = cards[i] or Card(win)
         cards[i] = c
-        c.icon:SetTexture(item.icon)
-        c.title:SetText(L[item.key .. "_T"])
-        c.body:SetText(L[item.key])
+        local title, text, how = ns.News.Text(entry)
+        c.icon:SetTexture(entry.icon)
+        c.title:SetText(title or "")
+        c.body:SetText(text or "")
         c.howLabel:SetText(L.HOW:upper())
-        c.how:SetText(L[item.key .. "_HOW"])
+        c.how:SetText(how or "")
         local h = 14 + (c.title:GetStringHeight() or 0) + 6 + (c.body:GetStringHeight() or 0) + 9
             + (c.howLabel:GetStringHeight() or 0) + 3 + (c.how:GetStringHeight() or 0) + 14
         h = math.max(h, ICON + 28)
@@ -78,9 +86,10 @@ local function Fill(all)
         c:Show()
         y = y + h + GAP
     end
-    for i = #items + 1, #cards do cards[i]:Hide() end
+    for i = #entries + 1, #cards do cards[i]:Hide() end
+    for i = usedHeads + 1, #heads do heads[i]:Hide() end
     win:SetHeight(y - GAP + 18 + 28 + PAD)
-    return #items > 0
+    return #entries > 0
 end
 
 local function Build()
@@ -91,6 +100,7 @@ local function Build()
     win:SetPoint("CENTER", 0, 40)
     win:SetFrameStrata("DIALOG")
     win:SetToplevel(true)
+    win:SetClampedToScreen(true)
     win:EnableMouse(true)
     win:Hide()
     W.Movable(win, win)
@@ -125,20 +135,21 @@ local function Build()
     win.again = T.Text(win, "caption", "textMuted")
     win.again:SetPoint("LEFT", win, "BOTTOMLEFT", PAD, PAD + 14)
 
-    win:SetScript("OnHide", function() if ns.db then ns.db.newsSeen = ns.News.id end end)
+    win:SetScript("OnHide", ns.News.MarkSeen)
 end
 
--- all: by hand (/sendit news, the settings window) - every item when no addon of them is loaded
-function NewsWindow.Show(all)
+function NewsWindow.Show(entries)
     if not win then Build() end
-    if not Fill(all) then return end
+    if not Fill(entries or ns.News.Newest()) then return end
     win:Show()
     T.FadeIn(win, 0.35, 12)
 end
 
--- after login: only an unseen id, never in combat
+-- after login: only unseen entries, never in combat
 function NewsWindow.Maybe()
-    if not ns.db or ns.db.newsSeen == ns.News.id or #Items() == 0 then return end
+    if not ns.db then return end
+    local unseen = ns.News.Unseen()
+    if #unseen == 0 then return end
     if InCombatLockdown() then
         local wait = CreateFrame("Frame")
         wait:RegisterEvent("PLAYER_REGEN_ENABLED")
@@ -148,9 +159,9 @@ function NewsWindow.Maybe()
         end)
         return
     end
-    NewsWindow.Show()
+    NewsWindow.Show(unseen)
 end
 
-function ns.commands.news() NewsWindow.Show(true) end
+function ns.commands.news() NewsWindow.Show() end
 
 ns.OnReady(function() C_Timer.After(4, NewsWindow.Maybe) end)

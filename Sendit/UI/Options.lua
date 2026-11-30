@@ -333,7 +333,7 @@ local function Build()
     news:SetHeight(20)
     news:SetScript("OnEnter", function(self) T.Paint(self.text, "text") end)
     news:SetScript("OnLeave", function(self) T.Paint(self.text, "accent") end)
-    news:SetScript("OnClick", function() ns.NewsWindow.Show(true) end)
+    news:SetScript("OnClick", function() ns.NewsWindow.Show() end)
     win.news = news
 
     local header = CreateFrame("Frame", nil, win)
