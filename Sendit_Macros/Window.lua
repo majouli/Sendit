@@ -1,7 +1,8 @@
 --[[
   Window: the macros of the player's class - one list, a section per talent tree after the ones for
   every specialization; a row is dragged (or clicked) onto an action bar. Unlearned macros only with
-  "Show unlearned" (account: ns.module.db.showAll). Repaints when spells, macros or the language change.
+  "Show unlearned" (account: ns.module.db.showAll). A row says whether its macro is on an action bar or only in the macro list.
+  Repaints when spells, macros, action slots or the language change.
   Window.Open() / Hide() / Toggle() / Shown()
 ]]
 local _, ns = ...
@@ -36,7 +37,7 @@ end
 local function Tooltip(row)
     local m = row.m
     GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
-    GameTooltip:SetText(m.name, 1, 1, 1)
+    GameTooltip:SetText(m.title, 1, 1, 1)
     GameTooltip:AddLine(m.text, 1, 0.82, 0, true)
     if #m.lacks > 0 then GameTooltip:AddLine(L.lacks:format(table.concat(m.lacks, ", ")), 1, 0.4, 0.4, true) end
     GameTooltip:AddLine(" ")
@@ -87,16 +88,19 @@ local function Head(i)
     return h
 end
 
-local function Paint(r, m, y)
+local function Paint(r, m, y, placed)
     r.m = m
     r:ClearAllPoints()
     r:SetPoint("TOPLEFT", 0, -y)
     r:SetPoint("RIGHT", frame.scroll.content, "RIGHT")
     r.icon:SetTexture(m.icon)
     r.icon:SetDesaturated(not m.known)
-    r.name:SetText(m.name)
+    r.name:SetText(m.title)
     r.text:SetText(m.known and m.text or (L.unknown .. " - " .. m.text))
-    r.state:SetText(Store.Find(m.body) and L.made or "")
+    local index = Store.Find(m.body)
+    local onBar = index and placed[index]
+    r.state:SetText(onBar and L.onBar or index and L.listed or "")
+    T.Paint(r.state, onBar and "success" or "textMuted")
     r:SetAlpha(m.known and 1 or 0.55)
     r:Show()
 end
@@ -117,6 +121,7 @@ function Window.Refresh()
             table.insert(byTree[t], m)
         end
     end
+    local placed = Store.Placed()
     local y, used, usedHeads = 0, 0, 0
     for tree = 0, 3 do
         local list = byTree[tree]
@@ -130,7 +135,7 @@ function Window.Refresh()
             y = y + 26
             for _, m in ipairs(list) do
                 used = used + 1
-                Paint(Row(used), m, y)
+                Paint(Row(used), m, y, placed)
                 y = y + ROW + 4
             end
             y = y + 8
@@ -225,6 +230,6 @@ end
 
 Sendit.OnSettingsChanged(Soon)
 local events = CreateFrame("Frame")
-for _, e in ipairs({ "SPELLS_CHANGED", "UPDATE_MACROS", "PLAYER_LEVEL_UP" }) do events:RegisterEvent(e) end
+for _, e in ipairs({ "SPELLS_CHANGED", "UPDATE_MACROS", "PLAYER_LEVEL_UP", "ACTIONBAR_SLOT_CHANGED" }) do events:RegisterEvent(e) end
 events:RegisterUnitEvent("UNIT_PET", "player")
 events:SetScript("OnEvent", Soon)

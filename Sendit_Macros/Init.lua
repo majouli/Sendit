@@ -1,5 +1,5 @@
 --[[
-  Init: registers the Macros module, its launcher and /macros (its page: Page.lua).
+  Init: registers the Macros module, its launcher and /macros [dump] (its page: Page.lua).
   Account: showAll (unlearned macros in the list).
 ]]
 local _, ns = ...
@@ -17,4 +17,7 @@ Sendit:AddLauncher({
 })
 
 SLASH_SENDITMACROS1 = "/macros"
-SlashCmdList.SENDITMACROS = function() ns.Window.Toggle() end
+SlashCmdList.SENDITMACROS = function(msg)
+    if (msg or ""):lower():match("^%s*dump") then return ns.Dump() end
+    ns.Window.Toggle()
+end

@@ -1,7 +1,7 @@
 --[[
   Build: a catalog macro as the client needs it - spell names from the client (its language, Forever's
   renames), so /cast finds them.
-  Build.Macro(entry) -> { entry, name (<= 16 bytes), icon, body, text (description), known, lacks = { names } }
+  Build.Macro(entry) -> { entry, title (full), name (<= 16 bytes, the macro's), icon, body, text (description), known, lacks = { names } }
     known: the character knows the macro's first spell (by id or, for talent variants, by name);
     lacks: its other spells it does not know yet.
   Build.List(class) -> the class's macros, Build.Spell(id) -> name, icon
@@ -90,9 +90,11 @@ function Build.Macro(entry)
     for i = 2, #spells do
         if not spells[i].known then lacks[#lacks + 1] = spells[i].name end
     end
+    local title = main and main.name or ns.L["name_" .. entry.kind] or entry.kind
     return {
         entry = entry,
-        name = Cut(main and main.name or ns.L["name_" .. entry.kind] or entry.kind, NAME_MAX),
+        title = title,
+        name = Cut(title, NAME_MAX),
         icon = main and main.icon or (ns.ICONS[entry.kind] and "Interface\\Icons\\" .. ns.ICONS[entry.kind]) or QUESTION,
         macroIcon = main and QUESTION or ns.ICONS[entry.kind] or QUESTION,
         body = body,

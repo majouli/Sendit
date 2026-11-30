@@ -1,11 +1,12 @@
 ## Interface: 16001
 ## Title: Sendit: Macros
 ## Notes: Ready macros for every class and specialization - drag them onto your bars. Part of the Sendit suite.
-## Version: 1.5.0
+## Version: 1.5.1
 ## X-License: GPL-3.0
 ## X-Curse-Project-ID: 1836843
 ## IconTexture: Interface\AddOns\Sendit_Macros\Media\Icon
 ## Dependencies: Sendit
+## SavedVariables: SenditMacrosDebug
 
 Locale.lua
 Init.lua
@@ -13,4 +14,5 @@ Catalog.lua
 Build.lua
 Store.lua
 Window.lua
+Debug.lua
 Page.lua
