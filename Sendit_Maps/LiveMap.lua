@@ -1,17 +1,15 @@
 --[[
-  LiveMap: the instance map around the player as the compact map and the minimap cover show it - the window's
+  LiveMap: the instance map around the player as the compact map shows it - the window's
   look (Catalog.Look), the player's level or floor, the bosses, the way to the goal - centred on the player and
   following the Tracker while its parent is visible.
   LiveMap.Create(parent, zoom) -> live;  live:Build(id);  live:Zoom(zoom);  live:Center()
-  live.shown (instance map ID), live.view;  live.onDrawn = fn() after its textures were rebuilt
+  live.shown (instance map ID), live.view
 ]]
 local _, ns = ...
 local LiveMap = {}
 ns.LiveMap = LiveMap
 
 local Methods = {}
-
-local function Drawn(self) if self.onDrawn then self.onDrawn() end end
 
 -- the way to the goal on the level / floor shown
 function Methods:DrawRoute()
@@ -25,7 +23,6 @@ function Methods:DrawRoute()
             return p[2], p[3], (self.level or 0) == 0 or p[1] == self.level
         end
     end)
-    Drawn(self)
 end
 
 function Methods:ShowMarks()
@@ -34,7 +31,6 @@ function Methods:ShowMarks()
     else
         self.marks:Show(self.shown, ns.maps[self.shown], self.level or 0, function() end)
     end
-    Drawn(self)
 end
 
 function Methods:Build(id)
@@ -95,8 +91,6 @@ function Methods:Track(s, id)
         if moved then
             self:ShowMarks()
             self:DrawRoute()
-        else
-            Drawn(self)
         end
     end
     self.player:Target(s.x, s.y, s.facing)

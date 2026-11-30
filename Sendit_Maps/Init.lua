@@ -14,6 +14,11 @@ ns.module = Sendit:RegisterModule({
     key = "maps", title = "Maps", addon = "Sendit_Maps", icon = ns.ICON,
     defaults = { mapKey = true, others = true, overlay = false, mapStyle = "drawn", upgrades = true },
     accountDefaults = { window = {} },
+    version = 2,
+    migrate = function(section, from)
+        -- 2: the compact map starts in the top right corner (its old spot sat under the minimap)
+        if from < 2 and type(section.overlay) == "table" then section.overlay.point = nil end
+    end,
 })
 
 Sendit:AddLauncher({
