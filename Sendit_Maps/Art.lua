@@ -18,6 +18,9 @@
   tables) only where the API gives nothing.
   A floor may be one picture instead of the client's tiles (Data/Completed.lua: Blizzard's map with its
   missing parts painted in; file, crop = the map's part of it); it keeps its client map ID, box and spots.
+  Instances Blizzard drew no map of (the new Forever dungeons) have hand-drawn floors (Data/Atlas.lua, by
+  Santiago Reyes): one picture each with its own world -> map frame and its sub zone names - the player's
+  floor is the one named like the sub zone.
 ]]
 local _, ns = ...
 local Art = {}
@@ -32,6 +35,12 @@ local function Inside(r, wx, wy, wz)
 end
 
 local MapPos  -- below: the client's world -> map transform
+
+-- a hand-drawn floor: its own world -> map frame
+local function Framed(floor, wx, wy)
+    local t = floor.frame
+    return (t[1] * wx + t[2] * wy + t[3]) * floor.w, (t[4] * wx + t[5] * wy + t[6]) * floor.h
+end
 
 -- the floor whose rooms (Data/ArtGroups.lua: the client's own floor assignment by room) hold the point, the
 -- smallest room winning; its first region maps it
@@ -77,6 +86,7 @@ function Art.Locate(id, wx, wy, wz)
     if not floors then return nil end
     local f, r = Find(floors, wx, wy, wz)
     if not f then return nil end
+    if floors[f].frame then return f, Framed(floors[f], wx, wy) end
     local drawn = Art.Floor(id, f) or floors[f]
     local mx, my
     if floors[f].ui then mx, my = MapPos(id, floors[f].ui, wx, wy) end
@@ -127,8 +137,24 @@ function MapPos(id, ui, wx, wy)
     return Number(x), Number(y)
 end
 
+-- a hand-drawn dungeon: the floor named like the player's sub zone
+local function NamedFloor(floors, wx, wy)
+    local ok, zone = pcall(GetSubZoneText)
+    if not (ok and type(zone) == "string") or (issecretvalue and issecretvalue(zone)) or zone == "" then return nil end
+    for f, floor in ipairs(floors) do
+        for _, name in ipairs(floor.names or {}) do
+            if name == zone then return f, Framed(floor, wx, wy) end
+        end
+    end
+    return nil
+end
+
 function Art.Player(id, wx, wy)
     local floors, api = Art.Floors(id), C_Map
+    if floors and ns.art[id].atlas then
+        if not wx then return nil end
+        return NamedFloor(floors, wx, wy)
+    end
     if not (floors and api and api.GetBestMapForUnit) then return nil end
     local ok, ui = pcall(api.GetBestMapForUnit, "player")
     ui = ok and Number(ui) or nil
@@ -208,7 +234,8 @@ function Methods:Build(floor)
         tex:ClearAllPoints()
         tex:SetAllPoints(self)
         tex:SetTexture(floor.file)
-        tex:SetTexCoord(0, floor.crop[1], 0, floor.crop[2])
+        local crop = type(floor.crop) == "table" and floor.crop or { 1, floor.crop or 1 }  -- a number: the height part
+        tex:SetTexCoord(0, crop[1], 0, crop[2])
         tex:Show()
         for i = 2, #self.tiles do self.tiles[i]:Hide() end
         return

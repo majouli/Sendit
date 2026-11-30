@@ -1,8 +1,10 @@
 --[[
   LootCells: an item as an icon cell - quality edge, its tooltip, shift-click links it into chat. An upgrade (Sendit
   Upgrade's rating, profile "upgrades" on) shows its gain on a dark strip across the icon's foot ("+4.3%") and a
-  green edge; the boss panel's cells have the drop chance under them, the run panel's small ones in the tooltip.
-  LootCells.Create(parent, size, compact) -> cell;  cell:SetItem(itemID, chance);  cell:Paint(ratings)
+  green edge; one that needs a higher level its gain muted and that level in the top corner. The boss panel's
+  cells have the drop chance under them, the run panel's small ones in the tooltip.
+  LootCells.Create(parent, size, compact) -> cell;  cell:SetItem(itemID, chance)
+  cell:Paint(ratings) -> "now" (an upgrade) | "later" (one from a higher level) | nil
   LootCells.Wanted() -> upgrades shown (worth rating them)
 ]]
 local _, ns = ...
@@ -48,14 +50,21 @@ function Methods:Paint(ratings)
             T.Paint(edge, "border")
         end
     end
-    local rating = LootCells.Wanted() and ratings and ratings.Get(self.itemID)
-    local pct = rating and rating.primary and rating.primary.pct
+    local wanted = LootCells.Wanted() and ratings
+    local rating = wanted and ratings.Get(self.itemID)
+    local gated = wanted and not rating and ratings.Gated and ratings.Gated(self.itemID)
+    local r = rating or gated
+    local pct = type(r) == "table" and r.pct
     self.pct = type(pct) == "number" and pct >= 0.05 and pct or nil
+    self.gate = self.pct and gated and gated.gate or nil
     self.gain:SetText(self.pct and Gain(self.pct) or "")
+    T.Paint(self.gain, self.gate and "textMuted" or "success")
     self.strip:SetShown(self.pct ~= nil)
-    if self.pct then  -- an upgrade: the edge turns green
-        for _, edge in ipairs(self.edge) do T.Paint(edge, "success") end
-    end
+    self.level:SetText(self.gate and tostring(self.gate) or "")
+    if not self.pct then return nil end
+    if self.gate then return "later" end
+    for _, edge in ipairs(self.edge) do T.Paint(edge, "success") end  -- an upgrade now: the edge turns green
+    return "now"
 end
 
 function LootCells.Create(parent, size, compact)
@@ -74,6 +83,8 @@ function LootCells.Create(parent, size, compact)
     cell.strip:Hide()
     cell.gain = T.Text(cell, compact and "caption" or "small", "success", "OVERLAY")
     cell.gain:SetPoint("CENTER", cell.strip, "CENTER", 0, 0)
+    cell.level = T.Text(cell, "caption", "warning", "OVERLAY")  -- the level a later upgrade waits for
+    cell.level:SetPoint("TOPRIGHT", -2, -2)
     if not compact then
         cell.chance = T.Text(cell, "small", "textMuted")
         cell.chance:SetPoint("TOP", cell, "BOTTOM", 0, -2)
@@ -85,7 +96,11 @@ function LootCells.Create(parent, size, compact)
             if (self.dropChance or 0) > 0 then
                 GameTooltip:AddLine(L.dropChance:format(math.floor(self.dropChance + 0.5)), T.Color("textDim"))
             end
-            if self.pct then GameTooltip:AddLine(L.upgradeGain:format(self.pct), T.Color("success")) end
+            if self.gate then
+                GameTooltip:AddLine(L.upgradeLater:format(self.gate, self.pct), T.Color("textDim"))
+            elseif self.pct then
+                GameTooltip:AddLine(L.upgradeGain:format(self.pct), T.Color("success"))
+            end
         end
         GameTooltip:Show()
     end)

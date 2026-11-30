@@ -1,8 +1,10 @@
 --[[
   RunLoot: the run panel's loot part - every boss of the instance (round portrait - its turning 3D model on hover
   - and name) with its drops as a row of small icons (the "dungeons" service's Loot), then what drops anywhere; a
-  killed boss greyed; a click on a boss shows its panel, a shift-click the way to it. The cells (LootCells) show the quality and an upgrade's gain (Sendit Upgrade, rated in the
-  background); drop chance and gain in the tooltip.
+  killed boss greyed; a click on a boss shows its panel, a shift-click the way to it. The cells (LootCells) show the
+  quality and an upgrade's gain (Sendit Upgrade, rated in the background); drop chance and gain in the tooltip. A
+  living boss that drops an upgrade has its best gain and the green upgrade arrow beside its name - muted, with
+  the level, for one from a higher level.
   RunLoot.Create(content) -> loot;  loot:Fill(id) -> item count;  loot:Place(y, width) -> height;  loot:Hide()
 ]]
 local _, ns = ...
@@ -12,6 +14,7 @@ local RunLoot = {}
 ns.RunLoot = RunLoot
 
 local CELL, GAP, CAPTION, FACE, SPACE = 32, 4, 28, 22, 18  -- SPACE: between two bosses, a hairline in it
+local ARROW, ARROW_ATLAS, ARROW_FILE = 12, "bags-greenarrow", "Interface\\Buttons\\UI-MicroStream-Green"
 local MASK = "Interface\\CHARACTERFRAME\\TempPortraitAlphaMask"
 local SKULL = "Interface\\TargetingFrame\\UI-TargetingFrame-Skull"
 local BAG = "Interface\\Icons\\INV_Misc_Bag_10"
@@ -29,9 +32,23 @@ local function Head(parent)
     h.face:SetSize(FACE, FACE)
     h.face:SetPoint("CENTER", h.ring)
     pcall(h.face.SetMask, h.face, MASK)
+    -- the best upgrade among its drops: the client's green upgrade arrow and the gain, right
+    h.gain = T.Text(h, "small", "success")
+    h.gain:SetPoint("RIGHT", -2, 0)
+    h.up = h:CreateTexture(nil, "OVERLAY")
+    h.up:SetSize(ARROW, ARROW)
+    h.up:SetPoint("RIGHT", h.gain, "LEFT", -2, 0)
+    local info = C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(ARROW_ATLAS)
+    if info then
+        h.up:SetAtlas(ARROW_ATLAS)
+    else
+        h.up:SetTexture(ARROW_FILE)
+        h.up:SetTexCoord(0, 1, 1, 0)  -- the stream arrow points down
+    end
+    h.up:Hide()
     h.name = T.Text(h, "small", "text")
     h.name:SetPoint("LEFT", h.ring, "RIGHT", 7, 0)
-    h.name:SetPoint("RIGHT")
+    h.name:SetPoint("RIGHT", h.up, "LEFT", -4, 0)
     h.name:SetJustifyH("LEFT")
     h:SetScript("OnEnter", function(self)
         if not self.bossNpc then return end
@@ -62,13 +79,12 @@ function Methods:Fill(id)
     self.id = id
     self.groups = (svc and svc.Loot and id and svc.Loot(id)) or {}
     local n, ids = 0, {}
-    local dungeons = Sendit.Service("dungeons")
     for g, group in ipairs(self.groups) do
         local cap = self.captions[g] or Head(self.content)
         self.captions[g] = cap
         cap.name:SetText(group.name or "")
         cap.bossNpc, cap.mapId = not group.anywhere and group.npc or nil, id
-        local info = cap.bossNpc and dungeons and dungeons.Boss and dungeons.Boss(cap.bossNpc)
+        local info = cap.bossNpc and svc and svc.Boss and svc.Boss(cap.bossNpc)
         local fn = _G["SetPortraitTextureFromCreatureDisplayID"]
         if group.anywhere then
             cap.face:SetTexture(BAG)
@@ -98,11 +114,32 @@ function Methods:Fill(id)
     return n
 end
 
+-- the best upgrade among a boss's drops beside its name: { pct, gate } | nil (an upgrade now beats a later one)
+local function Best(cap, best)
+    cap.up:SetShown(best ~= nil)
+    if not best then return cap.gain:SetText("") end
+    local text = best.pct >= 10 and ("+%d%%"):format(math.floor(best.pct + 0.5)) or ("+%.1f%%"):format(best.pct)
+    cap.gain:SetText(best.gate and (text .. " · " .. best.gate) or text)
+    T.Paint(cap.gain, best.gate and "textMuted" or "success")
+    cap.up:SetDesaturated(best.gate ~= nil)
+    cap.up:SetAlpha(best.gate and 0.6 or 1)
+end
+
 function Methods:Paint()
-    for i = 1, self.count or 0 do self.cells[i]:Paint(self.ratings) end
+    local best = {}  -- per group: an upgrade now beats a later one, then the bigger gain
+    for i = 1, self.count or 0 do
+        local cell = self.cells[i]
+        if cell:Paint(self.ratings) then
+            local b = best[cell.group]
+            if not b or (b.gate and not cell.gate) or (not b.gate == not cell.gate and cell.pct > b.pct) then
+                best[cell.group] = { pct = cell.pct, gate = cell.gate }
+            end
+        end
+    end
     for g, group in ipairs(self.groups or {}) do
         local cap = self.captions[g]
         local dead = group.npc and not group.anywhere and self.id and ns.Kills.Killed(self.id, nil, group.npc) or false
+        Best(cap, not dead and not group.anywhere and best[g] or nil)
         T.Paint(cap.name, dead and "textMuted" or "text")
         cap.face:SetDesaturated(dead)
         T.Paint(cap.ring, dead and "border" or (group.anywhere and "border" or "accent"))
