@@ -3,7 +3,8 @@
   search over the instance (Route) runs a slice per frame; the way starts at the player inside that
   instance (their height picks the floor where floors lie above each other), else at the nearest entrance. Reaching the goal ends it; there is one goal at a time.
   Nav.Set(id, level, x, y[, npc]) / Nav.ToBoss(id, npc) / Nav.ToExit(id) -> found: the entrance the shortest walk
-  from the player (a cave's exit) / Nav.Clear()
+  from the player (a cave's exit; that walk searched a slice per frame too, the goal set once it is known) /
+  Nav.Clear()
   Nav.ToggleExit(id) the way to the nearest exit, or off when it is the way shown
   Nav.SetOnMap(id, art, level, x, y[, prefer]) a spot of a view's canvas (art: a cave's drawn floor) as the goal / Nav.Goal() -> { id, level, x, y, npc } | nil
   Nav.Way(id) -> { { level, x, y }, ... }, yards | nil  (nil: no goal there, or still searching)
@@ -16,8 +17,10 @@ ns.Nav = Nav
 
 local SLICE = 4000  -- search steps per frame
 local REACH = 10    -- map pixels (five yards): the goal is reached
+local REWALK = 4    -- map pixels (two yards) the player moves before the way is drawn again from there
 
 local goal, search, way, length, from
+local choosing  -- the exit being chosen: { id, grid, around (the search from the player), exits }
 local here  -- the player's last spot: { id, level, x, y, wz }, kept with or without a goal
 local listeners = {}
 
@@ -66,28 +69,44 @@ function Nav.ToBoss(id, npc)
 end
 
 -- the walk from the player to each exit: one search from the player's spot (a cave is small enough to search at once)
+local function Choose(id, exits, grid, around)
+    local best, bestD = exits[1], nil
+    for _, p in ipairs(around and exits or {}) do
+        local n = ns.Route.Near(grid, math.max(1, p[1]), p[2], p[3], nil, around.dist)
+        local d = n and around.dist[n]
+        if d and (not bestD or d < bestD) then best, bestD = p, d end
+    end
+    Nav.Set(id, math.max(1, best[1]), best[2], best[3])
+    if goal then goal.exit = true end
+end
+
+local chooser = CreateFrame("Frame")
+chooser:Hide()
+chooser:SetScript("OnUpdate", function(self)
+    local c = choosing
+    if not c then return self:Hide() end
+    if not c.around:Run(SLICE) then return end
+    choosing = nil
+    self:Hide()
+    Choose(c.id, c.exits, c.grid, c.around)
+end)
+
 function Nav.ToExit(id)
     local exits = ns.Entrances.Of(id)
-    local best, bestD = exits[1], nil
+    if not exits[1] then return false end
     local grid = here and here.id == id and ns.Route.Grid(id)
     local around = grid and ns.Route.Search(grid, here.level, here.x, here.y)
-    if around then
-        around:Run()
-        for _, p in ipairs(exits) do
-            local n = ns.Route.Near(grid, math.max(1, p[1]), p[2], p[3], nil, around.dist)
-            local d = n and around.dist[n]
-            if d and (not bestD or d < bestD) then best, bestD = p, d end
-        end
+    if not around then
+        Choose(id, exits)
+        return true
     end
-    if best then
-        Nav.Set(id, math.max(1, best[1]), best[2], best[3])
-        if goal then goal.exit = true end
-    end
-    return best ~= nil
+    choosing = { id = id, grid = grid, around = around, exits = exits }
+    chooser:Show()
+    return true
 end
 
 function Nav.ToggleExit(id)
-    if goal and goal.id == id and goal.exit then return Nav.Clear() end
+    if (goal and goal.id == id and goal.exit) or (choosing and choosing.id == id) then return Nav.Clear() end
     return Nav.ToExit(id)
 end
 
@@ -105,7 +124,7 @@ function Nav.SetOnMap(id, art, level, x, y, prefer)
 end
 
 function Nav.Clear()
-    goal, search, way, length, from = nil, nil, nil, nil, nil
+    goal, search, way, length, from, choosing = nil, nil, nil, nil, nil, nil
     driver:Hide()
     Changed()
 end
@@ -130,11 +149,11 @@ function Nav.OnChange(fn) listeners[#listeners + 1] = fn end
 -- the player moved: the way from there, or the goal reached
 ns.Tracker.On(function(s, id)
     if not s or s.outside or not s.x then return end
-    local level = s.level or Nav.LevelAt(id, s.x, s.y)
+    local level = s.walkLevel or s.level or Nav.LevelAt(id, s.x, s.y)  -- a cave: the floor walked on, not the one shown
     here = { id = id, level = level, x = s.x, y = s.y, wz = s.wz }
     if not goal or goal.id ~= id then return end
     if level == goal.level and (s.x - goal.x) ^ 2 + (s.y - goal.y) ^ 2 <= REACH * REACH then return Nav.Clear() end
-    if from and from[1] == level and math.abs(from[2] - s.x) + math.abs(from[3] - s.y) < 1 then return end
+    if from and from[1] == level and math.abs(from[2] - s.x) + math.abs(from[3] - s.y) < REWALK then return end
     from = { level, s.x, s.y, s.wz }
     if search and search.done then
         Walk()
@@ -146,6 +165,7 @@ local events = CreateFrame("Frame")
 events:RegisterEvent("PLAYER_ENTERING_WORLD")  -- a new place: the way starts at the entrance until a fix
 events:SetScript("OnEvent", function()
     from, here = nil, nil
+    if not goal then ns.Route.Release() end  -- no way kept: the last map's decoded floors go
     if search and search.done then
         Walk()
         Changed()

@@ -3,6 +3,62 @@
 ]]
 Sendit:AddNews({
     {
+        version = "1.9.0", icon = "Interface\\Icons\\INV_Misc_Map_01",
+        enUS = {
+            "Dungeon entrances and where to go in caves",
+            "Caves show the dungeon entrances inside them (Blackrock Mountain, Scarlet Monastery, Uldaman, Maraudon and more): a click shows the way, a right click opens the dungeon's map. The flag beside the compact map and a list beside the window show every dungeon, exit and quest of the cave.",
+            "Compact map in a cave - the flag; the cog switches quests and entrances.",
+        },
+        deDE = {
+            "Dungeon-Eingänge und Ziele in Höhlen",
+            "Höhlen zeigen ihre Dungeon-Eingänge (Blackrock Mountain, Scharlachrotes Kloster, Uldaman, Maraudon und mehr): ein Klick zeigt den Weg, ein Rechtsklick öffnet die Karte des Dungeons. Das Fähnchen an der Kompaktkarte und eine Liste neben dem Fenster zeigen alle Dungeons, Ausgänge und Quests der Höhle.",
+            "Kompaktkarte in einer Höhle - das Fähnchen; das Zahnrad schaltet Quests und Eingänge.",
+        },
+        frFR = {
+            "Entrées de donjon et destinations dans les grottes",
+            "Les grottes montrent leurs entrées de donjon (mont Blackrock, monastère Écarlate, Uldaman, Maraudon et d'autres) : un clic montre le chemin, un clic droit ouvre la carte du donjon. Le drapeau près de la carte compacte et une liste à côté de la fenêtre montrent chaque donjon, sortie et quête de la grotte.",
+            "Carte compacte dans une grotte - le drapeau ; l'engrenage active quêtes et entrées.",
+        },
+        esES = {
+            "Entradas de mazmorra y destinos en cuevas",
+            "Las cuevas muestran sus entradas de mazmorra (montaña Roca Negra, Monasterio Escarlata, Uldaman, Maraudon y más): un clic muestra el camino, un clic derecho abre el mapa de la mazmorra. La bandera junto al mapa compacto y una lista junto a la ventana muestran cada mazmorra, salida y misión de la cueva.",
+            "Mapa compacto en una cueva - la bandera; el engranaje activa misiones y entradas.",
+        },
+        ruRU = {
+            "Входы в подземелья и цели в пещерах",
+            "Пещеры показывают входы в подземелья внутри них (Черная гора, Монастырь Алого ордена, Ульдаман, Мародон и другие): щелчок показывает путь, правый щелчок открывает карту подземелья. Флажок у мини-карты и список рядом с окном показывают все подземелья, выходы и задания пещеры.",
+            "Мини-карта в пещере - флажок; шестерёнка включает задания и входы.",
+        },
+    },
+    {
+        version = "1.9.0", icon = "Interface\\Icons\\INV_Misc_Map_01",
+        enUS = {
+            "Your floor, always",
+            "In caves the map follows the floor you walk on - down the stairs and back up, also where floors lie above each other - and the way starts there. Browse another level and walk on: after three seconds the map is back on yours. Blackrock Mountain now has rooms, floors and ways.",
+            "Map window and compact map, dungeons and caves.",
+        },
+        deDE = {
+            "Immer dein Stockwerk",
+            "In Höhlen folgt die Karte dem Stockwerk, auf dem du läufst - die Treppe hinunter und wieder hinauf, auch wo Stockwerke übereinander liegen - und die Route beginnt dort. Blätterst du auf eine andere Ebene und läufst weiter, ist die Karte nach drei Sekunden wieder auf deiner. Blackrock Mountain hat jetzt Räume, Stockwerke und Wege.",
+            "Kartenfenster und Kompaktkarte, Dungeons und Höhlen.",
+        },
+        frFR = {
+            "Toujours votre étage",
+            "Dans les grottes, la carte suit l'étage où vous marchez - en descendant et en remontant, même là où les étages se superposent - et le chemin part de là. Parcourez un autre niveau puis marchez : après trois secondes la carte revient au vôtre. Le mont Blackrock a maintenant salles, étages et chemins.",
+            "Fenêtre de carte et carte compacte, donjons et grottes.",
+        },
+        esES = {
+            "Siempre tu planta",
+            "En las cuevas el mapa sigue la planta por la que caminas - escaleras abajo y arriba, también donde las plantas se superponen - y el camino empieza ahí. Mira otro nivel y sigue andando: a los tres segundos el mapa vuelve al tuyo. La montaña Roca Negra ya tiene salas, plantas y caminos.",
+            "Ventana del mapa y mapa compacto, mazmorras y cuevas.",
+        },
+        ruRU = {
+            "Всегда ваш этаж",
+            "В пещерах карта следует за этажом, по которому вы идёте - вниз по лестнице и обратно, даже там, где этажи лежат друг над другом, - и путь начинается оттуда. Посмотрите другой уровень и идите дальше: через три секунды карта вернётся к вашему. У Черной горы теперь есть залы, этажи и пути.",
+            "Окно карты и мини-карта, подземелья и пещеры.",
+        },
+    },
+    {
         version = "1.8.0", icon = "Interface\\Icons\\INV_Misc_Map_01",
         enUS = {
             "Maps for caves and mines",

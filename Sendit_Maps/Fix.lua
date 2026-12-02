@@ -90,6 +90,7 @@ end
 
 -- the filter: state s = { x, y, z, vx, vy }, covariance p (5x5)
 local Filter = {}
+local VELOCITY = { { 1, 4 }, { 2, 5 } }  -- the state's position and velocity pairs (x, vx), (y, vy)
 Filter.__index = Filter
 
 function Fix.Filter(x, y, z, now)
@@ -110,14 +111,14 @@ function Filter:Predict(now)
     if not self.halted then
         s[1], s[2] = s[1] + s[4] * dt, s[2] + s[5] * dt
         -- P = F P F' with F = identity plus dt on (x, vx) and (y, vy)
-        for _, pair in ipairs({ { 1, 4 }, { 2, 5 } }) do
+        for _, pair in ipairs(VELOCITY) do
             local i, v = pair[1], pair[2]
             for k = 1, 5 do p[i][k] = p[i][k] + dt * p[v][k] end
             for k = 1, 5 do p[k][i] = p[k][i] + dt * p[k][v] end
         end
         local accel = math.min(ACCEL.max, math.max(ACCEL.min, ACCEL.k / math.sqrt(self.r2)))
         local q = accel * accel
-        for _, pair in ipairs({ { 1, 4 }, { 2, 5 } }) do
+        for _, pair in ipairs(VELOCITY) do
             local i, v = pair[1], pair[2]
             p[i][i] = p[i][i] + q * dt ^ 4 / 4
             p[i][v] = p[i][v] + q * dt ^ 3 / 2

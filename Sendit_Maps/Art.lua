@@ -4,7 +4,8 @@
   Art.Has(id) / Art.Floors(id) -> floors | nil
   Art.Locate(id, wx, wy[, wz]) -> floor index, x, y (art pixels) | nil  (the floor whose rooms hold the point,
     as the client assigns floors by room (Data/ArtGroups.lua); else the floor whose box holds it - with a
-    height the box must hold that too, the smallest box wins; a cave: the floor picked, Caves)
+    height the box must hold that too, the smallest box wins; a cave: the floor picked, Caves - a spot beyond its
+    drawn part sits on the drawing's edge towards it)
   Art.Pins(id, floor) -> { { npc, x, y (art pixels) }, ... }  Blizzard's hand-set boss spots
   Art.At(id, floor, wx, wy) -> x, y (art pixels) | nil  a world spot on that floor (inside its boxes);
   Art.WorldAt(id, floor, x, y) -> wx, wy | nil  back
@@ -114,10 +115,12 @@ function Art.Locate(id, wx, wy, wz)
     if not floors then return nil end
     local f, r
     local pick = ns.art[id].pick  -- a cave: the floor picked, its box that holds the point
+    local edge
     if pick then
         for _, box in ipairs(floors[pick].regions) do
             if not r and Inside(box, wx, wy) then f, r = pick, box end
         end
+        if not r and floors[pick].regions[1] then f, r, edge = pick, floors[pick].regions[1], true end
     else
         f, r = Find(floors, wx, wy, wz)
     end
@@ -128,7 +131,9 @@ function Art.Locate(id, wx, wy, wz)
     if floors[f].ui and not pick then mx, my = MapPos(id, floors[f].ui, wx, wy) end
     if mx and my then return f, mx * drawn.w, my * drawn.h end
     local x, y = Plain(floors[f], r, wx, wy)
-    return f, x * drawn.w / floors[f].w, y * drawn.h / floors[f].h
+    x, y = x * drawn.w / floors[f].w, y * drawn.h / floors[f].h
+    if edge then x, y = math.max(0, math.min(drawn.w, x)), math.max(0, math.min(drawn.h, y)) end
+    return f, x, y
 end
 
 local function Number(v)

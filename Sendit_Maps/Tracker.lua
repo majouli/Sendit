@@ -1,6 +1,8 @@
 --[[
   Tracker: one player position for the window and the compact map. It runs while one of them wants it and
-  the player is inside an instance with a map or in a cave (Caves); the Locator runs only in an instance.
+  the player is inside an instance with a map or in a cave (Caves); the Locator runs only in an instance. When the
+  last one lets go it runs on LINGER s more, so the window opened again finds the player at once (a new place
+  stops it at once).
   Tracker.Want(who, on)  "window" / "overlay"
   Tracker.On(fn(state | false, id))  every TICK s while running; false: no position yet (Locator busy)
   Tracker.OnRun(fn(instance map ID | nil)) it starts / stops
@@ -12,8 +14,9 @@ local Tracker = {}
 ns.Tracker = Tracker
 
 local TICK = 0.1
+local LINGER = 60
 local wants, listeners, runs = {}, {}, {}
-local pos
+local pos, lingering
 
 local driver = CreateFrame("Frame")
 driver:Hide()
@@ -29,7 +32,7 @@ end
 
 local function Update()
     local here = ns.Catalog.Spot()
-    if not (next(wants) and ns.Catalog.Has(here)) then return Stop() end
+    if not ((next(wants) or (lingering and pos)) and ns.Catalog.Has(here)) then return Stop() end
     if pos and pos.id == here then return end
     pos = ns.Position.New(here, ns.maps[here])
     ns.Debug("tracker start", here)
@@ -41,6 +44,17 @@ end
 function Tracker.Want(who, on)
     if (wants[who] ~= nil) ~= (on == true) then ns.Debug("tracker want", who, tostring(on), "by", ns.DebugCaller(3)) end
     wants[who] = on or nil
+    if not next(wants) and pos then
+        local token = {}
+        lingering = token
+        C_Timer.After(LINGER, function()
+            if lingering ~= token then return end
+            lingering = nil
+            Update()
+        end)
+    elseif next(wants) then
+        lingering = nil
+    end
     Update()
 end
 
@@ -61,10 +75,12 @@ end)
 local events = CreateFrame("Frame")
 events:RegisterEvent("PLAYER_ENTERING_WORLD")  -- entering or leaving an instance
 events:SetScript("OnEvent", function()
+    lingering = nil
     Stop()
     Update()
 end)
 ns.Caves.OnChange(function()
+    lingering = nil
     Stop()
     Update()
 end)

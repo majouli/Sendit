@@ -4,24 +4,28 @@
   drawn map; every other cave as the minimap draws it inside (Data/CaveMinimap.lua: one floor of turned
   pictures, ns.art[-(100000 + its place)]); most drawn caves also have their rooms (Data/CaveRooms.lua:
   ns.maps[id] with cave = true, a floor a level) for the Rooms and Drawn looks. Never in the instance list, no
-  locator (the client gives the position outside instances), no bosses, kills or run panel. The player is in a cave while indoors inside one
-  of its floor boxes on its continent. The client says nothing about a cave's floor (no height, the zone's map):
-  where only one floor has ground (Data/CaveFloors.lua) that floor is picked once the player reaches it, where
-  floors lie above each other the last one stays; a floor the player picks stays until the ground says another.
-  The arrow goes onto the floor picked.
+  locator (the client gives the position outside instances), no bosses, kills or run panel. The player is in a
+  cave while indoors inside one of its floor boxes on its continent. The client says nothing about a cave's floor
+  (no height, the zone's map): a cave with walk data follows the path walked (Footing), else where only one floor
+  has ground (Data/CaveFloors.lua) that floor is picked once the player reaches it and where floors lie above each
+  other the last one stays; a floor the player picks by hand stays until the ground says another (Caves.Ground), or
+  walking on RETURN s after picking it brings the floor walked on back. The arrow goes onto the floor picked.
   Profile caves = false: no cave is ever here.
   Caves.Is(id) / Caves.Here() -> cave id | nil (the smallest box) / Caves.Name(id) (the sub zone seen there,
     else Blizzard's English name, else "Cave")
-  Caves.Pick(id, floor) / Caves.Picked(id) -> floor;  Caves.FloorAt(id, wx, wy) -> the one floor with ground
-  there | nil;  Caves.OnChange(fn(id | nil))  the player entered / left one
+  Caves.Pick(id, floor) (by hand) / Caves.Picked(id) -> floor;  Caves.FloorAt(id, wx, wy) -> the one floor with ground
+  there | nil;  Caves.Ground(id, floor) the floor under the player (picked when it changed);
+  Caves.OnChange(fn(id | nil))  the player entered / left one
 ]]
 local _, ns = ...
 local Caves = {}
 ns.Caves = Caves
 
 local CHECK = 1  -- seconds between checks of where the player is
+local RETURN = 3  -- seconds after a floor picked by hand before walking on brings back the floor walked on
 local names, listeners = {}, {}
 local current, found  -- the cave the player is in; the floor its ground said last
+local handAt  -- when a floor was picked by hand
 
 local PX = 2       -- map pixels a yard on a cave drawn from the minimap
 local CELL = 2     -- yards: Data/CaveFloors.lua's cells
@@ -109,25 +113,39 @@ function Caves.Name(id)
     return names[id] or (art and art.cave and art.cave.name) or ns.L.cave
 end
 
-function Caves.Pick(id, floor)
+local function Set(id, floor)
     if Caves.Is(id) and ns.art[id].floors[floor] then ns.art[id].pick = floor end
+end
+
+function Caves.Pick(id, floor)
+    Set(id, floor)
+    handAt = GetTime()
 end
 
 function Caves.Picked(id) return Caves.Is(id) and ns.art[id].pick or nil end
 
 function Caves.OnChange(fn) listeners[#listeners + 1] = fn end
 
+function Caves.Ground(id, floor)
+    if id ~= current then return end
+    local back = handAt and GetTime() - handAt >= RETURN and Caves.Picked(id) ~= floor  -- heard while walking on
+    if floor and (floor ~= found or back) then
+        Set(id, floor)
+        handAt = nil
+    end
+    found = floor or found
+end
+
 local function Check()
     local here, wx, wy = Locate()
+    local entered = here ~= current
+    if entered then current, found = here, nil end
     if here then
-        local floor = Caves.FloorAt(here, wx, wy)
-        if floor and floor ~= found then Caves.Pick(here, floor) end
-        found = floor or found
+        if not ns.Footing.Tracks(here) then Caves.Ground(here, Caves.FloorAt(here, wx, wy)) end
         local ok, zone = pcall(GetSubZoneText)
         if ok and Plain(zone) and type(zone) == "string" and zone ~= "" then names[here] = zone end
     end
-    if here == current then return end
-    current, found = here, nil
+    if not entered then return end
     ns.Debug("cave", tostring(here))
     for _, fn in ipairs(listeners) do fn(here) end
 end

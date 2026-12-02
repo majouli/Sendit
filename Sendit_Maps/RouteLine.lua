@@ -13,6 +13,7 @@ ns.RouteLine = RouteLine
 
 local GAP, DOT, MAX_DOTS = 11, 5, 500  -- screen pixels between dots, dot size, dots at most
 local FLOW = 14                         -- screen pixels per second the dots move
+local FRAME = 0.05                      -- seconds between the flow's steps
 local GOAL = 18
 
 local Methods = {}
@@ -123,7 +124,7 @@ function RouteLine.Create(view)
     local wait = 0
     line.layer:SetScript("OnUpdate", function(_, elapsed)  -- the flow
         wait = wait + elapsed
-        if wait < 0.033 then return end
+        if wait < FRAME then return end
         wait = 0
         line:Layout()
     end)

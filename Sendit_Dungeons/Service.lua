@@ -6,7 +6,8 @@
   Boss(npcID) -> { id, boss = index, enc (encounter ID, 0: none), name, display, rare, loot = { { itemID,
     chance % }, ... } } | nil  (the map's
     boss pins and their loot panel)
-  Map(instanceMapID) -> { name (suite language), raid, min, max, art (loading screen file ID) } | nil
+  Map(instanceMapID) -> { name (suite language; an instance of wings only: the words its wings share), raid, min, max,
+    art (loading screen file ID) } | nil
   BossByName(instanceMapID, name) -> npc | nil   a boss of that instance by its name in any language
   ShowModel(owner, npcID[, opts]) / HideModel()   the boss's turning 3D model beside the owner (as the browser's
                        cards); opts = { small = a compact card, hint = a line under the name }
@@ -84,16 +85,42 @@ local function BossByName(map, name)
     return nil
 end
 
+-- the words all names share at their start or at their end, the longer run | nil
+local function Shared(names)
+    local words = {}
+    for i, n in ipairs(names) do
+        words[i] = {}
+        for w in n:gmatch("%S+") do words[i][#words[i] + 1] = w end
+    end
+    local function Run(fromEnd)
+        local out = {}
+        for k = 1, #words[1] do
+            local function At(t) return t[fromEnd and #t - k + 1 or k] end
+            for i = 2, #words do
+                if At(words[i]) ~= At(words[1]) then return out end
+            end
+            table.insert(out, fromEnd and 1 or #out + 1, At(words[1]))
+        end
+        return out
+    end
+    local a, b = Run(false), Run(true)
+    local best = #a >= #b and a or b
+    while best[1] and not best[1]:find("%w") do table.remove(best, 1) end  -- "Scarlet Monastery - Library": no dash
+    while best[#best] and not best[#best]:find("%w") do table.remove(best) end
+    return #best > 0 and table.concat(best, " ") or nil
+end
+
 local function Map(map)
-    local first
+    local first, names = nil, {}
     for _, d in ipairs(DB.All()) do
         if d.map == map then
             if not d.wing then return { name = DB.Name(d), raid = d.raid, min = d.min, max = d.max, art = d.art } end
             first = first or d
+            names[#names + 1] = DB.Name(d)
         end
     end
-    -- wings only (one instance, several group finder entries): the instance's level span
-    if first then return { name = nil, raid = first.raid, min = first.min, max = first.max, art = first.art } end
+    -- wings only (one instance, several group finder entries): the name the wings share, the level span
+    if first then return { name = Shared(names), raid = first.raid, min = first.min, max = first.max, art = first.art } end
     return nil
 end
 

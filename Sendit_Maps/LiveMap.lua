@@ -3,7 +3,8 @@
   look (Catalog.Look), the player's level or floor, the bosses, the way to the goal - centred on the player and
   following the Tracker while its parent is visible.
   Panning the view (view.onPan) frees it from the player until live:Follow(); a new map follows again.
-  LiveMap.Create(parent, zoom) -> live;  live:Build(id);  live:Zoom(zoom);  live:Center();  live:Follow()
+  LiveMap.Create(parent, zoom) -> live;  live:Build(id);  live:Zoom(zoom);  live:Center();  live:Follow();
+  live:ShowFloor(level) that level / floor at once (the arrow only where the player stands on it)
   live.shown (instance map ID), live.view, live.free, live.level;  live.onFree(free) / live.onLevel(level) after
   they changed
 ]]
@@ -72,6 +73,14 @@ function Methods:Build(id)
     self:DrawRoute()
 end
 
+function Methods:ShowFloor(level)
+    if level == self.level then return end
+    Level(self, level)
+    if self.art then self.drawn:Build(ns.Art.Floor(self.shown, level)) else self.rooms:Paint(level, false, self.room) end
+    self:ShowMarks()
+    self:DrawRoute()
+end
+
 function Methods:Center()
     if self.player:IsShown() and not self.free then
         self.view:CenterOn(self.player.mapX, self.player.mapY)
@@ -136,6 +145,7 @@ function LiveMap.Create(parent, zoom)
     live.view.zoom = live.zoom
     live.view.clamped = true  -- a small window: always full of map
     live.marks = ns.Marks.Create(live.view)
+    live.marks.compact = true  -- emblems without names: the small map stays readable
     live.player = ns.Arrow.Create(live.view, function(x, y)  -- keeps you centred
         if not live.free then live.view:CenterOn(x, y) end
     end)

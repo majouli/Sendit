@@ -3,7 +3,7 @@
   - level changes: a gold-rimmed disc in the target level's colour with its number (click: that level); one
     closer than CROWD screen pixels to another stays hidden until zoomed in (doorways of open ruins);
   - the entrance (Entrances): a round portal emblem, nudged aside when a level change sits on it; on a drawn
-    map on the floor that draws its room;
+    map on the floor that draws its room; a cave's exits the same, smaller (EXIT) - a click the way there;
   - bosses: round portraits from the "dungeons" service (rares silver) with their number in the kill order
     (the next living boss's number in gold) and their name where the screen has room (NAME_ROOM). Pins
     overlapping on screen stand side by side; a level change on a pin moves beside it. A click shows the
@@ -12,6 +12,9 @@
   A boss killed in this run (Kills) is greyed and crossed out.
   - in a cave its quests (CaveQuests): a small disc marked like the run panel's quest rows ("?" turn in, "!" in
     the log or to take), on the floor whose ground holds it (every floor when unsure); a click opens the quest.
+  - in a cave its dungeon entrances (map.doors, profile caveDoors): a portal emblem with the dungeon's name on
+    its floor; a click shows the way there (ns.Nav), a right click opens the dungeon's map.
+  marks.compact (the compact map): the emblems without their names (the name in the tooltip).
   Marks.Create(view) -> marks;  marks:Show(id, map, level, onLevel(target)) on the room map;
   marks:ShowArt(id, floor) on the client's drawn map (bosses only)
   marks:OnLevel(npc) -> the boss has a pin on the level / floor shown, or no spot on this map at all
@@ -23,6 +26,7 @@ local Marks = {}
 ns.Marks = Marks
 
 local LINK, PORTAL, PIN, QUEST = 22, 26, 30, 18
+local EXIT, DOOR = 18, 24  -- a cave's exits, its dungeon entrances
 local QUEST_STATE = {  -- role of the disc, its sign, the label (as the run panel's quest rows)
     ready = { "success", "?", "questReady" }, active = { "warning", "!", "questActive" }, open = { "accent", "!", "questOpen" } }
 local BADGE = 15
@@ -31,6 +35,7 @@ local CROWD = 56  -- screen pixels: level changes closer than this to a shown on
 local NEAR = 12  -- map pixels: a level change this close pushes the portal emblem aside
 local SKULL = "Interface\\TargetingFrame\\UI-TargetingFrame-Skull"
 local PORTAL_ICON = "Interface\\Icons\\Spell_Arcane_PortalDarnassus"
+local DOOR_ICON = "Interface\\Icons\\Spell_Arcane_PortalIronForge"
 local MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
 
 local function Has(list, value)
@@ -69,12 +74,13 @@ local function LinkMark(parent)
     return m
 end
 
-local function PortalMark(parent)
-    local m = Round(parent, PORTAL, "accent")
+local function PortalMark(parent, size, icon)
+    size = size or PORTAL
+    local m = Round(parent, size, "accent")
     m.icon = m:CreateTexture(nil, "ARTWORK")
-    m.icon:SetSize(PORTAL - 2, PORTAL - 2)
+    m.icon:SetSize(size - 2, size - 2)
     m.icon:SetPoint("CENTER")
-    m.icon:SetTexture(PORTAL_ICON)
+    m.icon:SetTexture(icon or PORTAL_ICON)
     pcall(m.icon.SetMask, m.icon, MASK)
     m:SetScript("OnEnter", function(self) Tip(self, L.portal, L.portalTip) end)
     m.label = T.Text(m, "label", "text", "OVERLAY")
@@ -82,6 +88,27 @@ local function PortalMark(parent)
     m.label:SetTextColor(1, 0.85, 0.3)
     m.label:SetPoint("LEFT", m, "RIGHT", 6, 0)
     m.label:SetText(L.entrance)
+    return m
+end
+
+local function ExitMark(parent)
+    local m = PortalMark(parent, EXIT)
+    m:SetScript("OnEnter", function(self) Tip(self, L.exit, L.wayTip) end)
+    m:SetScript("OnClick", function(self)
+        local s = self.spot
+        if s then ns.Nav.Set(s[1], s[2], s[3], s[4]) end
+    end)
+    return m
+end
+
+local function DoorMark(parent)
+    local m = PortalMark(parent, DOOR, DOOR_ICON)
+    m:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    m:SetScript("OnEnter", function(self) Tip(self, self.title, L.doorTip) end)
+    m:SetScript("OnClick", function(self, button)
+        if button ~= "RightButton" then return ns.Nav.Set(self.cave, self.level, self.x, self.y) end
+        if ns.Catalog.Has(self.target) then ns.Window.Open(self.target) end
+    end)
     return m
 end
 
@@ -214,16 +241,19 @@ function Methods:Show(id, map, level, onLevel)
     for _, portal in ipairs(ns.Entrances.Of(id)) do
         if level == 0 or portal[1] == level or portal[1] == 0 then
             used = used + 1
-            local m = self:Pool("portals", PortalMark, used, 610)
+            local m = self:Portal(id, used)
             m.mapX, m.mapY, m.dy = portal[2], portal[3], 0
+            m.spot = { id, math.max(1, portal[1]), portal[2], portal[3] }
             m.label:SetText(ns.Caves.Is(id) and L.exit or L.entrance)
+            m.label:SetShown(not self.compact)
             for _, l in ipairs(links) do
                 if math.abs(l.mapX - m.mapX) + math.abs(l.mapY - m.mapY) < NEAR then m.dy = PORTAL + 4 end
             end
             m:Show()
         end
     end
-    for i = used + 1, #self.portals do self.portals[i]:Hide() end
+    self:EndPortals(id, used)
+    self:ShowDoors(id, function(d) if level == 0 or d[2] == level then return d[3], d[4] end end)
 
     local shown = 0
     local svc = Sendit.Service("dungeons")
@@ -243,6 +273,7 @@ function Methods:Show(id, map, level, onLevel)
         local a = map.w2p
         return a[1] * wx + a[2] * wy + a[3], a[4] * wx + a[5] * wy + a[6]
     end)
+    self.stale = true
     self.view:Apply()
 end
 
@@ -258,13 +289,19 @@ function Methods:ShowArt(id, floor)
         local f, px, py = ns.Art.FromRooms(id, p[2], p[3], math.max(1, p[1]))
         if f == floor then
             used = used + 1
-            local m = self:Pool("portals", PortalMark, used, 610)
+            local m = self:Portal(id, used)
             m.mapX, m.mapY, m.dy = px, py, 0
+            m.spot = { id, math.max(1, p[1]), p[2], p[3] }
             m.label:SetText(ns.Caves.Is(id) and L.exit or L.entrance)
+            m.label:SetShown(not self.compact)
             m:Show()
         end
     end
-    for i = used + 1, #self.portals do self.portals[i]:Hide() end
+    self:EndPortals(id, used)
+    self:ShowDoors(id, function(d)
+        local f, x, y = ns.Art.FromRooms(id, d[3], d[4], d[2])
+        if f == floor then return x, y end
+    end)
     local svc = Sendit.Service("dungeons")
     local shown, placed, mapped = 0, {}, {}
     self.pinned, self.mapped = placed, mapped
@@ -291,6 +328,7 @@ function Methods:ShowArt(id, floor)
     for i = shown + 1, #self.pins do self.pins[i]:Hide() end
     Next(self.pins, shown)
     self:ShowQuests(id, floor, function(wx, wy) return ns.Art.At(id, floor, wx, wy) end)
+    self.stale = true
     self.view:Apply()
 end
 
@@ -324,8 +362,12 @@ end
 
 -- after every zoom or pan: pins apart, names where there is room, level changes far enough apart and off
 -- the pins
+-- the pins spread, names and crowded level changes: by the zoom and the marks shown only, so a pan (the compact
+-- map follows the player every frame) keeps them - the view itself places every mark
 function Methods:Layout()
     local view, zoom = self.view, self.view.zoom
+    if self.laidZoom == zoom and not self.stale then return end
+    self.laidZoom, self.stale = zoom, false
     Spread(self.pins, zoom)
     local pins = {}
     for _, p in ipairs(self.pins) do
@@ -353,6 +395,39 @@ function Methods:Layout()
     end
 end
 
+-- the entrance emblem i: an instance's, or a cave's exit (smaller, its own pool)
+function Methods:Portal(id, i)
+    local cave = ns.Caves.Is(id)
+    return self:Pool(cave and "exits" or "portals", cave and ExitMark or PortalMark, i, 610)
+end
+
+function Methods:EndPortals(id, used)
+    local kind = ns.Caves.Is(id) and "exits" or "portals"
+    for _, k in ipairs({ "portals", "exits" }) do
+        for i = (k == kind and used or 0) + 1, #self[k] do self[k][i]:Hide() end
+    end
+end
+
+-- a cave's dungeon entrances; place(door) -> x, y on the level / floor shown | nil
+function Methods:ShowDoors(id, place)
+    local map, shown = ns.maps[id], 0
+    local on = ns.Caves.Is(id) and ns.module.profile.caveDoors ~= false
+    for _, d in ipairs(on and map and map.doors or {}) do
+        local x, y = place(d)
+        if x then
+            shown = shown + 1
+            local m = self:Pool("doors", DoorMark, shown, 612)
+            m.mapX, m.mapY = x, y
+            m.cave, m.target, m.level, m.x, m.y = id, d[1], d[2], d[3], d[4]
+            m.title = ns.Catalog.Name(d[1])
+            m.label:SetText(m.title)
+            m.label:SetShown(not self.compact)
+            m:Show()
+        end
+    end
+    for i = shown + 1, #self.doors do self.doors[i]:Hide() end
+end
+
 function Methods:OnLevel(npc) return self.pinned[npc] or not self.mapped[npc] end
 
 -- a cave's quests on the level / floor shown (0: all); place(wx, wy) -> x, y on this map | nil
@@ -374,7 +449,8 @@ function Methods:ShowQuests(id, level, place)
 end
 
 function Marks.Create(view)
-    local marks = { view = view, links = {}, portals = {}, pins = {}, quests = {}, pinned = {}, mapped = {} }
+    local marks = { view = view, links = {}, portals = {}, exits = {}, doors = {}, pins = {}, quests = {}, pinned = {},
+        mapped = {} }
     for name, fn in pairs(Methods) do marks[name] = fn end
     view:AddLayer(marks)
     return marks

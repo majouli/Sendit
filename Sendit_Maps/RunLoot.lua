@@ -5,6 +5,8 @@
   quality and an upgrade's gain (Sendit Upgrade, rated in the background); drop chance and gain in the tooltip. A
   living boss that drops an upgrade has its best gain and the green upgrade arrow beside its name - muted, with
   the level, for one from a higher level. The boss the way leads to (ns.Nav) has its row lit and its name in gold.
+  An instance's loot is rated once (the window opened again, a setting changed: the ratings stay) until another
+  instance is filled or Upgrade says the ratings are stale; while rating it repaints at most every PAINT seconds.
   RunLoot.Create(content) -> loot;  loot:Fill(id);  loot:Only(keep(npc) | nil) the bosses listed (what drops
   anywhere always);  loot:Count() -> items listed;  loot:Place(y, width) -> height;  loot:Hide()
 ]]
@@ -15,6 +17,7 @@ local RunLoot = {}
 ns.RunLoot = RunLoot
 
 local CELL, GAP, CAPTION, FACE, SPACE = 32, 4, 28, 22, 18  -- SPACE: between two bosses, a hairline in it
+local PAINT = 0.25  -- seconds between repaints while the ratings come in
 local ARROW, ARROW_ATLAS, ARROW_FILE = 12, "bags-greenarrow", "Interface\\Buttons\\UI-MicroStream-Green"
 local MASK = "Interface\\CHARACTERFRAME\\TempPortraitAlphaMask"
 local SKULL = "Interface\\TargetingFrame\\UI-TargetingFrame-Skull"
@@ -108,10 +111,18 @@ function Methods:Fill(id)
     for g = #self.groups + 1, #self.captions do self.captions[g]:Hide() end
     for g, r in pairs(self.rules) do if g > #self.groups then r:Hide() end end
     for i = n + 1, #self.cells do self.cells[i]:Hide() end
-    if self.ratings then
+    local wanted = self.ratings and #ids > 0 and ns.LootCells.Wanted()
+    if self.ratings and (not wanted or self.rated ~= id) then
         self.ratings.Stop()
-        if #ids > 0 and ns.LootCells.Wanted() then
-            self.ratings.Start(ids, function() self:Paint() end, function() self:Paint() end)
+        self.rated = nil
+        if wanted then
+            local last = 0
+            self.rated = id
+            self.ratings.Start(ids, function()
+                if GetTime() - last < PAINT then return end
+                last = GetTime()
+                self:Paint()
+            end, function() self:Paint() end)
         end
     end
     self:Paint()
@@ -208,7 +219,11 @@ function Methods:Hide()
     for _, r in pairs(self.rules) do r:Hide() end
     for _, c in ipairs(self.captions) do c:Hide() end
     for _, c in ipairs(self.cells) do c:Hide() end
-    if self.ratings then self.ratings.Stop() end
+    if self.ratings then
+        local _, _, running = self.ratings.Progress()
+        self.ratings.Stop()
+        if running then self.rated = nil end  -- stopped half way: rated again when shown
+    end
 end
 
 function RunLoot.Create(content)
@@ -219,6 +234,20 @@ function RunLoot.Create(content)
     events:RegisterEvent("GET_ITEM_INFO_RECEIVED")
     events:SetScript("OnEvent", function() if content:IsVisible() then loot:Paint() end end)
     ns.Kills.OnChange(function() if content:IsVisible() then loot:Paint() end end)
-    ns.Nav.OnChange(function() if content:IsVisible() then loot:Paint() end end)
+    local upgrade = Sendit.Service("upgrade")
+    if upgrade and upgrade.OnChange then  -- gear, level or spec changed: rate the loot again
+        upgrade.OnChange(function()
+            loot.rated = nil
+            if content:IsVisible() and loot.id then loot:Fill(loot.id) end
+        end)
+    end
+    local target  -- the boss the way leads to: painted again only when that changes, not as the player walks
+    ns.Nav.OnChange(function()
+        local goal = ns.Nav.Goal()
+        local now = goal and (goal.id .. ":" .. tostring(goal.npc)) or nil
+        if now == target then return end
+        target = now
+        if content:IsVisible() then loot:Paint() end
+    end)
     return loot
 end

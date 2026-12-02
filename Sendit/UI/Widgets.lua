@@ -192,22 +192,28 @@ function W.Chevron(parent, color, dir)
     return f
 end
 
--- W.ShowMenu(anchor, { { value, text } }, current, onSelect); a click elsewhere closes it
-local menu, catcher
+-- W.ShowMenu(anchor, { { value, text } }, current, onSelect); current may be a function(value) -> lit (switches:
+-- several lit at once). A click elsewhere, Escape or the anchor again closes it; the click elsewhere still
+-- reaches what lies there (GLOBAL_MOUSE_DOWN, no screen-wide catcher: the game world stays usable).
+local menu, menuAnchor
 
 local function HideMenu()
-    if catcher then catcher:Hide() end
+    if menu then menu:Hide() end
 end
 
 local function BuildMenu()
-    catcher = CreateFrame("Button", nil, UIParent)
-    ns.ownFrames[catcher] = true
-    catcher:SetAllPoints(UIParent)
-    catcher:SetFrameStrata("FULLSCREEN_DIALOG")
-    catcher:SetScript("OnClick", HideMenu)
-    catcher:Hide()
-    menu = CreateFrame("Frame", nil, catcher)
-    menu:SetFrameLevel(catcher:GetFrameLevel() + 5)
+    menu = CreateFrame("Frame", "SenditMenu", UIParent)
+    ns.ownFrames[menu] = true
+    menu:SetFrameStrata("FULLSCREEN_DIALOG")
+    menu:SetClampedToScreen(true)
+    menu:Hide()
+    tinsert(UISpecialFrames, "SenditMenu")
+    menu:RegisterEvent("GLOBAL_MOUSE_DOWN")
+    menu:SetScript("OnEvent", function(self)
+        if not self:IsShown() or self:IsMouseOver() then return end
+        if menuAnchor and menuAnchor:IsMouseOver() then return end  -- its anchor toggles it itself
+        HideMenu()
+    end)
     menu:EnableMouse(true)
     T.Fill(menu, "panel", "BACKGROUND"):SetAllPoints()
     T.Border(menu, "border")
@@ -216,6 +222,8 @@ end
 
 function W.ShowMenu(anchor, options, current, onSelect)
     if not menu then BuildMenu() end
+    if menu:IsShown() and menuAnchor == anchor then return HideMenu() end
+    menuAnchor = anchor
     local width = 150
     for i, opt in ipairs(options) do
         local b = menu.items[i]
@@ -234,7 +242,8 @@ function W.ShowMenu(anchor, options, current, onSelect)
         end
         b.text:SetText(opt[2])
         width = math.max(width, b.text:GetStringWidth() + 44)
-        local on = opt[1] == current
+        local on
+        if type(current) == "function" then on = current(opt[1]) == true else on = opt[1] == current end
         b.dot:SetShown(on)
         T.Paint(b.text, on and "accent" or "text")
         b:SetScript("OnClick", function()
@@ -248,7 +257,7 @@ function W.ShowMenu(anchor, options, current, onSelect)
     menu:SetSize(width, #options * 26 + 8)
     menu:ClearAllPoints()
     menu:SetPoint("TOPRIGHT", anchor, "BOTTOMRIGHT", 0, -2)
-    catcher:Show()
+    menu:Show()
     T.FadeIn(menu, 0.12, 4)
 end
 

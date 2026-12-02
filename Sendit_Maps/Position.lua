@@ -3,12 +3,14 @@
   The client's own position when it gives one (UnitPosition), else the Locator's fix (ns.Locator.Get() -> x, y
   (world), height, heading, age (s), speed, doubt (position standard deviation, yards) | nil).
   Position.New(id, map) -> pos;  pos:Read() -> state | nil (nothing known yet)
-    state = { x, y (map pixels), wx, wy, wz (world), facing, outside (beyond the plan), room (group index), level };
+    state = { x, y (map pixels), wx, wy, wz (world), facing, outside (beyond the plan), room (group index), level,
+      walkLevel (a cave: the level of the floor walked on, when known) };
     without a room map (a raid with drawn art only) just the world position and facing
   Facing: the client's (GetPlayerFacing); else the located heading turned back by the movement keys (ns.Motion);
   nil while no movement key is held (the arrow keeps its own and turns with the turn keys).
   Room and level come from Rooms (a filter over the rooms): steady in doorways, a doubtful fix changes neither.
-  A cave's room map (map.cave) has no room and takes its level from the floor Caves picked.
+  A cave's room map (map.cave) has no room and takes its level from the floor Caves picked; the layer walked on
+  (Footing) gives walkLevel and wz.
   The client's height of 0 means it keeps the height to itself (assumption): rooms are then told on the ground.
 ]]
 local _, ns = ...
@@ -67,7 +69,8 @@ function Pos:Read()
     state.x, state.y = index:Pixels(wx, wy)
     state.outside = index:Outside(state.x, state.y, doubt)
     if self.cave then  -- no height outside instances: the floor picked tells the level
-        state.level, state.wz = ns.Caves.Picked(self.id) or 1, nil
+        state.level = ns.Caves.Picked(self.id) or 1
+        state.walkLevel, state.wz = ns.Footing.Get(self.id)
         return state
     end
     local height = wz

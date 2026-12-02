@@ -2,10 +2,12 @@
   CaveQuests: this character's quests inside a cave - the "quests" service's places (Points: one to take at its
   giver, one in the log at its first objective, one done at its turn-in) that fall in the cave's floor boxes, in
   world yards. A place's map is a zone map: the cave's box corners go through the client's world -> map transform
-  (Art.ZonePos) onto it, a place between them comes back by the same proportion (zone maps are north up). Its
-  floor: the one whose ground alone holds it (Caves.FloorAt), else nil (every floor). Read again after the quest
+  (Art.ZonePos) onto it, a place between them comes back by the same proportion (zone maps are north up). A cave
+  with walk data keeps only places within NEAR yards of its walkable floor (the box also holds the slopes outside),
+  their floor the one of the nearest walk cell (nil when floors lie above each other there: every floor); else the
+  floor whose ground alone holds it (Caves.FloorAt). Profile caveQuests = false: none. Read again after the quest
   log or the level changed, then OnChange tells once things settled.
-  CaveQuests.Of(id) -> { { id, name, state, wx, wy, floor | nil }, ... } (empty: not a cave, no service);
+  CaveQuests.Of(id) -> { { id, name, state, wx, wy, floor | nil }, ... } (empty: not a cave, no service, off);
   CaveQuests.OnChange(fn)
 ]]
 local _, ns = ...
@@ -13,6 +15,7 @@ local CaveQuests = {}
 ns.CaveQuests = CaveQuests
 
 local SETTLE = 1  -- seconds after the last quest event
+local NEAR = 8    -- yards from the cave's walkable floor
 
 local cache, listeners, pending = {}, {}, false
 
@@ -40,7 +43,33 @@ local function Projector(continent, box, ui)
     end
 end
 
+-- inside the cave: walkable floor within NEAR yards -> true, the floor there | nil; false: outside
+local function Inside(id, wx, wy)
+    local map = ns.maps[id]
+    local g = map and ns.walk and ns.walk[id] and ns.Route.Grid(id)
+    if not g then return true, ns.Caves.FloorAt(id, wx, wy) end
+    local a = map.w2p
+    local px, py = a[1] * wx + a[2] * wy + a[3], a[4] * wx + a[5] * wy + a[6]
+    local c, r = math.floor((px - g.x0) / g.cell), math.floor((py - g.y0) / g.cell)
+    for ring = 0, math.ceil(NEAR * g.yards / g.cell) do
+        local floor, found
+        for dr = -ring, ring do
+            for dc = -ring, ring do
+                local cc, rr = c + dc, r + dr
+                local first = math.max(math.abs(dr), math.abs(dc)) == ring and cc >= 0 and rr >= 0 and cc < g.cols
+                    and rr < g.rows and g.first[rr * g.cols + cc]
+                for n = first or 1, first and first + g.count[rr * g.cols + cc] - 1 or 0 do
+                    if not found then floor, found = g.level[n], true elseif floor ~= g.level[n] then floor = nil end
+                end
+            end
+        end
+        if found then return true, floor end
+    end
+    return false
+end
+
 function CaveQuests.Of(id)
+    if ns.module.profile and ns.module.profile.caveQuests == false then return {} end
     if cache[id] then return cache[id] end
     local out = {}
     local svc = Sendit.Service("quests")
@@ -56,9 +85,10 @@ function CaveQuests.Of(id)
             end
             local wx, wy
             if project then wx, wy = project(p.x, p.y) end
-            if wx then
-                out[#out + 1] = { id = p.id, name = p.name, state = p.state, wx = wx, wy = wy,
-                    floor = ns.Caves.FloorAt(id, wx, wy) }
+            local inside, floor
+            if wx then inside, floor = Inside(id, wx, wy) end
+            if inside then
+                out[#out + 1] = { id = p.id, name = p.name, state = p.state, wx = wx, wy = wy, floor = floor }
             end
         end
     end

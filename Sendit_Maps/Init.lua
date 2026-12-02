@@ -1,7 +1,7 @@
 --[[
   Init: registers the Maps module (dungeon and raid maps), its launcher and /maps.
   Profile: mapKey (inside an instance the world map key opens this map), others (other levels shown faint),
-    overlay (the compact map inside instances), caves (cave maps on), mapStyle ("drawn": the rooms in the drawn look |
+    overlay (the compact map inside instances), caves (cave maps on), caveQuests (quests on them), caveDoors (dungeon entrances in them), mapStyle ("drawn": the rooms in the drawn look |
     "blizzard": the client's drawn maps where they exist | "rooms": the room pictures).
   Account: window = { point }, overlay = { point, zoom, size }.
   Service "maps": Has(instanceMapID), Open(instanceMapID).
@@ -12,7 +12,7 @@ ns.ICON = "Interface\\Icons\\INV_Misc_Map_01"
 
 ns.module = Sendit:RegisterModule({
     key = "maps", title = "Maps", addon = "Sendit_Maps", icon = ns.ICON,
-    defaults = { mapKey = true, others = true, overlay = false, caves = true, mapStyle = "drawn", upgrades = true },
+    defaults = { mapKey = true, others = true, overlay = false, caves = true, caveQuests = true, caveDoors = true, mapStyle = "drawn", upgrades = true },
     accountDefaults = { window = {} },
     version = 2,
     migrate = function(section, from)

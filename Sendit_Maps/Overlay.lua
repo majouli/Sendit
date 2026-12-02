@@ -3,10 +3,11 @@
   level, with the way to the goal (Nav). Shown while the profile's "overlay" is on and you are inside an
   instance with a map or in a cave (Caves). It starts in the screen's top right corner (where the minimap
   usually is) and lies in front of everything there, framed like the suite's windows (Theme.Decorate).
-  Square knobs stacked up from its bottom left corner, outside: the lowest moves it; in a cave the exit sign
-  shows the way to the nearest exit (again: off); after dragging the map to look around the arrow brings you
-  back to the middle. A cave of several floors has small numbered tiles top left inside: the floor shown lit,
-  a click shows another. A shift-click sets a goal
+  Square knobs stacked up from its bottom left corner, outside: the lowest moves it; in a cave the cog opens the
+  map options (MapOptions: quests and dungeon entrances in caves), the flag where to go in it (CavePanel.Popup: a
+  click shows the way) and the exit sign the way to the nearest exit (again: off); after dragging the map to look
+  around the arrow brings you back to the middle. A cave of several floors has small numbered tiles top left
+  inside: the floor shown lit, a click shows another. A shift-click sets a goal
   (Nav.SetOnMap), the wheel zooms, the corner bottom right sizes it, a click opens the map window.
   Account: overlay = { point, zoom, size = { w, h } }.
   Overlay.Refresh() / Overlay.Shown()  (the map itself: LiveMap)
@@ -25,7 +26,9 @@ local KNOB, ICON, GAP = 26, 18, 3  -- the knobs: square, one above the other lef
 local TILE = 16                     -- a floor tile
 local MOVE_ICON = "Interface\\Cursor\\UI-Cursor-Move"
 local ME_ICON = "Interface\\Minimap\\MinimapArrow"
-local EXIT_ICON = "Interface\\AddOns\\Sendit_Maps\\Media\\Exit"  -- our own pictogram, white: tinted
+local EXIT_ICON = "Interface\\AddOns\\Sendit_Maps\\Media\\Exit"  -- our own pictograms, white: tinted
+local GEAR_ICON = "Interface\\AddOns\\Sendit_Maps\\Media\\Gear"
+local FLAG_ICON = "Interface\\AddOns\\Sendit_Maps\\Media\\Flag"
 
 local frame, live
 
@@ -63,7 +66,7 @@ end
 -- the shown knobs stacked up from beside the map's bottom left corner
 local function Stack()
     local below
-    for _, k in ipairs({ frame.move, frame.exit, frame.follow }) do
+    for _, k in ipairs({ frame.move, frame.gear, frame.targets, frame.exit, frame.follow }) do
         if k:IsShown() then
             k:ClearAllPoints()
             if below then k:SetPoint("BOTTOM", below, "TOP", 0, GAP) else k:SetPoint("BOTTOMRIGHT", frame, "BOTTOMLEFT", -GAP, 0) end
@@ -83,7 +86,10 @@ local function FloorTile(i)
     t.num:SetPoint("CENTER", 0, 0)
     t.num:SetText(i)
     t:SetPoint("TOPLEFT", 4, -4 - (i - 1) * (TILE + 2))
-    t:SetScript("OnClick", function() ns.Caves.Pick(live.shown, i) end)
+    t:SetScript("OnClick", function()
+        ns.Caves.Pick(live.shown, i)
+        live:ShowFloor(i)
+    end)
     return t
 end
 
@@ -130,6 +136,12 @@ local function Create()
     frame.move = Knob(MOVE_ICON, function() return L.overlayMove end)
     W.Movable(frame, frame.move, { store = db, key = "point", default = CORNER })
     frame:SetClampRectInsets(-(KNOB + GAP), 0, 0, 0)  -- the knobs stay on the screen too
+    frame.gear = Knob(GEAR_ICON, function() return L.mapOptions end, "text")
+    frame.gear:SetScript("OnClick", function(self) ns.MapOptions.Show(self) end)
+    frame.gear:Hide()
+    frame.targets = Knob(FLAG_ICON, function() return L.caveTargets end, "accent")
+    frame.targets:SetScript("OnClick", function(self) ns.CavePanel.Popup(self, live.shown) end)
+    frame.targets:Hide()
     frame.exit = Knob(EXIT_ICON, function() return L.exitTip end, "danger")
     frame.exit:SetScript("OnClick", function() ns.Nav.ToggleExit(live.shown) end)
     frame.exit:Hide()
@@ -184,6 +196,9 @@ function Overlay.Refresh()
         frame:SetShown(want)
         if want and (live.shown ~= here or live.style ~= ns.module.profile.mapStyle) then live:Build(here) end
         frame.exit:SetShown(want and ns.Caves.Is(here) and ns.maps[here] ~= nil and #ns.Entrances.Of(here) > 0)
+        frame.gear:SetShown(want and ns.Caves.Is(here))
+        frame.targets:SetShown(want and #ns.CaveTargets.Of(here) > 0)
+        if want then live:ShowMarks() end  -- the options may have changed what it marks
         Stack()
         Floors()
     end

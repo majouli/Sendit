@@ -2,16 +2,18 @@
   Route: the way through an instance map, on a grid of cells over the map's pixel plane where each cell
   holds its floor layers (height, level). Two neighbouring layers join when the step between them can be
   walked: up at most UP, down at most DROP (a jump down is fine, not up), so passages above each other
-  stay apart. Floors come from the client's room models (Data/Walk.lua); a map without them falls back to
+  stay apart. Floors come from the client's room models (Walks: Data/Walk.lua); a map without them falls back to
   its level outlines (one flat layer per level, the level changes joining them).
   A search from the goal gives every layer its next step towards it; the way from any spot follows those.
-  Route.Grid(id) -> grid (the last map's kept)
+  Route.Grid(id) -> grid (the last map's kept; not while the walk data may still load);  Route.Release() lets it go
   Route.Search(grid, level, x, y) -> search | nil (no floor near the goal)
   search:Run(budget) -> done   (steps per call; nil = to the end)
   Route.Way(search, level, x, y[, z]) -> { { level, x, y }, ... } (map pixels, straightened), yards | nil
     a point's level changes only where the way stays HOLD yards on the new level (rooms of two levels
     meet along walked borders), so the way shows unbroken on each level
   Route.Near(grid, level, x, y[, z, want]) -> layer | nil  the floor nearest a spot (level 0: any level)
+  Route.Moves(grid, layer, fn(other, jump, walled))  every layer a walker on that layer reaches with one step by its
+    height (jump: down further than a step up; walled: a wall stands between)
 ]]
 local _, ns = ...
 local Route = {}
@@ -165,11 +167,13 @@ function Route.Grid(id)
     local map = ns.maps[id]
     local t = map and map.w2p
     local yards = t and math.sqrt(t[1] ^ 2 + t[2] ^ 2) or 2  -- map pixels per yard
-    local walk = ns.walk and ns.walk[id]
+    local walk = ns.Walks.Of(id)
     local g = (walk and Decode(walk, yards)) or (map and Outlines(map, yards))
-    grids[id] = g or false
+    if walk or ns.Walks.Settled() then grids[id] = g or false end
     return g
 end
+
+function Route.Release() grids = {} end
 
 local function Centre(g, n)
     local idx = g.at[n]
@@ -264,6 +268,21 @@ end
 
 -- step i from layer a to layer b: no wall on either side
 local function Open(g, a, b, i) return not (Walled(g, a, i) or Walled(g, b, BACK[i])) end
+
+function Route.Moves(g, n, fn)
+    local idx, z, cols = g.at[n], g.z[n], g.cols
+    local c, r = idx % cols, math.floor(idx / cols)
+    for si, s in ipairs(STEPS) do
+        local cc, rr = c + s[1], r + s[2]
+        local first = cc >= 0 and rr >= 0 and cc < cols and rr < g.rows and g.first[rr * cols + cc]
+        if first and (s[3] == 1 or (Step(g, r * cols + cc, z, 1) and Step(g, rr * cols + c, z, 1))) then
+            for other = first, first + g.count[rr * cols + cc] - 1 do
+                local dz = g.z[other] - z
+                if dz <= UP * s[3] and -dz <= DROP * s[3] then fn(other, -dz > UP * s[3], not Open(g, n, other, si)) end
+            end
+        end
+    end
+end
 
 local Methods = {}
 

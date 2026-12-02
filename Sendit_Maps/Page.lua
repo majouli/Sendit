@@ -18,7 +18,7 @@ O:Register({
     module = ns.module,
     title = Tx("title"),
     subtitle = Tx("subtitle"),
-    resetKeys = { "mapKey", "others", "overlay", "caves", "mapStyle", "upgrades" },
+    resetKeys = { "mapKey", "others", "overlay", "caves", "caveQuests", "caveDoors", "mapStyle", "upgrades" },
     build = O.SettingsPage(function(Lay, c)
         Lay:Section(Tx("title"))
         Lay:Row(Tx("style"), Tx("styleDesc"), W.Segmented(c, { { "drawn", Tx("styleDrawn") }, { "blizzard", Tx("styleBlizzard") },
@@ -40,6 +40,8 @@ O:Register({
                 Sendit.SettingsChanged()
             end))
         Lay:Row(Tx("caves"), Tx("cavesDesc"), W.Switch(c, Bind("caves")))
+        Lay:Row(Tx("caveQuests"), Tx("caveQuestsDesc"), W.Switch(c, Bind("caveQuests")))
+        Lay:Row(Tx("caveDoors"), Tx("caveDoorsDesc"), W.Switch(c, Bind("caveDoors")))
         Lay:Row(Tx("upgrades"), Tx("upgradesDesc"), W.Switch(c, Bind("upgrades")))
         Lay:EndSection()
     end),
