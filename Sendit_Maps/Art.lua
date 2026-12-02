@@ -4,14 +4,18 @@
   Art.Has(id) / Art.Floors(id) -> floors | nil
   Art.Locate(id, wx, wy[, wz]) -> floor index, x, y (art pixels) | nil  (the floor whose rooms hold the point,
     as the client assigns floors by room (Data/ArtGroups.lua); else the floor whose box holds it - with a
-    height the box must hold that too, the smallest box wins)
+    height the box must hold that too, the smallest box wins; a cave: the floor picked, Caves)
   Art.Pins(id, floor) -> { { npc, x, y (art pixels) }, ... }  Blizzard's hand-set boss spots
+  Art.At(id, floor, wx, wy) -> x, y (art pixels) | nil  a world spot on that floor (inside its boxes);
+  Art.WorldAt(id, floor, x, y) -> wx, wy | nil  back
+  Art.ZonePos(continent, ui, wx, wy) -> x, y (0..1) | nil  the client's world -> map transform
   A world point goes through the box's mapping, the one the client itself uses for the player on these maps.
   The bosses sit at Blizzard's hand-set spots where there is one: the art is not everywhere to scale, and a
   boss's real spot can lie beside its drawn place.
   Art.FromTiles(map, mx, my) -> wx, wy  (a room-tile map pixel back to world, for the boss pins)
   Art.Height(map, x, y, level) -> the height of the room (WMO group) under a room-map pixel | nil
-  Art.FromRooms(id, x, y, level) -> floor index, x, y (art pixels) | nil  a room-map spot on the drawn map
+  Art.FromRooms(id, x, y, level) -> floor index, x, y (art pixels) | nil  a room-map spot on the drawn map (a
+    cave: its level is the floor)
   Art.Player(id) -> floor index, x, y | nil  the player through the client's own map API: its floor
     (C_Map.GetBestMapForUnit) and its world -> map transform for Forever (C_Map.GetMapPosFromWorldPos)
   The client's map API comes first everywhere (its art layers, its transform); Data/Art.lua (the retail
@@ -81,15 +85,47 @@ local function Plain(floor, r, wx, wy)
     return (r[1] + u * (r[3] - r[1])) * floor.w, (r[2] + v * (r[4] - r[2])) * floor.h
 end
 
+function Art.At(id, f, wx, wy)
+    local floor = Art.Floors(id) and Art.Floors(id)[f]
+    for _, r in ipairs(floor and floor.regions or {}) do
+        if Inside(r, wx, wy) then
+            local drawn = Art.Floor(id, f) or floor
+            local x, y = Plain(floor, r, wx, wy)
+            return x * drawn.w / floor.w, y * drawn.h / floor.h
+        end
+    end
+    return nil
+end
+
+function Art.WorldAt(id, f, x, y)
+    local floor = Art.Floors(id) and Art.Floors(id)[f]
+    if not floor then return nil end
+    local drawn = Art.Floor(id, f) or floor
+    local fx, fy = x / drawn.w, y / drawn.h
+    for _, r in ipairs(floor.regions or {}) do
+        local u, v = (fx - r[1]) / (r[3] - r[1]), (fy - r[2]) / (r[4] - r[2])
+        if u >= 0 and u <= 1 and v >= 0 and v <= 1 then return r[8] - v * (r[8] - r[5]), r[9] - u * (r[9] - r[6]) end
+    end
+    return nil
+end
+
 function Art.Locate(id, wx, wy, wz)
     local floors = Art.Floors(id)
     if not floors then return nil end
-    local f, r = Find(floors, wx, wy, wz)
+    local f, r
+    local pick = ns.art[id].pick  -- a cave: the floor picked, its box that holds the point
+    if pick then
+        for _, box in ipairs(floors[pick].regions) do
+            if not r and Inside(box, wx, wy) then f, r = pick, box end
+        end
+    else
+        f, r = Find(floors, wx, wy, wz)
+    end
     if not f then return nil end
     if floors[f].frame then return f, Framed(floors[f], wx, wy) end
     local drawn = Art.Floor(id, f) or floors[f]
     local mx, my
-    if floors[f].ui then mx, my = MapPos(id, floors[f].ui, wx, wy) end
+    if floors[f].ui and not pick then mx, my = MapPos(id, floors[f].ui, wx, wy) end
     if mx and my then return f, mx * drawn.w, my * drawn.h end
     local x, y = Plain(floors[f], r, wx, wy)
     return f, x * drawn.w / floors[f].w, y * drawn.h / floors[f].h
@@ -136,6 +172,8 @@ function MapPos(id, ui, wx, wy)
     if (x == nil or y == nil) and pos.GetXY then x, y = pos:GetXY() end
     return Number(x), Number(y)
 end
+
+function Art.ZonePos(continent, ui, wx, wy) return MapPos(continent, ui, wx, wy) end
 
 -- a hand-drawn dungeon: the floor named like the player's sub zone
 local function NamedFloor(floors, wx, wy)
@@ -219,11 +257,22 @@ function Art.FromRooms(id, x, y, level)
     if not map then return nil end
     local wx, wy = Art.FromTiles(map, x, y)
     if not wx then return nil end
+    if map.cave then
+        local ax, ay = Art.At(id, level, wx, wy)
+        if ax then return level, ax, ay end
+        return nil
+    end
     return Art.Locate(id, wx, wy, Art.Height(map, x, y, level))
 end
 
 -- ArtCanvas: one floor's art as a canvas the View can zoom and move (same calls as Canvas)
 local Methods = {}
+
+-- a texture a cave from the minimap turned and layered before: straight again
+local function Straight(tex)
+    tex:SetRotation(0)
+    tex:SetDrawLayer("ARTWORK", 0)
+end
 
 function Methods:Build(floor)
     self.map = { w = floor.w, h = floor.h }
@@ -231,6 +280,7 @@ function Methods:Build(floor)
     if floor.file then  -- one picture, the map in its top left part
         local tex = self.tiles[1] or self:CreateTexture(nil, "ARTWORK")
         self.tiles[1] = tex
+        Straight(tex)
         tex:ClearAllPoints()
         tex:SetAllPoints(self)
         tex:SetTexture(floor.file)
@@ -240,10 +290,28 @@ function Methods:Build(floor)
         for i = 2, #self.tiles do self.tiles[i]:Hide() end
         return
     end
+    if floor.pieces then  -- a cave from the minimap: turned squares, the picture in each one's bottom left
+        local n = #floor.pieces
+        for i, p in ipairs(floor.pieces) do
+            local tex = self.tiles[i] or self:CreateTexture(nil, "ARTWORK")
+            self.tiles[i] = tex
+            tex:SetDrawLayer("ARTWORK", math.min(7, math.floor((i - 1) * 16 / n) - 8))  -- the lowest first
+            tex:ClearAllPoints()
+            tex:SetPoint("CENTER", self, "TOPLEFT", p[2], -p[3])
+            tex:SetSize(p[4], p[4])
+            tex:SetTexture(p[1], "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+            tex:SetTexCoord(0, p[6], p[7], 1)
+            tex:SetRotation(p[5])
+            tex:Show()
+        end
+        for i = n + 1, #self.tiles do self.tiles[i]:Hide() end
+        return
+    end
     for i, file in ipairs(floor.tiles) do
         local tex = self.tiles[i] or self:CreateTexture(nil, "ARTWORK")
         self.tiles[i] = tex
         local col, row = (i - 1) % floor.cols, math.floor((i - 1) / floor.cols)
+        Straight(tex)
         tex:ClearAllPoints()
         tex:SetPoint("TOPLEFT", self, "TOPLEFT", col * floor.tw, -row * floor.th)
         tex:SetSize(floor.tw, floor.th)

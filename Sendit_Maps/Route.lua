@@ -9,6 +9,8 @@
   Route.Search(grid, level, x, y) -> search | nil (no floor near the goal)
   search:Run(budget) -> done   (steps per call; nil = to the end)
   Route.Way(search, level, x, y[, z]) -> { { level, x, y }, ... } (map pixels, straightened), yards | nil
+    a point's level changes only where the way stays HOLD yards on the new level (rooms of two levels
+    meet along walked borders), so the way shows unbroken on each level
   Route.Near(grid, level, x, y[, z, want]) -> layer | nil  the floor nearest a spot (level 0: any level)
 ]]
 local _, ns = ...
@@ -20,6 +22,7 @@ local MAX_CELLS = 160000  -- outline grids: larger maps get coarser cells
 local SNAP = 12           -- cells: how far a spot off the floor is moved onto it
 local UP, DROP = 2.2, 5   -- yards per straight step: the climb a step allows, the jump down
 local LINK_COST = 8       -- map pixels: taking a level change of the outline fallback
+local HOLD = 8            -- yards on a new level before the way's level changes
 local FLAT = 1000         -- yards between the outline fallback's levels (never a step)
 local DIAG = math.sqrt(2)
 local B64 = {}
@@ -231,17 +234,20 @@ local function Pop(heap, cost)
     return top, value
 end
 
--- a layer of the cell that a walker on height z (yards) reaches with one step there (or from there: back)
+-- the layer of the cell nearest in height that a walker on height z (yards) reaches with one step there
+-- (or from there: back)
 local function Step(g, idx, z, reach, back)
     local first = g.first[idx]
     if not first then return nil end
     local up, down = UP * reach, DROP * reach
     if back then up, down = down, up end  -- searched from the goal: the step runs the other way
+    local best, bestDz
     for n = first, first + g.count[idx] - 1 do
         local dz = g.z[n] - z
-        if dz <= up and -dz <= down then return n end
+        local ad = math.abs(dz)
+        if dz <= up and -dz <= down and (not best or ad < bestDz) then best, bestDz = n, ad end
     end
-    return nil
+    return best
 end
 
 -- the eight steps; a layer's wall mask has bit i set when a wall blocks step i (STEPS order)
@@ -323,7 +329,6 @@ end
 
 -- a straight walk from layer a to layer b: every cell between holds a floor a step from the last one
 local function Clear(g, a, b)
-    if g.level[a] ~= g.level[b] then return false end
     local ia, ib = g.at[a], g.at[b]
     local c0, r0 = ia % g.cols, math.floor(ia / g.cols)
     local c1, r1 = ib % g.cols, math.floor(ib / g.cols)
@@ -333,12 +338,27 @@ local function Clear(g, a, b)
         local c = math.floor(c0 + (c1 - c0) * k / n + 0.5)
         local r = math.floor(r0 + (r1 - r0) * k / n + 0.5)
         local at = Step(g, r * g.cols + c, z, 1)
-        if not at or g.level[at] ~= g.level[a] or not Open(g, last, at, DIR[(c - lc) * 3 + (r - lr)]) then return false end
+        if not at or not Open(g, last, at, DIR[(c - lc) * 3 + (r - lr)]) then return false end
         -- a diagonal step: both straight neighbours open too (no slipping through a wall's corner)
         if c ~= lc and r ~= lr and not (Step(g, lr * g.cols + c, z, 1) and Step(g, r * g.cols + lc, z, 1)) then return false end
         z, last, lc, lr = g.z[at], at, c, r
     end
     return math.abs(z - g.z[b]) < 0.01
+end
+
+-- the level each node of the way is shown on: runs of one level shorter than HOLD keep the level before
+-- (the first and the last run keep their own: the start's floor, the goal's)
+local function Levels(search, nodes)
+    local g, dist, shown = search.grid, search.dist, {}
+    local i, current = 1, nil
+    while i <= #nodes do
+        local level, j = g.level[nodes[i]], i
+        while j < #nodes and g.level[nodes[j + 1]] == level do j = j + 1 end
+        if not current or j == #nodes or (dist[nodes[i]] - dist[nodes[j + 1]]) / g.yards >= HOLD then current = level end
+        for k = i, j do shown[k] = current end
+        i = j + 1
+    end
+    return shown
 end
 
 function Route.Way(search, level, x, y, z)
@@ -352,14 +372,15 @@ function Route.Way(search, level, x, y, z)
         nodes[#nodes + 1] = node
         node = search.next[node]
     end
-    -- straighten: from each kept layer on to the farthest one in clear sight
+    -- straighten: from each kept layer on to the farthest one in clear sight on the same shown level
+    local shown = Levels(search, nodes)
     local way, i = {}, 1
     while i <= #nodes do
         local px, py = Centre(g, nodes[i])
-        way[#way + 1] = { g.level[nodes[i]], px, py }
+        way[#way + 1] = { shown[i], px, py }
         if i == #nodes then break end
         local j = i + 1
-        while j + 1 <= #nodes and Clear(g, nodes[i], nodes[j + 1]) do j = j + 1 end
+        while j + 1 <= #nodes and shown[j + 1] == shown[i] and Clear(g, nodes[i], nodes[j + 1]) do j = j + 1 end
         i = j
     end
     way[1] = { way[1][1], x, y }

@@ -1,6 +1,6 @@
 --[[
   Tracker: one player position for the window and the compact map. It runs while one of them wants it and
-  the player is inside an instance with a map; the Locator runs only then.
+  the player is inside an instance with a map or in a cave (Caves); the Locator runs only in an instance.
   Tracker.Want(who, on)  "window" / "overlay"
   Tracker.On(fn(state | false, id))  every TICK s while running; false: no position yet (Locator busy)
   Tracker.OnRun(fn(instance map ID | nil)) it starts / stops
@@ -28,12 +28,12 @@ local function Stop()
 end
 
 local function Update()
-    local here = ns.Catalog.Here()
+    local here = ns.Catalog.Spot()
     if not (next(wants) and ns.Catalog.Has(here)) then return Stop() end
     if pos and pos.id == here then return end
     pos = ns.Position.New(here, ns.maps[here])
     ns.Debug("tracker start", here)
-    if ns.Locator.Available() then ns.Locator.Start(here) end
+    if ns.Locator.Available() and here == ns.Catalog.Here() then ns.Locator.Start(here) end  -- not in a cave
     driver:Show()
     for _, fn in ipairs(runs) do fn(here) end
 end
@@ -61,6 +61,10 @@ end)
 local events = CreateFrame("Frame")
 events:RegisterEvent("PLAYER_ENTERING_WORLD")  -- entering or leaving an instance
 events:SetScript("OnEvent", function()
+    Stop()
+    Update()
+end)
+ns.Caves.OnChange(function()
     Stop()
     Update()
 end)

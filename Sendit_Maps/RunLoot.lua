@@ -4,8 +4,9 @@
   killed boss greyed; a click on a boss shows its panel, a shift-click the way to it. The cells (LootCells) show the
   quality and an upgrade's gain (Sendit Upgrade, rated in the background); drop chance and gain in the tooltip. A
   living boss that drops an upgrade has its best gain and the green upgrade arrow beside its name - muted, with
-  the level, for one from a higher level.
-  RunLoot.Create(content) -> loot;  loot:Fill(id) -> item count;  loot:Place(y, width) -> height;  loot:Hide()
+  the level, for one from a higher level. The boss the way leads to (ns.Nav) has its row lit and its name in gold.
+  RunLoot.Create(content) -> loot;  loot:Fill(id);  loot:Only(keep(npc) | nil) the bosses listed (what drops
+  anywhere always);  loot:Count() -> items listed;  loot:Place(y, width) -> height;  loot:Hide()
 ]]
 local _, ns = ...
 local T = Sendit.Theme
@@ -23,6 +24,9 @@ local BAG = "Interface\\Icons\\INV_Misc_Bag_10"
 local function Head(parent)
     local h = CreateFrame("Button", nil, parent)
     h:SetHeight(CAPTION - 4)
+    h.goal = T.Fill(h, "selected", "BACKGROUND")
+    h.goal:SetAllPoints()
+    h.goal:Hide()
     h.hover = T.Fill(h, "hover", "BACKGROUND")
     h.hover:SetAllPoints()
     h.hover:Hide()
@@ -111,6 +115,15 @@ function Methods:Fill(id)
         end
     end
     self:Paint()
+end
+
+local function Listed(self, group) return group.anywhere or not self.keep or self.keep(group.npc) end
+
+function Methods:Only(keep) self.keep = keep end
+
+function Methods:Count()
+    local n = 0
+    for _, group in ipairs(self.groups or {}) do if Listed(self, group) then n = n + #group.loot end end
     return n
 end
 
@@ -136,11 +149,14 @@ function Methods:Paint()
             end
         end
     end
+    local goal = ns.Nav.Goal()
     for g, group in ipairs(self.groups or {}) do
         local cap = self.captions[g]
         local dead = group.npc and not group.anywhere and self.id and ns.Kills.Killed(self.id, nil, group.npc) or false
+        local target = goal ~= nil and not group.anywhere and goal.id == self.id and goal.npc == group.npc
         Best(cap, not dead and not group.anywhere and best[g] or nil)
-        T.Paint(cap.name, dead and "textMuted" or "text")
+        cap.goal:SetShown(target)
+        T.Paint(cap.name, target and "accent" or dead and "textMuted" or "text")
         cap.face:SetDesaturated(dead)
         T.Paint(cap.ring, dead and "border" or (group.anywhere and "border" or "accent"))
     end
@@ -148,33 +164,42 @@ end
 
 function Methods:Place(y, width)
     local perRow = math.max(1, math.floor((width + GAP) / (CELL + GAP)))
-    local top, n = y, 0
+    local top, n, listed = y, 0, 0
     for g, group in ipairs(self.groups or {}) do
-        local cap = self.captions[g]
-        local rule = self.rules[g]
-        if g > 1 then  -- a hairline from the portrait's edge, fading out to the right
-            rule = rule or T.Fill(self.content, "divider", "ARTWORK")
-            self.rules[g] = rule
-            rule:SetHeight(1)
-            rule:SetPoint("TOPLEFT", FACE + 10, -(y + SPACE / 2 - 4))
-            rule:SetPoint("RIGHT")
-            rule:Show()
-            y = y + SPACE
-        elseif rule then
-            rule:Hide()
+        local cap, rule = self.captions[g], self.rules[g]
+        if not Listed(self, group) then
+            cap:Hide()
+            if rule then rule:Hide() end
+            for _ = 1, #group.loot do
+                n = n + 1
+                self.cells[n]:Hide()
+            end
+        else
+            if listed > 0 then  -- a hairline from the portrait's edge, fading out to the right
+                rule = rule or T.Fill(self.content, "divider", "ARTWORK")
+                self.rules[g] = rule
+                rule:SetHeight(1)
+                rule:SetPoint("TOPLEFT", FACE + 10, -(y + SPACE / 2 - 4))
+                rule:SetPoint("RIGHT")
+                rule:Show()
+                y = y + SPACE
+            elseif rule then
+                rule:Hide()
+            end
+            listed = listed + 1
+            cap:SetPoint("TOPLEFT", 0, -y)
+            cap:SetPoint("RIGHT")
+            cap:Show()
+            y = y + CAPTION
+            for k = 1, #group.loot do
+                n = n + 1
+                local cell = self.cells[n]
+                local col, row = (k - 1) % perRow, math.floor((k - 1) / perRow)
+                cell:SetPoint("TOPLEFT", col * (CELL + GAP), -(y + row * (CELL + GAP)))
+                cell:Show()
+            end
+            y = y + math.ceil(#group.loot / perRow) * (CELL + GAP) - GAP
         end
-        cap:SetPoint("TOPLEFT", 0, -y)
-        cap:SetPoint("RIGHT")
-        cap:Show()
-        y = y + CAPTION
-        for k = 1, #group.loot do
-            n = n + 1
-            local cell = self.cells[n]
-            local col, row = (k - 1) % perRow, math.floor((k - 1) / perRow)
-            cell:SetPoint("TOPLEFT", col * (CELL + GAP), -(y + row * (CELL + GAP)))
-            cell:Show()
-        end
-        y = y + math.ceil(#group.loot / perRow) * (CELL + GAP) - GAP
     end
     return y - top
 end
@@ -194,5 +219,6 @@ function RunLoot.Create(content)
     events:RegisterEvent("GET_ITEM_INFO_RECEIVED")
     events:SetScript("OnEvent", function() if content:IsVisible() then loot:Paint() end end)
     ns.Kills.OnChange(function() if content:IsVisible() then loot:Paint() end end)
+    ns.Nav.OnChange(function() if content:IsVisible() then loot:Paint() end end)
     return loot
 end

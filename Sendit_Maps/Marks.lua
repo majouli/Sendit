@@ -10,8 +10,11 @@
     boss and its loot beside the map (ns.Window.ShowBoss), a shift-click makes it the goal (ns.Nav); a boss
     the service does not know gets no pin.
   A boss killed in this run (Kills) is greyed and crossed out.
+  - in a cave its quests (CaveQuests): a small disc marked like the run panel's quest rows ("?" turn in, "!" in
+    the log or to take), on the floor whose ground holds it (every floor when unsure); a click opens the quest.
   Marks.Create(view) -> marks;  marks:Show(id, map, level, onLevel(target)) on the room map;
   marks:ShowArt(id, floor) on the client's drawn map (bosses only)
+  marks:OnLevel(npc) -> the boss has a pin on the level / floor shown, or no spot on this map at all
 ]]
 local _, ns = ...
 local T = Sendit.Theme
@@ -19,7 +22,9 @@ local L = ns.L
 local Marks = {}
 ns.Marks = Marks
 
-local LINK, PORTAL, PIN = 22, 26, 30
+local LINK, PORTAL, PIN, QUEST = 22, 26, 30, 18
+local QUEST_STATE = {  -- role of the disc, its sign, the label (as the run panel's quest rows)
+    ready = { "success", "?", "questReady" }, active = { "warning", "!", "questActive" }, open = { "accent", "!", "questOpen" } }
 local BADGE = 15
 local NAME_ROOM = 96  -- screen pixels to the next pin: room for the name
 local CROWD = 56  -- screen pixels: level changes closer than this to a shown one wait for more zoom
@@ -106,6 +111,21 @@ local function Pin(parent)
         ns.Window.ShowBoss(self.npc)
     end)
     return pin
+end
+
+local function QuestMark(parent)
+    local m = Round(parent, QUEST, "onAccent")
+    m.disc = T.Circle(m, "accent", QUEST, "ARTWORK")
+    m.disc:SetPoint("CENTER")
+    m.sign = T.Text(m, "small", "onAccent", "OVERLAY")
+    T.NoShadow(m.sign)
+    m.sign:SetPoint("CENTER", 0, 0)
+    m:SetScript("OnEnter", function(self) Tip(self, self.title, L[QUEST_STATE[self.state][3]], L.questTip) end)
+    m:SetScript("OnClick", function(self)
+        local svc = Sendit.Service("quests")
+        if svc and svc.Open then svc.Open(self.quest) end
+    end)
+    return m
 end
 
 local function Face(tex, display)
@@ -196,6 +216,7 @@ function Methods:Show(id, map, level, onLevel)
             used = used + 1
             local m = self:Pool("portals", PortalMark, used, 610)
             m.mapX, m.mapY, m.dy = portal[2], portal[3], 0
+            m.label:SetText(ns.Caves.Is(id) and L.exit or L.entrance)
             for _, l in ipairs(links) do
                 if math.abs(l.mapX - m.mapX) + math.abs(l.mapY - m.mapY) < NEAR then m.dy = PORTAL + 4 end
             end
@@ -206,15 +227,22 @@ function Methods:Show(id, map, level, onLevel)
 
     local shown = 0
     local svc = Sendit.Service("dungeons")
-    for _, b in ipairs(ns.bossPins[id] or {}) do
+    self.pinned, self.mapped = {}, {}
+    for _, b in ipairs(ns.Spots.Of(id, "boss")) do
         local info = svc and svc.Boss and svc.Boss(b.npc)
+        self.mapped[b.npc] = true
         if info and (level == 0 or not b.levels or #b.levels == 0 or Has(b.levels, level)) then
             shown = shown + 1
+            self.pinned[b.npc] = true
             Fill(self:Pool("pins", Pin, shown, 620), id, b.npc, info, b.x, b.y)
         end
     end
     for i = shown + 1, #self.pins do self.pins[i]:Hide() end
     Next(self.pins, shown)
+    self:ShowQuests(id, level, function(wx, wy)
+        local a = map.w2p
+        return a[1] * wx + a[2] * wy + a[3], a[4] * wx + a[5] * wy + a[6]
+    end)
     self.view:Apply()
 end
 
@@ -232,12 +260,14 @@ function Methods:ShowArt(id, floor)
             used = used + 1
             local m = self:Pool("portals", PortalMark, used, 610)
             m.mapX, m.mapY, m.dy = px, py, 0
+            m.label:SetText(ns.Caves.Is(id) and L.exit or L.entrance)
             m:Show()
         end
     end
     for i = used + 1, #self.portals do self.portals[i]:Hide() end
     local svc = Sendit.Service("dungeons")
-    local shown, placed = 0, {}
+    local shown, placed, mapped = 0, {}, {}
+    self.pinned, self.mapped = placed, mapped
     local function Put(npc, px, py)
         local info = svc and svc.Boss and svc.Boss(npc)
         if not info or placed[npc] then return end
@@ -248,10 +278,11 @@ function Methods:ShowArt(id, floor)
     for _, p in ipairs(ns.Art.Pins(id, floor)) do Put(p[1], p[2], p[3]) end
     local setElsewhere = {}  -- a boss set onto another floor shows only there
     for _, other in ipairs(ns.Art.Floors(id) or {}) do
-        for _, p in ipairs(other.pins or {}) do setElsewhere[p[1]] = true end
+        for _, p in ipairs(other.pins or {}) do setElsewhere[p[1]], mapped[p[1]] = true, true end
     end
     local map = ns.maps[id]
-    for _, b in ipairs(map and ns.bossPins[id] or {}) do
+    for _, b in ipairs(map and ns.Spots.Of(id, "boss") or {}) do
+        mapped[b.npc] = true
         if not placed[b.npc] and not setElsewhere[b.npc] then
             local f, px, py = ns.Art.FromRooms(id, b.x, b.y, b.levels and b.levels[1])
             if f == floor then Put(b.npc, px, py) end
@@ -259,6 +290,7 @@ function Methods:ShowArt(id, floor)
     end
     for i = shown + 1, #self.pins do self.pins[i]:Hide() end
     Next(self.pins, shown)
+    self:ShowQuests(id, floor, function(wx, wy) return ns.Art.At(id, floor, wx, wy) end)
     self.view:Apply()
 end
 
@@ -321,8 +353,28 @@ function Methods:Layout()
     end
 end
 
+function Methods:OnLevel(npc) return self.pinned[npc] or not self.mapped[npc] end
+
+-- a cave's quests on the level / floor shown (0: all); place(wx, wy) -> x, y on this map | nil
+function Methods:ShowQuests(id, level, place)
+    local shown = 0
+    for _, q in ipairs(ns.Caves.Is(id) and ns.CaveQuests.Of(id) or {}) do
+        local x, y
+        if level == 0 or not q.floor or q.floor == level then x, y = place(q.wx, q.wy) end
+        if x then
+            shown = shown + 1
+            local m, look = self:Pool("quests", QuestMark, shown, 615), QUEST_STATE[q.state]
+            m.mapX, m.mapY, m.quest, m.state, m.title = x, y, q.id, q.state, q.name
+            T.Paint(m.disc, look[1])
+            m.sign:SetText(look[2])
+            m:Show()
+        end
+    end
+    for i = shown + 1, #self.quests do self.quests[i]:Hide() end
+end
+
 function Marks.Create(view)
-    local marks = { view = view, links = {}, portals = {}, pins = {} }
+    local marks = { view = view, links = {}, portals = {}, pins = {}, quests = {}, pinned = {}, mapped = {} }
     for name, fn in pairs(Methods) do marks[name] = fn end
     view:AddLayer(marks)
     return marks

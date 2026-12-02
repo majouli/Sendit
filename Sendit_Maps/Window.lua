@@ -1,6 +1,8 @@
 --[[
   Window: the map window - instances on the left (yours marked), the map with its levels on the right.
-  Window.Open([id]) the instance you are in, else the last one shown / Toggle() / Hide() / Shown()
+  Window.Open([id]) the instance or cave you are in, else the last instance shown / Toggle() / Hide() / Shown()
+  A cave (Caves) shows like an instance (its rooms when it has them, else only Blizzard's map), outside the list
+  and without the run panel; the level column picks its floor.
   Window.ShowBoss(npc) the boss and its loot beside the map
   Looks (Catalog.Look, profile mapStyle, also switched in the header): the rooms in the drawn look (default)
   or as pictures (levels, level changes, the portal, the player's room tinted), or the client's own drawn map
@@ -60,6 +62,7 @@ local function SetLevel(value)
     if value ~= level and canvas.fade then canvas.fade:Restart() end  -- a new level blends in
     level = value
     if mode == "art" then
+        ns.Caves.Pick(current, value)  -- a cave: the arrow goes onto the floor shown
         local floors = ns.Art.Floors(current)
         if canvas.floor ~= floors[level] then
             canvas.floor = floors[level]
@@ -67,11 +70,14 @@ local function SetLevel(value)
             view:Fit()
         end
         marks:ShowArt(current, level)
+        run:OnlyBosses(function(npc) return marks:OnLevel(npc) end)
         levels:Set(Floors(#floors), level, lastLevel, true)
         return DrawRoute()
     end
+    ns.Caves.Pick(current, value)  -- a cave: the arrow goes onto the floor shown
     canvas:Paint(level, Profile().others ~= false, room)
     marks:Show(current, ns.maps[current], level, SetLevel)
+    run:OnlyBosses(level > 0 and function(npc) return marks:OnLevel(npc) end or nil)
     levels:Set(ns.maps[current], level, lastLevel)
     DrawRoute()
 end
@@ -108,9 +114,11 @@ end
 local function Show(id)
     if not ns.Catalog.Has(id) then return end
     current = id
-    ns.module.db.last = id
+    if not ns.Caves.Is(id) then ns.module.db.last = id end
     boss:Close()
     frame.noArt:SetShown(not ns.Art.Has(id))
+    frame.exit:SetShown(ns.Caves.Is(id) and ns.maps[id] ~= nil and #ns.Entrances.Of(id) > 0)
+    frame.style:SetShown(ns.maps[id] ~= nil)  -- a cave without rooms has Blizzard's map only
     run:ShowFor(id)
     follow, lastLevel, room = true, nil, nil
     if player then player:Hide() end
@@ -251,12 +259,20 @@ local function Create()
         local p = ns.module.profile
         p.overlay = not p.overlay
         Sendit.SettingsChanged()
-        local here = ns.Catalog.Here()
+        local here = ns.Catalog.Spot()
         -- outside an instance nothing appears yet: say where it will
         if p.overlay and not ns.Catalog.Has(here) then frame.sub:SetText(L.compactLater) end
     end)
     frame.compact:SetPoint("RIGHT", close, "LEFT", -12, 0)
     frame.compact:SetFrameLevel(drag:GetFrameLevel() + 5)  -- above the drag area, or it never gets the click
+    -- cave maps on / off
+    frame.caves = W.Button(frame, Sendit.Locale.Text(L, "caves"), function()
+        local p = ns.module.profile
+        p.caves = p.caves == false
+        Sendit.SettingsChanged()
+    end)
+    frame.caves:SetPoint("RIGHT", frame.compact, "LEFT", -8, 0)
+    frame.caves:SetFrameLevel(drag:GetFrameLevel() + 5)
     -- the client's own world map (inside an instance the map key opens this window instead)
     frame.world = W.Button(frame, Sendit.Locale.Text(L, "worldMap"), function()
         if InCombatLockdown() then return frame.sub:SetText(L.worldMapCombat) end
@@ -264,7 +280,7 @@ local function Create()
         local toggle = _G["ToggleWorldMap"]
         if toggle then pcall(toggle) end
     end)
-    frame.world:SetPoint("RIGHT", frame.compact, "LEFT", -8, 0)
+    frame.world:SetPoint("RIGHT", frame.caves, "LEFT", -8, 0)
     frame.world:SetFrameLevel(drag:GetFrameLevel() + 5)
     -- the map style, switched right here (the same setting as on the Maps page)
     frame.style = W.Segmented(frame, { { "drawn", Sendit.Locale.Text(L, "styleDrawn") },
@@ -301,6 +317,10 @@ local function Create()
     frame.compact.on:SetPoint("BOTTOMLEFT", 1, 1)
     frame.compact.on:SetPoint("BOTTOMRIGHT", -1, 1)
     frame.compact.on:SetHeight(2)
+    frame.caves.on = T.Fill(frame.caves, "accent", "ARTWORK")
+    frame.caves.on:SetPoint("BOTTOMLEFT", 1, 1)
+    frame.caves.on:SetPoint("BOTTOMRIGHT", -1, 1)
+    frame.caves.on:SetHeight(2)
     local rule = T.Fill(frame, "divider", "ARTWORK")
     rule:SetHeight(1)
     rule:SetPoint("TOPLEFT", 0, -HEADER)
@@ -349,14 +369,17 @@ local function Create()
     levels = ns.LevelBar.Create(frame.mapArea, SetLevel)
     levels:SetPoint("TOPRIGHT", -10, -10)
     levels:SetFrameLevel(frame.viewport:GetFrameLevel() + 700)
+    -- in a cave: the way to its nearest exit
+    frame.exit = W.Button(frame.mapArea, Sendit.Locale.Text(L, "exit"), function() ns.Nav.ToggleExit(current) end)
+    frame.exit:SetPoint("TOPLEFT", 10, -10)
+    frame.exit:SetFrameLevel(frame.viewport:GetFrameLevel() + 700)
+    frame.exit:Hide()
     view = ns.View.Create(frame.viewport, canvas)
     marks = ns.Marks.Create(view)
     player = ns.Arrow.Create(view)
     route = ns.RouteLine.Create(view)
-    view.onShiftClick = function(x, y)  -- a spot of the room map becomes the goal
-        if mode ~= "rooms" or not ns.maps[current] then return end
-        local prefer = level ~= 0 and level or lastLevel
-        ns.Nav.Set(current, ns.Nav.LevelAt(current, x, y, prefer), x, y)
+    view.onShiftClick = function(x, y)  -- a spot of the room map becomes the goal (a cave's drawn map too)
+        ns.Nav.SetOnMap(current, mode ~= "rooms", level, x, y, level ~= 0 and level or lastLevel)
     end
     frame:SetScript("OnShow", function() ns.Tracker.Want("window", true) end)
     frame:SetScript("OnHide", function() ns.Tracker.Want("window", false) end)
@@ -368,7 +391,7 @@ function Window.Open(id)
     if not frame then Create() end
     BuildList()
     local here = ns.Catalog.Here()
-    id = id or here or ns.module.db.last
+    id = id or ns.Catalog.Spot() or ns.module.db.last
     if not ns.Catalog.Has(id) then
         local first = ns.Catalog.List()[1]
         id = first and first.id
@@ -443,7 +466,10 @@ function Window.Shown() return frame ~= nil and frame:IsShown() end
 function Window.Refresh()
     if frame then
         frame.compact.on:SetShown(ns.module.profile.overlay == true)  -- the compact map's switch state
+        frame.caves.on:SetShown(ns.module.profile.caves ~= false)
         frame.compact:Refresh()  -- labels follow a language switch
+        frame.exit:Refresh()
+        frame.caves:Refresh()
         frame.world:Refresh()
         frame.style:Refresh()  -- also a style chosen on the Maps page
         frame.fadeColor()
@@ -464,4 +490,8 @@ end
 Sendit.OnSettingsChanged(function() Window.Refresh() end)
 ns.Nav.OnChange(function() if Window.Shown() then DrawRoute() end end)
 ns.Kills.OnChange(function() if Window.Shown() and current then SetLevel(level) end end)  -- cross out the dead
+ns.CaveQuests.OnChange(function()  -- a cave's quest marks follow the quest log
+    if not (Window.Shown() and current and ns.Caves.Is(current)) then return end
+    if mode == "art" then marks:ShowArt(current, level) else marks:Show(current, ns.maps[current], level, SetLevel) end
+end)
 

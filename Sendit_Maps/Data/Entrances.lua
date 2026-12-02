@@ -2,7 +2,3 @@
 -- [instance map ID] = { { level, x, y (map pixels) } } for maps whose source has no entrance.
 local _, ns = ...
 ns.entrances = {}
-ns.entrances[33] = { { 1, 3243.9, 2590.3 } }
-ns.entrances[36] = { { 1, 2904.3, 2162.5 } }
-ns.entrances[209] = { { 1, 1515.9, 2908.0 } }
-ns.entrances[249] = { { 1, 83.5, 64.7 } }

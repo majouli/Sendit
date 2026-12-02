@@ -3,6 +3,62 @@
 ]]
 Sendit:AddNews({
     {
+        version = "1.8.0", icon = "Interface\\Icons\\INV_Misc_Map_01",
+        enUS = {
+            "Maps for caves and mines",
+            "Over 250 caves and mines get a map that finds your floor by where you stand. Your quests show inside, a shift-click shows the way to any spot, and Exit leads you to the nearest way out (click it again to stop).",
+            "Map window (M inside a cave) - Caves.",
+        },
+        deDE = {
+            "Karten für Höhlen und Minen",
+            "Über 250 Höhlen und Minen haben eine Karte, die dein Stockwerk daran erkennt, wo du stehst. Deine Quests sind drin zu sehen, Shift-Klick zeigt den Weg zu jedem Punkt, und Ausgang führt dich zum nächsten Ausweg (nochmal klicken beendet ihn).",
+            "Kartenfenster (M in einer Höhle) - Höhlen.",
+        },
+        frFR = {
+            "Des cartes pour les grottes et les mines",
+            "Plus de 250 grottes et mines ont une carte qui trouve votre étage selon l'endroit où vous êtes. Vos quêtes y apparaissent, un Maj-clic montre le chemin vers n'importe quel point, et Sortie vous mène à la sortie la plus proche (cliquez à nouveau pour arrêter).",
+            "Fenêtre de carte (M dans une grotte) - Grottes.",
+        },
+        esES = {
+            "Mapas para cuevas y minas",
+            "Más de 250 cuevas y minas tienen un mapa que reconoce tu planta según dónde estás. Tus misiones aparecen dentro, Mayús-clic muestra el camino a cualquier punto y Salida te lleva a la salida más cercana (vuelve a pulsar para quitarlo).",
+            "Ventana del mapa (M dentro de una cueva) - Cuevas.",
+        },
+        ruRU = {
+            "Карты пещер и шахт",
+            "Более 250 пещер и шахт получили карту, которая определяет ваш этаж по месту, где вы стоите. Ваши задания видны внутри, Shift-клик показывает путь к любой точке, а «Выход» ведёт к ближайшему выходу (повторный клик убирает путь).",
+            "Окно карты (M в пещере) - Пещеры.",
+        },
+    },
+    {
+        version = "1.8.0", icon = "Interface\\Icons\\INV_Misc_Map_01",
+        enUS = {
+            "A new compact map",
+            "Framed and solid, drag the map to look around and a button brings you back. Buttons beside its bottom left corner move it and lead out of a cave; floor tiles switch a cave's floor. The loot list shows the bosses of the level you look at, the boss you head for in gold.",
+            "Map window - Compact map.",
+        },
+        deDE = {
+            "Eine neue Kompaktkarte",
+            "Mit Rahmen und undurchsichtig: Zieh die Karte, um dich umzusehen, ein Knopf holt dich zurück. Knöpfe unten links daneben verschieben sie und führen aus Höhlen hinaus, Stockwerk-Kacheln wechseln das Stockwerk. Die Beute-Liste zeigt die Bosse der Ebene, die du ansiehst, dein Ziel-Boss in Gold.",
+            "Kartenfenster - Kompaktkarte.",
+        },
+        frFR = {
+            "Une nouvelle carte compacte",
+            "Encadrée et opaque : glissez la carte pour regarder autour, un bouton vous ramène. Les boutons en bas à gauche la déplacent et mènent hors d'une grotte ; des tuiles changent d'étage. La liste du butin montre les boss du niveau affiché, celui que vous visez en or.",
+            "Fenêtre de carte - Carte compacte.",
+        },
+        esES = {
+            "Un nuevo mapa compacto",
+            "Con marco y opaco: arrastra el mapa para mirar alrededor y un botón te devuelve. Los botones abajo a la izquierda lo mueven y te sacan de una cueva; unas casillas cambian de planta. La lista de botín muestra los jefes del nivel que miras, tu objetivo en dorado.",
+            "Ventana del mapa - Mapa compacto.",
+        },
+        ruRU = {
+            "Новая мини-карта",
+            "С рамкой и непрозрачная: перетаскивайте карту, чтобы осмотреться, кнопка возвращает к вам. Кнопки слева внизу двигают её и выводят из пещеры, плитки переключают этаж. Список добычи показывает боссов видимого уровня, вашу цель - золотом.",
+            "Окно карты - Мини-карта.",
+        },
+    },
+    {
         version = "1.6.0", icon = "Interface\\Icons\\INV_Misc_Map_01",
         enUS = {
             "The compact map takes the minimap's corner",

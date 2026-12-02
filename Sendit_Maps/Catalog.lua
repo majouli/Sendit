@@ -2,6 +2,7 @@
   Catalog: the instances with a map.
   Catalog.List() -> { { id, name, raid, min } } dungeons first, then raids, each by level
   Catalog.Here() -> the instance map ID the player is in (dungeon or raid) | nil
+  Catalog.Spot() -> that, else the cave the player is in (Caves) | nil
   Catalog.Name(id) -> the instance's name in the suite language (else the client's)
   Catalog.Has(id) -> the instance has a map (room tiles or the client's drawn art)
 ]]
@@ -15,6 +16,7 @@ local function Info(id)
 end
 
 function Catalog.Name(id)
+    if ns.Caves.Is(id) then return ns.Caves.Name(id) end
     local info = Info(id)
     if info and info.name then return info.name end
     local name = GetRealZoneText and GetRealZoneText(id)
@@ -40,8 +42,12 @@ function Catalog.Has(id) return id ~= nil and (ns.maps[id] ~= nil or ns.Art.Has(
 
 function Catalog.List()
     local out, ids = {}, {}
-    for id in pairs(ns.maps) do ids[id] = ns.maps[id] end
-    for id in pairs(ns.art or {}) do ids[id] = ids[id] or {} end
+    for id, map in pairs(ns.maps) do
+        if not map.cave then ids[id] = map end
+    end
+    for id in pairs(ns.art or {}) do
+        if not ns.Caves.Is(id) then ids[id] = ids[id] or {} end
+    end
     for id, map in pairs(ids) do
         local info = Info(id)
         out[#out + 1] = { id = id, name = Catalog.Name(id), raid = (info and info.raid) or map.raid == true,
@@ -60,3 +66,6 @@ function Catalog.Here()
     if kind ~= "party" and kind ~= "raid" then return nil end
     return id
 end
+
+-- the map for where the player is: the instance, else the cave
+function Catalog.Spot() return Catalog.Here() or ns.Caves.Here() end

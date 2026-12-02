@@ -16,7 +16,7 @@ local OFF = 40    -- yards: a learned arrival this far from the data's entrance 
 
 local entered, enteredAt  -- the instance the player came into, when
 
-local LEARNED_VERSION = 2  -- version 1 also learned on /reload and login (wrong spots): dropped
+local LEARNED_VERSION = 3  -- 1 also learned on /reload and login (wrong spots); 2 in the old map pixels: dropped
 
 ---@return table<any, any>
 local function Learned()

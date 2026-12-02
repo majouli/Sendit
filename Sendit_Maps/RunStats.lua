@@ -27,7 +27,7 @@ end
 
 -- every boss of the map down: the clock stops
 local function AllDown(id, run)
-    local pins = ns.bossPins[id]
+    local pins = ns.Spots.Of(id, "boss")
     if not pins or #pins == 0 then return false end
     local svc = Sendit.Service("dungeons")
     for _, b in ipairs(pins) do

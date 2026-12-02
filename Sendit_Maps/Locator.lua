@@ -1,748 +1,263 @@
 --[[
-  Locator: the player's position inside an instance, where the client gives none. Flight masters with a
-  known world position are super-tracked one after the other; the navigation distance to each is read and
-  the position solved from several such ranges (least squares, refined, checked against the motion).
+  Locator: the player's position inside an instance, where the client gives none. The client tells the navigation
+  distance to its super-tracked target; flight masters (taxi nodes, Data/Anchors.lua: the best ones for this
+  instance first) have known world spots, so the Locator tracks them in turn and turns their distances into a
+  position (Fix: a first solve, then a filter that takes every distance as it comes).
+  A distance belongs to the flight master tracked now only once the client has switched: before the first position
+  it must jump away from the one read before the switch (two flight masters lie far apart; a small change is
+  noise - measured from how a distance wavers from frame to frame while standing) or STALE s pass; afterwards it must fit the predicted distance to the new flight master better than to
+  the one before. A noisy distance is read over several frames before the next switch (DWELL: more the noisier). Walking, the
+  filter also knows the walk's usual speed (Fix: a player runs at one speed, only the direction is open).
+  Standing still for STILL_AFTER s the switches slow to one per STILL_SWITCH s (each switch redraws the quest tracker).
   Locator.Available() / Start(instanceMapID) / Stop() / IsRunning()
-  Locator.Get() -> x, y (world), height, heading, age (s), speed, residual | nil (no confirmed fix)
-  Locator.OnReading(fn(anchor { id, x, y, z }, now)) a reading matched the anchor tracked now (the client's
-    navigation target is that flight master at this moment)
-  While it runs the player's own super-tracking is kept aside and restored on Stop; the client's
-  on-screen navigation marker is hidden.
+  Locator.Get() -> x, y (world), height, heading, age (s), speed, doubt (the position's standard deviation, yards)
+    | nil (no confirmed position)
+  Locator.OnReading(fn(anchor { id, x, y, z }, now)) a distance was taken from the flight master tracked now
 ]]
 local _, ns = ...
-local atan2 = math.atan2 or math.atan
-
-local PIN_TYPE = Enum and Enum.SuperTrackingMapPinType and Enum.SuperTrackingMapPinType.TaxiNode or 2
-local TRACK = Enum and Enum.SuperTrackingType or {}
-local TRACK_QUEST, TRACK_WAYPOINT = TRACK.Quest or 0, TRACK.UserWaypoint or 1
-local TRACK_CONTENT, TRACK_PIN, TRACK_VIGNETTE = TRACK.Content or 4, TRACK.MapPin or 6, TRACK.Vignette or 7
-local MARKER_ALPHA = { Occluded = 0.6, InRange = 1 }
-local ACTIVE_ANCHORS = 6
-local FIRST_ANCHORS = 4
-local SETTLE, SETTLE_MAX = 0.3, 1.0
-local MOVING_GAP, IDLE_GAP = 0.05, 0.15
-local MAX_AGE = 1.5
-local RATE_SPAN = 2
-local TIMEOUT = 0.4
-local GATE_MIN, GATE_MAX = 6, 80
-local HEIGHT_SLACK = 60
-local ACQUIRE_SLACK = 0.6
-local UNSURE = 40
-local RESIDUAL_GOOD, RESIDUAL_LIMIT = 1.5, 15
-local REJECTS_TO_LOSE, MISSES_TO_LOSE = 4, 3
-local SAME_READING, SAME_DRIFT, SAME_WINDOW = 3, 8, 6
-local PIN_CHECK = 0.1
-local CONFIRM_WAIT = 2
-local MAX_SPEED = 45
-local MIN_SPEED = 0.4
-local HEADING_SPEED = 1.5
-local HEIGHT_SAMPLES = 5
-local EXTRAPOLATE = 0.3
-local AGE_WEIGHT = 3
-
 local Locator = {}
 ns.Locator = Locator
 
-local readers = {}  -- Locator.OnReading: the navigation shows a checked anchor now
-function Locator.OnReading(fn) readers[#readers + 1] = fn end
+local atan2 = math.atan2 or math.atan
+local PIN = Enum and Enum.SuperTrackingMapPinType and Enum.SuperTrackingMapPinType.TaxiNode or 2
 
-local driver = CreateFrame("Frame")
-driver:Hide()
+local LIVE = 6            -- flight masters in turn; the rest stand by for ones that never answer
+local SILENT = 1.5        -- seconds without a usable distance: that flight master is dropped
+local JUMP = 3            -- yards (at least, else NOISES times the noise): a switch's distance differs this much
+local NOISES = 4
+local STALE = 0.6         -- seconds: a distance close to the one before the switch is believed after this
+local SAME = 1.5          -- yards (at least, else SAME_NOISES times the noise): the old and new flight master's
+local SAME_NOISES = 3     -- distances closer than this cannot be told apart
+local SOLVE_SPAN = { walking = 2.5, standing = 6 }  -- seconds of distances the first solve takes
+local SOLVE_MIN = 5       -- distances (from at least SOLVE_ANCHORS flight masters) for the first solve
+local SOLVE_ANCHORS = 4
+local SOLVE_RMS = 5       -- yards (at least, else SOLVE_NOISES times the noise): a first solve fitting worse is none
+local SOLVE_NOISES = 3
+local WAVER = 20          -- yards: a change from frame to frame up to this is the noise (more: a switch)
+local WAVER_LEARN = 0.05
+local CONFIRM = 3         -- distances the filter must take after the solve before the position is given out
+local TRUST = { give = 4, take = 8 }  -- yards of doubt: below give the position is given out, above take no more
+local LOST = 6            -- distances in a row the filter turns down: start over
+local STILL_AFTER = 2      -- seconds standing still with a position: switch slowly
+local STILL_SWITCH = 0.5
+local WALK_HEADING = 1   -- yards/s: slower, the heading of the walk is kept
+-- readings per switch: (noise / quiet)^2, at most most (walking: at most walking - the directions must turn over)
+local DWELL = { quiet = 0.5, most = 6, walking = 3 }
 
-local running, runningMap = false, nil
-local acquiring, acquireStart, acquiredAt, acquireFrom = true, 0, 0, 0
-local anchors, ours, pool, deaf, candidates = {}, {}, {}, {}, {}
-local rotated, reorderDue = false, false
-local current, previous = 1, nil
-local pinChecked, pinRefused = false, false
-local lastValue, lastValueAt, lastValueAnchor
-local confirmed = false
-local interval = 0
-local outranked
-local switchedAt, lastSwitch = 0, 0
-local pending, switchAfter = false, 0
-local settle = SETTLE
-local fix
-local velocityX, velocityY = 0, 0
-local heading
-local unsure = 0
-local heights = {}
-local misses, rejects, lastSuccess = 0, 0, 0
-local moving, motionSince = false, 0
-local saved
-local blockedUntil = 0
+local running, anchors, pool, current, previous
+local switchedAt, beforeSwitch, lastRead, taken, readings
+local first, filter, confirmed, rejects, accepted, lastTaken, heading
+local moving, stoppedAt, prior, noise
 
-local function Range(anchor, x, y, z)
-    local dx, dy, dz = x - anchor.x, y - anchor.y, z - anchor.z
-    return math.sqrt(dx * dx + dy * dy + dz * dz)
+local listeners = {}
+function Locator.OnReading(fn) listeners[#listeners + 1] = fn end
+
+local function Plain(v) return v ~= nil and not (issecretvalue and issecretvalue(v)) end
+
+local function Debug(...) if ns.Debug then ns.Debug(...) end end
+
+local function Anchor(id)
+    local n = ns.anchors and ns.anchors.nodes[id]
+    return n and { id = id, x = n[1], y = n[2], z = n[3] }
 end
 
-local function Solve3(a11, a12, a13, a21, a22, a23, a31, a32, a33, b1, b2, b3)
-    local c11 = a22 * a33 - a23 * a32
-    local c12 = a21 * a33 - a23 * a31
-    local c13 = a21 * a32 - a22 * a31
-    local det = a11 * c11 - a12 * c12 + a13 * c13
-    if det == 0 or det ~= det then
+-- where the instance lies (world): the mean of its spots with a height, else its map's middle at its rooms' height
+local function Prior(id)
+    local sx, sy, sz, n = 0, 0, 0, 0
+    for _, s in ipairs(ns.spots and ns.spots[id] or {}) do
+        if s.z then sx, sy, sz, n = sx + s.x, sy + s.y, sz + s.z, n + 1 end
+    end
+    if n > 0 then return { x = sx / n, y = sy / n, z = sz / n } end
+    local map = ns.maps and ns.maps[id]
+    local a = map and map.w2p
+    if not a then return { x = 0, y = 0, z = 0 } end
+    local det = a[1] * a[5] - a[2] * a[4]
+    local px, py = (map.w or 0) / 2 - a[3], (map.h or 0) / 2 - a[6]
+    local z, zn = 0, 0
+    for _, g in ipairs(map.groups or {}) do
+        if g.z then z, zn = z + (g.z[1] + g.z[2]) / 2, zn + 1 end
+    end
+    return { x = (a[5] * px - a[2] * py) / det, y = (a[1] * py - a[4] * px) / det, z = zn > 0 and z / zn or 0 }
+end
+
+local function Track(index)
+    previous, current = current, index
+    beforeSwitch = lastRead
+    switchedAt, taken, readings = GetTime(), false, 0
+    if not pcall(C_SuperTrack.SetSuperTrackedMapPin, PIN, anchors[index].id) then anchors[index].silent = true end
+end
+
+local function Next()
+    for step = 1, #anchors do
+        local i = (current + step - 1) % #anchors + 1
+        if not anchors[i].silent then return Track(i) end
+    end
+end
+
+local function Drop(index)
+    Debug("locator silent", anchors[index].id)
+    local spare = table.remove(pool, 1)
+    if spare then anchors[index] = spare else anchors[index].silent = true end
+    Next()
+end
+
+local function Reset()
+    first, filter, confirmed, rejects, accepted = {}, nil, false, 0, 0
+end
+
+local function Taken(anchor, now)
+    taken, lastTaken, readings = true, now, readings + 1
+    for _, fn in ipairs(listeners) do pcall(fn, anchor, now) end
+end
+
+local function FirstSolve(anchor, range, now)
+    first[#first + 1] = { x = anchor.x, y = anchor.y, z = anchor.z, r = range, t = now, id = anchor.id }
+    local span = moving and SOLVE_SPAN.walking or SOLVE_SPAN.standing
+    while first[1] and now - first[1].t > span do table.remove(first, 1) end
+    local seen, count = {}, 0
+    for _, r in ipairs(first) do
+        if not seen[r.id] then seen[r.id], count = true, count + 1 end
+    end
+    if #first < SOLVE_MIN or count < SOLVE_ANCHORS then return end
+    local x, y, z, rms = ns.Fix.Solve(first, prior)
+    if not x or rms > math.max(SOLVE_RMS, SOLVE_NOISES * noise) then return end
+    filter = ns.Fix.Filter(x, y, z, now)
+    if not moving then filter:Halt() end
+    Debug("locator solved", math.floor(x), math.floor(y), math.floor(z), "rms", rms)
+end
+
+local function Use(anchor, range, now)
+    if not filter then
+        FirstSolve(anchor, range, now)
+        Taken(anchor, now)
         return
     end
-
-    local x = (b1 * c11 - a12 * (b2 * a33 - a23 * b3) + a13 * (b2 * a32 - a22 * b3)) / det
-    local y = (a11 * (b2 * a33 - a23 * b3) - b1 * c12 + a13 * (a21 * b3 - b2 * a31)) / det
-    local z = (a11 * (a22 * b3 - b2 * a32) - a12 * (a21 * b3 - b2 * a31) + b1 * c13) / det
-    return x, y, z
-end
-
-local function Estimate(now)
-    local ahead = math.min(now - fix.time, EXTRAPOLATE)
-    return fix.x + velocityX * ahead, fix.y + velocityY * ahead, fix.z
-end
-
-local function Predict(anchor, now)
-    return Range(anchor, Estimate(now))
-end
-
-local function ForgetMotion(now)
-    velocityX, velocityY = 0, 0
-    motionSince = now
-end
-
-local function Round()
-    return interval * #anchors
-end
-
-local function UpdateVelocity(now)
-    if not fix then
-        return
-    end
-
-    local s11, s12, s22, t1, t2, used = 0, 0, 0, 0, 0, 0
-    for _, anchor in ipairs(anchors) do
-        local earlier = anchor.earlierTime
-        if not anchor.bad and anchor.time and earlier and earlier >= motionSince
-            and now - anchor.time <= math.max(MAX_AGE, 1.3 * Round())
-            and anchor.time - earlier <= math.max(RATE_SPAN, 1.5 * Round()) and anchor.time > earlier then
-            local range = Range(anchor, fix.x, fix.y, fix.z)
-            if range > 0 then
-                local ux, uy = (fix.x - anchor.x) / range, (fix.y - anchor.y) / range
-                local rate = (anchor.distance - anchor.earlier) / (anchor.time - earlier)
-                s11, s12, s22 = s11 + ux * ux, s12 + ux * uy, s22 + uy * uy
-                t1, t2 = t1 + ux * rate, t2 + uy * rate
-                used = used + 1
-            end
-        end
-    end
-    local det = s11 * s22 - s12 * s12
-    if used < 3 or det < 1e-6 then
-        return
-    end
-
-    local vx, vy = (t1 * s22 - t2 * s12) / det, (s11 * t2 - s12 * t1) / det
-    local speed = math.sqrt(vx * vx + vy * vy)
-    if speed > MAX_SPEED or speed < MIN_SPEED then
-        velocityX, velocityY = 0, 0
-        return
-    end
-    velocityX, velocityY = vx, vy
-    if speed >= HEADING_SPEED then
-        heading = atan2(vy, vx)
-    end
-end
-
-local function Prepare(list, now, adjust)
-    for _, anchor in ipairs(list) do
-        local distance, age = anchor.distance, now - anchor.time
-        if adjust and fix and (velocityX ~= 0 or velocityY ~= 0) then
-            local range = Range(anchor, fix.x, fix.y, fix.z)
-            if range > 0 then
-                distance = distance + ((fix.x - anchor.x) * velocityX + (fix.y - anchor.y) * velocityY) / range * age
-            end
-        end
-        anchor.use = distance
-        anchor.weight = adjust and 1 / (1 + AGE_WEIGHT * age) or 1
-    end
-end
-
-local function LinearFix(list)
-    local first = list[1]
-    local base = first.x * first.x + first.y * first.y + first.z * first.z - first.use * first.use
-    local s11, s12, s13, s22, s23, s33, t1, t2, t3 = 0, 0, 0, 0, 0, 0, 0, 0, 0
-    for index = 2, #list do
-        local anchor = list[index]
-        local ax, ay, az = 2 * (anchor.x - first.x), 2 * (anchor.y - first.y), 2 * (anchor.z - first.z)
-        local b = anchor.x * anchor.x + anchor.y * anchor.y + anchor.z * anchor.z - anchor.use * anchor.use - base
-        s11, s12, s13 = s11 + ax * ax, s12 + ax * ay, s13 + ax * az
-        s22, s23, s33 = s22 + ay * ay, s23 + ay * az, s33 + az * az
-        t1, t2, t3 = t1 + ax * b, t2 + ay * b, t3 + az * b
-    end
-    return Solve3(s11, s12, s13, s12, s22, s23, s13, s23, s33, t1, t2, t3)
-end
-
-local function Residual(x, y, z, list)
-    local sum, weights = 0, 0
-    for _, anchor in ipairs(list) do
-        local miss = Range(anchor, x, y, z) - anchor.use
-        sum, weights = sum + anchor.weight * miss * miss, weights + anchor.weight
-    end
-    return math.sqrt(sum / weights)
-end
-
-local function Refine(x, y, z, list)
-    for _ = 1, 3 do
-        local s11, s12, s13, s22, s23, s33, t1, t2, t3 = 0, 0, 0, 0, 0, 0, 0, 0, 0
-        for _, anchor in ipairs(list) do
-            local dx, dy, dz = x - anchor.x, y - anchor.y, z - anchor.z
-            local range = math.sqrt(dx * dx + dy * dy + dz * dz)
-            if range > 0 then
-                local weight = anchor.weight
-                local ux, uy, uz = dx / range, dy / range, dz / range
-                local miss = range - anchor.use
-                s11, s12, s13 = s11 + weight * ux * ux, s12 + weight * ux * uy, s13 + weight * ux * uz
-                s22, s23, s33 = s22 + weight * uy * uy, s23 + weight * uy * uz, s33 + weight * uz * uz
-                t1, t2, t3 = t1 - weight * ux * miss, t2 - weight * uy * miss, t3 - weight * uz * miss
-            end
-        end
-        local stepX, stepY, stepZ = Solve3(s11, s12, s13, s12, s22, s23, s13, s23, s33, t1, t2, t3)
-        if not stepX then
-            break
-        end
-        x, y, z = x + stepX, y + stepY, z + stepZ
-    end
-    return x, y, z, Residual(x, y, z, list)
-end
-
-local function Median(values)
-    local sorted = {}
-    for index, value in ipairs(values) do
-        sorted[index] = value
-    end
-    table.sort(sorted)
-    return sorted[math.ceil(#sorted / 2)]
-end
-
-local function Accept(x, y, z, residual, count, now)
-    heights[#heights + 1] = z
-    if #heights > HEIGHT_SAMPLES then
-        table.remove(heights, 1)
-    end
-
-    fix = { x = x, y = y, z = z, height = Median(heights), time = now, residual = residual, count = count }
-    rejects = 0
-    if count > 4 and residual < RESIDUAL_GOOD then
-        unsure = unsure > 1 and unsure * 0.5 or 0
-        confirmed = true
-    elseif now - acquiredAt > CONFIRM_WAIT then
-        confirmed = true
-    end
-end
-
-local function Gather(now, maxAge, since)
-    local list = {}
-    for _, anchor in ipairs(anchors) do
-        if not anchor.bad and anchor.time and now - anchor.time <= maxAge and anchor.time >= since then
-            list[#list + 1] = anchor
-        end
-    end
-    return list
-end
-
-local function Solve(now)
-    if acquiring then
-        local list = Gather(now, FIRST_ANCHORS * settle + ACQUIRE_SLACK, acquireStart)
-        if #list < FIRST_ANCHORS then
-            return
-        end
-        Prepare(list, now, false)
-        local x, y, z = LinearFix(list)
-        if not x then
-            return
-        end
-        if #list > 4 then
-            x, y, z = Refine(x, y, z, list)
-        end
-        for index = #heights, 1, -1 do
-            heights[index] = nil
-        end
-        ForgetMotion(now)
-        acquiring, acquiredAt, unsure, confirmed = false, now, UNSURE, false
-        reorderDue = rotated
-        Accept(x, y, z, Residual(x, y, z, list), #list, now)
-        return
-    end
-
-    local list = Gather(now, math.max(MAX_AGE, 1.3 * Round()), 0)
-    if #list < 4 then
-        return
-    end
-    UpdateVelocity(now)
-    Prepare(list, now, true)
-    local startX, startY, startZ = Estimate(now)
-    local x, y, z, residual = Refine(startX, startY, startZ, list)
-    if residual <= RESIDUAL_LIMIT + unsure * 0.5 then
-        Accept(x, y, z, residual, #list, now)
-    else
+    local ok = filter:Update(anchor, range, now)
+    if not ok then
         rejects = rejects + 1
-    end
-end
-
-local function GoodAnchors()
-    local count = 0
-    for _, anchor in ipairs(anchors) do
-        if not anchor.bad then
-            count = count + 1
-        end
-    end
-    return count
-end
-
-local function InFirstRound(index)
-    local seen = 0
-    for offset = 0, #anchors - 1 do
-        local candidate = (acquireFrom + offset) % #anchors + 1
-        if not anchors[candidate].bad then
-            seen = seen + 1
-            if candidate == index then
-                return seen <= FIRST_ANCHORS
-            end
-        end
-    end
-    return false
-end
-
-local function NextAnchor()
-    local index = current
-    for _ = 1, #anchors do
-        index = index % #anchors + 1
-        if not anchors[index].bad and (not acquiring or InFirstRound(index)) then
-            return index
-        end
-    end
-    return current
-end
-
-local function NewAnchor(id)
-    local node = ns.anchors.nodes[id]
-    return { id = id, x = node[1], y = node[2], z = node[3], misses = 0 }
-end
-
-local function Replace(index, alone)
-    if #pool == 0 then
-        return false
-    end
-
-    local old = anchors[index]
-    anchors[index] = NewAnchor(table.remove(pool, 1))
-    if alone then
-        deaf[old.id] = true
-    else
-        pool[#pool + 1] = old.id
-        rotated = true
-    end
-    if previous == old then
-        previous = nil
-    end
-    return true
-end
-
-local function Reorder()
-    local kept, list = {}, {}
-    for _, anchor in ipairs(anchors) do
-        kept[anchor.id] = anchor
-    end
-    for _, id in ipairs(candidates) do
-        if not deaf[id] then
-            list[#list + 1] = id
-        end
-    end
-    for _, id in ipairs(candidates) do
-        if deaf[id] then
-            list[#list + 1] = id
-        end
-    end
-
-    local was = anchors[current].id
-    anchors, pool, current = {}, {}, 0
-    for index, id in ipairs(list) do
-        if index <= ACTIVE_ANCHORS then
-            anchors[index] = kept[id] or NewAnchor(id)
-            if id == was then
-                current = index
-            end
-        else
-            pool[#pool + 1] = id
-        end
-    end
-    rotated, reorderDue = false, false
-end
-
-local function PinRefused(anchor)
-    local kind, id = C_SuperTrack.GetSuperTrackedMapPin()
-    if id ~= nil and not (kind == PIN_TYPE and id == anchor.id) then
-        return true
-    end
-
-    local top = C_SuperTrack.GetHighestPrioritySuperTrackingType and C_SuperTrack.GetHighestPrioritySuperTrackingType()
-    outranked = top ~= nil and top ~= TRACK_PIN and top or nil
-    return outranked ~= nil
-end
-
-local function Switch(index, now)
-    ns.Debug("locator track", index, anchors[index] and anchors[index].id, "acquiring", tostring(acquiring))
-    previous = anchors[current]
-    current = index
-    pending, pinChecked, pinRefused = false, false, false
-    if not pcall(C_SuperTrack.SetSuperTrackedMapPin, PIN_TYPE, anchors[index].id) then
-        blockedUntil = now + 2
-    end
-    switchedAt, lastSwitch = now, now
-end
-
-local function Lose(now)
-    if now - acquiredAt < 2 then
-        settle = math.min(settle * 1.5, SETTLE_MAX)
-        acquireFrom = (acquireFrom + 1) % #anchors
-    else
-        settle = SETTLE
-    end
-    acquiring, acquireStart, confirmed = true, now, false
-    misses, rejects = 0, 0
-    ForgetMotion(now)
-end
-
-local function Store(anchor, distance, now)
-    if anchor.time and anchor.time >= motionSince then
-        anchor.earlier, anchor.earlierTime = anchor.distance, anchor.time
-    else
-        anchor.earlier, anchor.earlierTime = nil, nil
-    end
-    anchor.distance, anchor.time, anchor.misses = distance, now, 0
-    if lastValueAt and now - lastValueAt < 1 then
-        interval = interval > 0 and interval + 0.25 * (now - lastValueAt - interval) or now - lastValueAt
-    end
-    lastValue, lastValueAt, lastValueAnchor = distance, now, anchor
-    misses, lastSuccess = 0, now
-end
-
-local function Missed(anchor, now)
-    if anchor.misses == 0 then
-        anchor.missedAt = now
-    end
-    anchor.misses = anchor.misses + 1
-    misses = misses + 1
-    if anchor.misses >= 2 then
-        local alone = lastSuccess > anchor.missedAt
-        if alone or acquiring then
-            if Replace(current, alone) then
-                misses = 0
-                return
-            elseif alone and GoodAnchors() > 4 then
-                anchor.bad = true
-                misses = 0
-                return
-            end
-            anchor.misses = 0
-        end
-    end
-    if not acquiring and misses >= MISSES_TO_LOSE then
-        Lose(now)
-    end
-end
-
-local function Step(now)
-    if pending then
-        if now >= switchAfter then
-            Switch(NextAnchor(), now)
+        if rejects >= LOST then
+            Debug("locator lost")
+            Reset()
         end
         return
     end
+    rejects, accepted = 0, accepted + 1
+    if moving then filter:Pace(now) end
+    local doubt = filter:Doubt()
+    if accepted >= CONFIRM and doubt <= TRUST.give then confirmed = true elseif doubt > TRUST.take then confirmed = false end
+    Taken(anchor, now)
+end
 
+local function Predicted(anchor, now)
+    local x, y, z = filter:At(now)
+    return math.sqrt((x - anchor.x) ^ 2 + (y - anchor.y) ^ 2 + (z - anchor.z) ^ 2)
+end
+
+-- the distance read now belongs to the flight master tracked now?
+local function Belongs(d, now)
     local anchor = anchors[current]
-    local distance = C_Navigation.GetDistance()
-    if issecretvalue and issecretvalue(distance) then
-        blockedUntil = now + 2
-        return
-    end
-    if type(distance) ~= "number" then
-        distance = 0
-    end
-
-    local waited = now - switchedAt
-    local other = previous ~= anchor and previous or nil
-    local outcome
-    if not pinChecked and waited >= PIN_CHECK and C_SuperTrack.GetSuperTrackedMapPin then
-        pinChecked, pinRefused = true, PinRefused(anchor)
-    end
-    if pinRefused then
-        outcome = "miss"
-        if outranked then
-            blockedUntil = now + 1
-        end
-    elseif acquiring or not fix then
-        if distance > 0 and waited >= settle then
-            local since = lastValueAt and now - lastValueAt
-            if since and since < SAME_WINDOW and lastValueAnchor ~= anchor
-                and math.abs(distance - lastValue) <= SAME_READING + SAME_DRIFT * since then
-                outcome = waited >= settle + TIMEOUT and "miss" or nil
-            else
-                outcome = "reading"
-            end
-        elseif waited >= settle + TIMEOUT then
-            outcome = "miss"
-        end
-    else
-        local expected = Predict(anchor, now)
-        local gate = math.min(GATE_MAX, GATE_MIN + unsure + 3 * fix.residual + 15 * (now - fix.time))
-            + HEIGHT_SLACK * math.abs(fix.z - anchor.z) / expected
-        local elsewhere = other and Predict(other, now)
-        if distance > 0 and math.abs(distance - expected) <= gate then
-            if not elsewhere or math.abs(elsewhere - expected) > 2 * gate or waited >= settle then
-                outcome = "reading"
-            end
-        elseif distance > 0 and waited >= settle and not (elsewhere and math.abs(distance - elsewhere) <= gate) then
-            Lose(now)
-            lastValueAt = nil
-            outcome = "lost"
-        elseif waited >= TIMEOUT then
-            outcome = "miss"
+    if filter and previous and anchors[previous] then
+        local here, before = Predicted(anchor, now), Predicted(anchors[previous], now)
+        if math.abs(here - before) >= math.max(SAME, SAME_NOISES * filter:Noise()) then
+            return math.abs(d - here) < math.abs(d - before)
         end
     end
-    if not outcome then
-        return
-    end
-
-    if outcome == "reading" then
-        Store(anchor, distance, now)
-        Solve(now)
-        for _, fn in ipairs(readers) do pcall(fn, anchor, now) end
-        if not acquiring and rejects >= REJECTS_TO_LOSE then
-            Lose(now)
-        end
-        if reorderDue and not acquiring then
-            Reorder()
-        end
-    elseif outcome == "miss" then
-        Missed(anchor, now)
-    end
-
-    pending = true
-    local busy = moving or acquiring or velocityX ~= 0 or velocityY ~= 0
-    switchAfter = math.max(now, lastSwitch + (busy and MOVING_GAP or IDLE_GAP))
-    if now >= switchAfter then
-        Switch(NextAnchor(), now)
-    end
+    local jump = math.max(JUMP, NOISES * (filter and filter:Noise() or noise))
+    return not beforeSwitch or math.abs(d - beforeSwitch) > jump or now - switchedAt >= STALE
 end
 
-driver:SetScript("OnUpdate", function()
+local function Idle(now)
+    return confirmed and not moving and stoppedAt and now - stoppedAt >= STILL_AFTER
+end
+
+local function Tick()
     local now = GetTime()
-    if now < blockedUntil then
+    local anchor = anchors[current]
+    if not anchor then return end
+    local ok, d = pcall(C_Navigation.GetDistance)
+    if not (ok and Plain(d) and d > 0) then
+        if now - switchedAt >= SILENT and not taken then Drop(current) end
+        lastRead = nil
         return
     end
-    if not pcall(Step, now) then
-        blockedUntil = now + 1
+    if lastRead and not moving and math.abs(d - lastRead) < WAVER then
+        -- consecutive readings standing still: their difference has twice the noise's variance
+        noise = math.sqrt(noise * noise + WAVER_LEARN * ((d - lastRead) ^ 2 / 2 - noise * noise))
+    end
+    if not taken then
+        if Belongs(d, now) then Use(anchor, d, now) end
+    elseif d ~= lastRead then
+        Use(anchor, d, now)  -- the same flight master again: one more reading of it
+    end
+    lastRead = d
+    if taken then
+        local level = filter and filter:Noise() or noise
+        local dwell = math.min(moving and DWELL.walking or DWELL.most, math.max(1, math.floor((level / DWELL.quiet) ^ 2)))
+        if readings >= dwell and not (Idle(now) and now - switchedAt < STILL_SWITCH) then Next() end
+    elseif now - switchedAt >= SILENT then
+        Drop(current)
+    end
+end
+
+local frame = CreateFrame("Frame")
+frame:SetScript("OnEvent", function(_, event)
+    if event == "PLAYER_STARTED_MOVING" then
+        moving, stoppedAt = true, nil
+        if filter then filter:Walk() end
+    elseif event == "PLAYER_STOPPED_MOVING" then
+        moving, stoppedAt = false, GetTime()
+        if filter then filter:Halt() end
     end
 end)
-
-local motion = CreateFrame("Frame")
-motion:RegisterEvent("PLAYER_STARTED_MOVING")
-motion:RegisterEvent("PLAYER_STOPPED_MOVING")
-motion:SetScript("OnEvent", function(_, event)
-    moving = event == "PLAYER_STARTED_MOVING"
-    ForgetMotion(GetTime())
-end)
-
-local function ShowMarker(shown)
-    local marker, states = _G["SuperTrackedFrame"], Enum and Enum.NavigationState
-    if type(marker) ~= "table" or not marker.SetTargetAlphaForState or not states then
-        return
-    end
-    for name, alpha in pairs(MARKER_ALPHA) do
-        if states[name] ~= nil then
-            pcall(marker.SetTargetAlphaForState, marker, states[name], shown and alpha or 0)
-        end
-    end
-end
-
-local function Remember()
-    local track = C_SuperTrack
-    local state = { entries = {} }
-    local function keep(kind, isSet, set)
-        state.entries[#state.entries + 1] = { kind = kind, isSet = isSet, set = set }
-    end
-
-    pcall(function()
-        local quest = track.GetSuperTrackedQuestID()
-        if quest and quest ~= 0 then
-            keep(TRACK_QUEST, function()
-                return track.GetSuperTrackedQuestID() == quest
-            end, function()
-                track.SetSuperTrackedQuestID(quest)
-            end)
-        end
-    end)
-    pcall(function()
-        if track.IsSuperTrackingUserWaypoint() then
-            keep(TRACK_WAYPOINT, track.IsSuperTrackingUserWaypoint, function()
-                track.SetSuperTrackedUserWaypoint(true)
-            end)
-        end
-    end)
-    pcall(function()
-        local contentType, contentId = track.GetSuperTrackedContent()
-        if contentType ~= nil and contentId ~= nil then
-            keep(TRACK_CONTENT, function()
-                local nowType, nowId = track.GetSuperTrackedContent()
-                return nowType == contentType and nowId == contentId
-            end, function()
-                track.SetSuperTrackedContent(contentType, contentId)
-            end)
-        end
-    end)
-    pcall(function()
-        local vignette = track.GetSuperTrackedVignette()
-        if vignette then
-            keep(TRACK_VIGNETTE, function()
-                return track.GetSuperTrackedVignette() == vignette
-            end, function()
-                track.SetSuperTrackedVignette(vignette)
-            end)
-        end
-    end)
-    pcall(function()
-        local kind, id = track.GetSuperTrackedMapPin()
-        if kind ~= nil and id ~= nil and not (kind == PIN_TYPE and ours[id]) then
-            keep(TRACK_PIN, function()
-                local nowKind, nowId = track.GetSuperTrackedMapPin()
-                return nowKind == kind and nowId == id
-            end, function()
-                track.SetSuperTrackedMapPin(kind, id)
-            end)
-        end
-    end)
-    pcall(function()
-        state.active = track.GetHighestPrioritySuperTrackingType()
-    end)
-    return state
-end
-
-local function Restore(state)
-    local track = C_SuperTrack
-    pcall(function()
-        local kind, id = track.GetSuperTrackedMapPin()
-        if kind == PIN_TYPE and ours[id] then
-            track.ClearSuperTrackedMapPin()
-        end
-    end)
-    if not state then
-        return
-    end
-
-    local last
-    for _, entry in ipairs(state.entries) do
-        if entry.kind == state.active then
-            last = entry
-        else
-            pcall(function()
-                if not entry.isSet() then
-                    entry.set()
-                end
-            end)
-        end
-    end
-    if last then
-        pcall(function()
-            if not last.isSet() then
-                last.set()
-            end
-        end)
-    end
-end
+frame:RegisterEvent("PLAYER_STARTED_MOVING")
+frame:RegisterEvent("PLAYER_STOPPED_MOVING")
 
 function Locator.Available()
     return C_SuperTrack ~= nil and C_SuperTrack.SetSuperTrackedMapPin ~= nil and C_Navigation ~= nil
         and C_Navigation.GetDistance ~= nil
 end
 
-function Locator.IsRunning()
-    return running
-end
+function Locator.IsRunning() return running ~= nil end
 
-function Locator.Start(mapId)
-    if not Locator.Available() then
-        return false
-    end
-    if running and runningMap == mapId then
-        return true
-    end
-    if running then
-        Locator.Stop()
-    end
-    ns.Debug("locator start", mapId, "by", ns.DebugCaller(3))
-
-    local nodes = ns.anchors.nodes
-    local order, late = {}, {}
-    for _, id in ipairs(ns.anchors.maps[mapId] or ns.anchors.fallback) do
-        if nodes[id] then
-            if deaf[id] then
-                late[#late + 1] = id
-            else
-                order[#order + 1] = id
-            end
+function Locator.Start(id)
+    if running == id then return end
+    if running then Locator.Stop() end
+    local list = ns.anchors and (ns.anchors.maps[id] or ns.anchors.fallback) or {}
+    anchors, pool = {}, {}
+    for _, nodeId in ipairs(list) do
+        local a = Anchor(nodeId)
+        if a then
+            if #anchors < LIVE then anchors[#anchors + 1] = a else pool[#pool + 1] = a end
         end
     end
-    for _, id in ipairs(late) do
-        order[#order + 1] = id
-    end
-    if #order < 4 then
-        return false
-    end
-
-    anchors, ours, pool, candidates = {}, {}, {}, order
-    rotated, reorderDue, confirmed, lastValueAt, interval, outranked = false, false, false, nil, 0, nil
-    for index, id in ipairs(order) do
-        ours[id] = true
-        if index <= ACTIVE_ANCHORS then
-            anchors[index] = NewAnchor(id)
-        else
-            pool[#pool + 1] = id
-        end
-    end
-    saved = Remember()
-    ShowMarker(false)
-
-    local now = GetTime()
-    running, runningMap = true, mapId
-    acquiring, acquireStart, acquiredAt, acquireFrom, settle = true, now, 0, 0, SETTLE
-    fix, heading, unsure, pending, blockedUntil = nil, nil, 0, false, 0
-    misses, rejects, lastSuccess = 0, 0, 0
-    ForgetMotion(now)
-    for index = #heights, 1, -1 do
-        heights[index] = nil
-    end
-    current, previous = 1, nil
-    Switch(1, now)
-    driver:Show()
-    return true
+    if #anchors < 3 then return end
+    local mine = {}
+    for _, a in ipairs(anchors) do mine[a.id] = true end
+    for _, a in ipairs(pool) do mine[a.id] = true end
+    running, prior, noise = id, Prior(id), 0.5
+    moving = IsPlayerMoving and IsPlayerMoving() or false
+    stoppedAt = not moving and GetTime() or nil
+    Reset()
+    ns.Tracking.Hold(function(kind, pin) return kind == PIN and mine[pin] end)
+    current, previous, lastRead = 0, nil, nil
+    Next()
+    frame:SetScript("OnUpdate", Tick)
+    Debug("locator start", id, #anchors, "anchors")
 end
 
 function Locator.Stop()
-    if not running then
-        return
-    end
-
-    ns.Debug("locator stop", runningMap, "by", ns.DebugCaller(3))
-    running, runningMap = false, nil
-    driver:Hide()
-    fix = nil
-    Restore(saved)
-    saved = nil
-    ShowMarker(true)
+    if not running then return end
+    frame:SetScript("OnUpdate", nil)
+    ns.Tracking.Release()
+    Debug("locator stop", running)
+    running, anchors, pool, filter, confirmed = nil, nil, nil, nil, false
 end
 
 function Locator.Get()
-    if not running or not fix or not confirmed then
-        return
-    end
-
+    if not (running and filter and confirmed) then return nil end
     local now = GetTime()
-    local x, y = Estimate(now)
-    return x, y, fix.height, heading, now - fix.time, math.sqrt(velocityX * velocityX + velocityY * velocityY), fix.residual
+    local x, y, z, vx, vy = filter:At(now)
+    local speed = math.sqrt(vx * vx + vy * vy)
+    if speed >= WALK_HEADING then heading = atan2(vy, vx) end
+    return x, y, z, heading, now - (lastTaken or now), speed, filter:Doubt()
 end

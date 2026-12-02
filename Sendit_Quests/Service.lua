@@ -8,6 +8,9 @@
                        state "ready" (in the log, done: turn it in), "active" (in the log), "open" (can be taken),
                        "later" (why = "level" | "quest": an earlier quest is missing), "done" (turned in; a chain:
                        all of it); in that order, then by level. progress = the log's objective texts ("3/8 ...").
+  Points() -> { { id, name, state, ui, x, y (0..1) }, ... }: this character's quests with a place - one it can take
+             ("open") at its giver, one in the log ("active") at its first objective (else its turn-in), one done
+             ("ready") at its turn-in
   Open(id)   the browser at that quest
   PinGiver(id) -> notice text: our map pin on the quest giver (or that it has no known place)
 ]]
@@ -181,9 +184,27 @@ local function ForInstance(mapID)
     return out
 end
 
+local function Points()
+    local side, level = Faction(), ns.Read(UnitLevel, "player")
+    level = type(level) == "number" and level or 0
+    local out = {}
+    for id, p in pairs(ns.places or {}) do
+        local q = ns.quests[id]
+        local other = q and DB.Faction(id)
+        if q and (not other or not side or other == side) and ns.Progress.State(id) ~= "done"
+            and ns.Track.Allowed(id) and not Excluded(q) then
+            local e = Entry(id, q, level)
+            local at = (e.state == "open" and p.g) or (e.state == "ready" and p.f) or (e.state == "active" and (p.t or p.f))
+            if at then out[#out + 1] = { id = id, name = e.name, state = e.state, ui = at[1], x = at[2], y = at[3] } end
+        end
+    end
+    return out
+end
+
 Sendit.Provide("quests", {
     Rewarding = Rewarding,
     ForInstance = ForInstance,
+    Points = Points,
     Open = function(id) ns.Window:OpenQuest(id) end,
     PinGiver = function(id) return ns.Track.Pin(id, "g") end,
 })

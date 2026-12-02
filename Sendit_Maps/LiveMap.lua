@@ -2,8 +2,10 @@
   LiveMap: the instance map around the player as the compact map shows it - the window's
   look (Catalog.Look), the player's level or floor, the bosses, the way to the goal - centred on the player and
   following the Tracker while its parent is visible.
-  LiveMap.Create(parent, zoom) -> live;  live:Build(id);  live:Zoom(zoom);  live:Center()
-  live.shown (instance map ID), live.view
+  Panning the view (view.onPan) frees it from the player until live:Follow(); a new map follows again.
+  LiveMap.Create(parent, zoom) -> live;  live:Build(id);  live:Zoom(zoom);  live:Center();  live:Follow()
+  live.shown (instance map ID), live.view, live.free, live.level;  live.onFree(free) / live.onLevel(level) after
+  they changed
 ]]
 local _, ns = ...
 local LiveMap = {}
@@ -33,9 +35,21 @@ function Methods:ShowMarks()
     end
 end
 
+local function SetFree(self, free)
+    if self.free == free then return end
+    self.free = free
+    if self.onFree then self.onFree(free) end
+end
+
+local function Level(self, level)
+    self.level = level
+    if self.onLevel then self.onLevel(level) end
+end
+
 function Methods:Build(id)
     local map = ns.maps[id]
     self.shown, self.level, self.room = id, nil, nil
+    SetFree(self, false)
     local look, style = ns.Catalog.Look(id)
     self.art = look == "art"
     self.style = ns.module.profile.mapStyle
@@ -45,7 +59,7 @@ function Methods:Build(id)
     self.drawn:SetShown(self.art)
     if self.art then
         self.drawn:Build(ns.Art.Floor(id, 1))
-        self.level = 1
+        Level(self, 1)
     else
         self.rooms:Build(map)
         self.rooms:Paint(0, false)
@@ -59,12 +73,28 @@ function Methods:Build(id)
 end
 
 function Methods:Center()
-    if self.player:IsShown() then self.view:CenterOn(self.player.mapX, self.player.mapY) else self.view:Apply() end
+    if self.player:IsShown() and not self.free then
+        self.view:CenterOn(self.player.mapX, self.player.mapY)
+    else
+        self.view:Apply()
+    end
 end
 
+function Methods:Follow()
+    SetFree(self, false)
+    self:Center()
+end
+
+-- a free view zooms about its middle, a following one about the player
 function Methods:Zoom(zoom)
+    local view = self.view
+    if self.free then
+        local w, h = view:Size()
+        local mx, my = (w / 2 - view.x) / view.zoom, (h / 2 - view.y) / view.zoom
+        view.x, view.y = w / 2 - mx * zoom, h / 2 - my * zoom
+    end
     self.zoom = zoom
-    self.view.zoom = zoom
+    view.zoom = zoom
     self:Center()
 end
 
@@ -75,7 +105,7 @@ function Methods:Track(s, id)
         if not floor and s and s.wx then floor, px, py = ns.Art.Locate(id, s.wx, s.wy, s.wz) end
         if not floor then return self.player:Hide() end
         if floor ~= self.level then
-            self.level = floor
+            Level(self, floor)
             self.drawn:Build(ns.Art.Floor(id, floor))
             self:ShowMarks()
             self:DrawRoute()
@@ -86,7 +116,8 @@ function Methods:Track(s, id)
     local want = (#ns.maps[id].levels > 1 and s.level) or 0
     if want ~= self.level or s.room ~= self.room then  -- a repaint walks every tile: only on a change
         local moved = want ~= self.level
-        self.level, self.room = want, s.room
+        self.room = s.room
+        if moved then Level(self, want) end
         self.rooms:Paint(self.level, false, self.room)
         if moved then
             self:ShowMarks()
@@ -97,18 +128,23 @@ function Methods:Track(s, id)
 end
 
 function LiveMap.Create(parent, zoom)
-    local live = { parent = parent, zoom = zoom or 1.2 }
+    local live = { parent = parent, zoom = zoom or 1.2, free = false }
     for name, fn in pairs(Methods) do live[name] = fn end
     live.rooms = ns.Canvas.Create(parent)
     live.drawn = ns.Art.CreateCanvas(parent)
     live.view = ns.View.Create(parent, live.rooms, true)
     live.view.zoom = live.zoom
+    live.view.clamped = true  -- a small window: always full of map
     live.marks = ns.Marks.Create(live.view)
-    live.player = ns.Arrow.Create(live.view, function(x, y) live.view:CenterOn(x, y) end)  -- keeps you centred
+    live.player = ns.Arrow.Create(live.view, function(x, y)  -- keeps you centred
+        if not live.free then live.view:CenterOn(x, y) end
+    end)
+    live.view.onPan = function() SetFree(live, true) end
     live.route = ns.RouteLine.Create(live.view)
     local function Visible() return live.shown and parent:IsVisible() end
     ns.Tracker.On(function(s, id) if parent:IsVisible() then live:Track(s, id) end end)
     ns.Kills.OnChange(function() if Visible() then live:ShowMarks() end end)  -- cross out the dead
+    ns.CaveQuests.OnChange(function() if Visible() then live:ShowMarks() end end)
     ns.Nav.OnChange(function() if Visible() then live:DrawRoute() end end)
     return live
 end

@@ -5,7 +5,8 @@
   not yet (level or an earlier quest); a row opens the quest in Sendit Quests, a right click pins its giver -
   and its loot (RunLoot). The boss panel lies over it while a boss is shown. A tab on its outer edge folds the
   whole panel away and back (account: db.runShown).
-  RunPanel.Create(window) -> panel;  panel:ShowFor(id);  panel:Place()
+  RunPanel.Create(window) -> panel;  panel:ShowFor(id);  panel:Place();  panel:OnlyBosses(keep(npc) | nil) the
+  bosses whose loot is listed (the level shown)
 ]]
 local _, ns = ...
 local T, W = Sendit.Theme, Sendit.Widgets
@@ -147,7 +148,7 @@ function Methods:Open()
     return db.runOpen
 end
 
-function Methods:Wanted() return ns.module.db.runShown ~= false end
+function Methods:Wanted() return ns.module.db.runShown ~= false and not ns.Caves.Is(self.id) end
 
 -- the tab: on the panel's outer edge while it shows, on the window's edge while it is folded away. Anchored to
 -- the window only, by its TOP; moved by that one anchor
@@ -191,7 +192,7 @@ function Methods:PaintRun()
     self.xp.sub:SetText(stats and stats.xp > 0 and L.perHour:format(Short(stats.xp / hours)) or "")
     local down, all = 0, 0
     local svc = Sendit.Service("dungeons")
-    for _, b in ipairs(self.id and ns.bossPins[self.id] or {}) do
+    for _, b in ipairs(self.id and ns.Spots.Of(self.id, "boss") or {}) do
         local info = svc and svc.Boss and svc.Boss(b.npc)
         if info and not info.rare then
             all = all + 1
@@ -245,9 +246,19 @@ function Methods:PaintQuests()
 end
 
 function Methods:PaintLoot()
-    local n = self.loot:Fill(self.id)
+    self.loot:Fill(self.id)
+    self:CountLoot()
+end
+
+function Methods:CountLoot()
+    local n = self.loot:Count()
     self.lootHead.count:SetText(n > 0 and n or "")
     self:Layout()
+end
+
+function Methods:OnlyBosses(keep)
+    self.loot:Only(keep)
+    self:CountLoot()
 end
 
 -- the two parts one under the other, folded ones as their header only
@@ -281,7 +292,7 @@ function Methods:Layout()
     Head(self.lootHead)
     if open.loot then
         local h = self.loot:Place(y, width - GUTTER)
-        if (self.loot.count or 0) == 0 then
+        if self.loot:Count() == 0 then
             self.noLoot:SetPoint("TOPLEFT", 4, -y)
             self.noLoot:Show()
             h = 20

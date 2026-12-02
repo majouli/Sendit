@@ -1,8 +1,10 @@
 --[[
   View: zoom and pan of a canvas inside a clipping viewport; marks stay their size on screen.
-  View.Create(viewport, canvas[, fixed]) -> view   fixed: no mouse handling (the compact map has its own);
+  View.Create(viewport, canvas[, fixed]) -> view   fixed: no mouse handling (the compact map has its own and
+  pans by view:BeginDrag(); view.drag.moved once the cursor went DRAG pixels, then view.onPan() runs once);
   view.canvas may be swapped (the drawn map or the room tiles)
   view:Fit([x, y, w, h])   whole map, or that map rect          view:ZoomAt(factor) at the cursor
+  view.clamped             the map never leaves an empty band where it is larger than the viewport (else centred)
   view:Add(mark)           mark.mapX / mapY follow the map (dx / dy: a screen offset)   view:Apply()  after a change
   view:Place(mark)         only that mark (the player, every tick)
   view:AddLayer(layer)     layer:Layout() after every change (the route line)
@@ -14,6 +16,7 @@ local View = {}
 ns.View = View
 
 local MIN_FIT, MAX_ZOOM = 0.5, 6  -- zoom out to half the fitting size at most
+local DRAG = 4                    -- screen pixels before a press becomes a drag
 
 local Methods = {}
 
@@ -21,7 +24,17 @@ function Methods:Size()
     return math.max(1, self.viewport:GetWidth()), math.max(1, self.viewport:GetHeight())
 end
 
+local function Clamp(self)
+    local map = self.canvas.map
+    if not (map and map.w and map.h) then return end
+    local w, h = self:Size()
+    local mw, mh = map.w * self.zoom, map.h * self.zoom
+    self.x = mw > w and math.min(0, math.max(w - mw, self.x)) or (w - mw) / 2
+    self.y = mh > h and math.min(0, math.max(h - mh, self.y)) or (h - mh) / 2
+end
+
 function Methods:Apply()
+    if self.clamped then Clamp(self) end
     local canvas = self.canvas
     canvas:SetScale(self.zoom)
     canvas:SetZoom(self.zoom)
@@ -81,6 +94,12 @@ end
 function Methods:Add(mark) self.marks[#self.marks + 1] = mark end
 function Methods:AddLayer(layer) self.layers[#self.layers + 1] = layer end
 
+-- pans with the cursor while the left button stays down
+function Methods:BeginDrag()
+    local cx, cy = self:Cursor()
+    self.drag = { cx = cx, cy = cy, x = self.x, y = self.y }
+end
+
 function Methods:Place(mark)
     mark:ClearAllPoints()
     mark:SetPoint("CENTER", self.viewport, "TOPLEFT", self.x + mark.mapX * self.zoom + (mark.dx or 0),
@@ -91,6 +110,19 @@ function View.Create(viewport, canvas, fixed)
     local view = { viewport = viewport, canvas = canvas, marks = {}, layers = {}, zoom = 1, x = 0, y = 0 }
     for name, fn in pairs(Methods) do view[name] = fn end
     viewport:SetClipsChildren(true)
+    viewport:SetScript("OnUpdate", function()
+        local d = view.drag
+        if not d then return end
+        if not IsMouseButtonDown("LeftButton") then view.drag = nil return end
+        local cx, cy = view:Cursor()
+        if not d.moved then
+            if math.abs(cx - d.cx) + math.abs(cy - d.cy) < DRAG then return end
+            d.moved = true
+            if view.onPan then view.onPan() end
+        end
+        view.x, view.y = d.x + cx - d.cx, d.y + cy - d.cy
+        view:Apply()
+    end)
     if fixed then return view end
     viewport:EnableMouse(true)
     viewport:EnableMouseWheel(true)
@@ -100,20 +132,12 @@ function View.Create(viewport, canvas, fixed)
     viewport:SetScript("OnMouseDown", function(_, button)
         if not view.canvas.map then return end
         if button == "RightButton" then return view:Fit() end
-        local cx, cy = view:Cursor()
         if IsShiftKeyDown() and view.onShiftClick then
+            local cx, cy = view:Cursor()
             return view.onShiftClick((cx - view.x) / view.zoom, (cy - view.y) / view.zoom)
         end
-        view.drag = { cx = cx, cy = cy, x = view.x, y = view.y }
+        view:BeginDrag()
     end)
     viewport:SetScript("OnMouseUp", function() view.drag = nil end)
-    viewport:SetScript("OnUpdate", function()
-        local d = view.drag
-        if not d then return end
-        if not IsMouseButtonDown("LeftButton") then view.drag = nil return end
-        local cx, cy = view:Cursor()
-        view.x, view.y = d.x + cx - d.cx, d.y + cy - d.cy
-        view:Apply()
-    end)
     return view
 end
