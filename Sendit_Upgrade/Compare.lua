@@ -5,7 +5,10 @@
     primary / secondary = { label, unit, pct, abs } - pct = change of the whole character;
     primary.slotPct = gain against what the worn item itself is worth (nil: empty slot / adds nothing)
     breakdown = { { name, value } }, levelGate, item
+  Compare.Gain(link) -> { status, primary = { key, pct, abs }, levelGate, item } - the primary metric
+    only (no secondary, slotPct or breakdown): the auction list's rating, one model run per slot
   Compare.Pair(linkA, linkB) -> both rated in one slot;  Compare.Context() -> ctx (cached 1 s)
+  Compare.Usability(item, level) -> unusable, levelGate (red tooltip lines)
   Rings and trinkets: the better of the two replacements counts.
 ]]
 local _, ns = ...
@@ -198,6 +201,7 @@ local function Usability(item, level)
     end
     return unusable, gate
 end
+Compare.Usability = Usability
 
 local OFF_HAND = { INVTYPE_SHIELD = true, INVTYPE_HOLDABLE = true, INVTYPE_WEAPONOFFHAND = true }
 local MAIN_HAND = { INVTYPE_WEAPON = true, INVTYPE_WEAPONMAINHAND = true, INVTYPE_2HWEAPON = true }
@@ -235,34 +239,66 @@ function Compare.WeaponScore(link, specKey)
     return after - before
 end
 
--- specKey (optional): rate for another spec of the class (a second spec) instead of the rated one
-function Compare.Evaluate(link, specKey)
+-- { item, slots, ctx, gate }, or nil and the result that ends the rating (nil: not wearable)
+local function Prepare(link, specKey)
     local item = ns.Stats.Read(link)
-    if not item then return { status = "loading" } end
+    if not item then return nil, { status = "loading" } end
     local slots = Compare.SlotsFor(item)
-    if not slots then return nil end
+    if not slots then return nil, nil end
     local ctx, reason = Compare.Context()
-    if not ctx then return { status = reason, item = item } end
+    if not ctx then return nil, { status = reason, item = item } end
     ctx = ForSpec(ctx, specKey)
-    if not ctx then return { status = "noCompare", item = item } end
-
+    if not ctx then return nil, { status = "noCompare", item = item } end
     for _, slot in ipairs(slots) do
         if ctx.gear[slot] and ctx.gear[slot].link == link then
-            return { status = "equipped", item = item }
+            return nil, { status = "equipped", item = item }
         end
     end
     local unusable, gate = Usability(item, ctx.s.level)
-    if unusable then return { status = "unusable", item = item } end
+    if unusable then return nil, { status = "unusable", item = item } end
+    return { item = item, slots = slots, ctx = ctx, gate = gate }
+end
 
+-- specKey (optional): rate for another spec of the class (a second spec) instead of the rated one
+function Compare.Evaluate(link, specKey)
+    local p, stop = Prepare(link, specKey)
+    if not p then return stop end
+    local item, ctx = p.item, p.ctx
     local best
-    for _, slot in ipairs(slots) do
+    for _, slot in ipairs(p.slots) do
         local r = RateInSlot(ctx, item, slot)
         if r and (not best or r.primary.abs > best.primary.abs) then best = r end
     end
     if not best then return { status = "noCompare", item = item } end
-    best.status, best.item, best.levelGate = "ok", item, gate
+    best.status, best.item, best.levelGate = "ok", item, p.gate
     best.ctx = ctx
     return best
+end
+
+-- the primary metric of the unchanged character, once per context and spec
+local function Base(ctx)
+    local bases = ctx.bases
+    if not bases then bases = {}; ctx.bases = bases end
+    local v = bases[ctx.specKey]
+    if v == nil then v = ctx.spec.primary.fn(ctx.s); bases[ctx.specKey] = v end
+    return v
+end
+
+function Compare.Gain(link, specKey)
+    local p, stop = Prepare(link, specKey)
+    if not p then return stop end
+    local item, ctx = p.item, p.ctx
+    local fn, best = ctx.spec.primary.fn, nil
+    for _, slot in ipairs(p.slots) do
+        local delta, weapon = Swap(ctx, item, slot)
+        if delta then
+            local new = fn(ns.Character.Apply(ctx.s, Scaled(ctx, delta), weapon))
+            if not best or new > best then best = new end
+        end
+    end
+    if not best then return { status = "noCompare", item = item } end
+    local primary = Change(ctx.spec.primary, Base(ctx), best)
+    return { status = "ok", primary = primary, levelGate = p.gate, item = item }
 end
 
 function Compare.Pair(linkA, linkB)

@@ -1,5 +1,5 @@
 --[[
-  Rank: rates every candidate of the auction data once with Compare.Evaluate (its own link: random
+  Rank: rates every candidate of the auction data once with Compare.Gain (its own link: random
   suffixes count) in the background, and shows the upgrades through the filters. Filters never rate
   again: Rank.Groups() filters and sorts the rated upgrades (Filter.Sort: best gain, cheapest, gain per
   gold), so a ticked slot shows at once. Rated first: what the filters show and the client already knows,
@@ -7,14 +7,14 @@
   Background rules: each step works at most BUDGET ms (less while the window is closed), pauses in
   combat, and asks the server for at most REQUESTS unloaded items per second (a request flood crashes
   the client). Ratings are cached per variant until gear, level or spec change; then all are rated again.
-  Items above the level filter's top are put aside unrated (most of an auction house) and come back
-  when the top is raised. Ratings are kept in Sendit_UpgradeDB.auctionRatings with a fingerprint of
+  Every candidate is rated whatever the filters show. Ratings are kept in Sendit_UpgradeDB.auctionRatings with a fingerprint of
   the character (spec, level, enemy level, worn links): after a reload the list is there at once.
   Rank.Start(candidates) / Stop() / Progress() -> rated, total, running, missing (never loaded)
   Rank.Groups() -> { { key, group, list = { candidate + pct, unit (metric text key), gate } } } in Sendit.GearSlots order
   Rank.Count() -> upgrades shown;  Rank.Dirty() after a filter or sort change;  Rank.OnChange(fn)
+  Rank.All() -> every candidate (rated ones: c.rated);  Rank.Shown(c) -> whether the filters show it
   Rank.SetFast(on): the larger budget while the window is open
-  Rank.Stats() -> { total, rated, missing, queued, deferred, kept, loads, throttled, limit, seconds,
+  Rank.Stats() -> { total, rated, missing, queued, kept, loads, throttled, limit, seconds,
     perSecond, eta } (/gc ah stats)
 ]]
 local _, ns = ...
@@ -39,9 +39,8 @@ local cache = {}  -- variant key -> { pct, unit, gate } | false (no upgrade)
 local groups, dirty = {}, true
 local requestSecond, requestCount = 0, 0
 local stats = { loads = 0, throttled = 0, started = 0, kept = 0 }
-local deferred, deferredTop = {}, nil  -- items above the level filter's top, and that top
 local attached = false                  -- cache is the saved one (fingerprint known)
-local SAVE_VERSION = 4                  -- 4: unit is the metric's text key (older saves hold a translated label)
+local SAVE_VERSION = 5                  -- 5: spell hit model; 4: unit is the metric's text key
 
 local function Changed() for _, fn in ipairs(listeners) do fn() end end
 function Rank.OnChange(fn) listeners[#listeners + 1] = fn end
@@ -67,6 +66,9 @@ local function Shown(c)
     return Filter.Slot(c.equipLoc) and Filter.Price(c.buyout) and Filter.Type(c.itemID, c.equipLoc)
         and (c.quality == nil or Filter.Item(c.quality, c.reqLevel))
 end
+
+Rank.Shown = Shown
+function Rank.All() return all end
 
 local function Cached(c)
     local fn = C_Item.IsItemDataCachedByID
@@ -118,10 +120,7 @@ local function Attach()
     attached = true
 end
 
-local function Top() return select(2, Filter.Range()) end
-
--- "wait" (item data not there yet) | "later" (no request share this second) | "deferred" (above the
--- level filter) | "done"
+-- "wait" (item data not there yet) | "later" (no request share this second) | "done"
 local function Rate(c)
     local known = cache[c.key]
     if not c.name then  -- also for a saved rating: the row needs the name, the filters quality and level
@@ -131,8 +130,7 @@ local function Rate(c)
         c.quality, c.reqLevel, c.name = quality, reqLevel, name
     end
     if known == nil then
-        if (c.reqLevel or 0) > Top() then return "deferred" end
-        local ok, r = pcall(ns.Compare.Evaluate, c.link)
+        local ok, r = pcall(ns.Compare.Gain, c.link)
         if not ok then return "wait" end  -- an error is retried, never kept as "no upgrade"
         -- the character is not readable for a moment (gear loading, sheet secret): later, never "no upgrade"
         if ok and r and r.item and (r.status == "loading" or r.status == "nodata") then return "later" end
@@ -183,9 +181,6 @@ local function Tick(gen)
             local result = Rate(c)
             if result == "done" then
                 rated = rated + 1
-            elseif result == "deferred" then
-                rated = rated + 1
-                deferred[#deferred + 1] = c
             elseif result == "later" then
                 c.retryAt = now + 1
                 Push(c)
@@ -206,7 +201,6 @@ function Rank.Start(candidates)
     generation = generation + 1
     all, queue, head, tail, rated, missing = candidates, {}, 1, 0, 0, 0
     stats = { loads = 0, throttled = 0, started = GetTime(), kept = 0 }
-    deferred, deferredTop = {}, Top()
     attached = false  -- the save is taken up again (it may belong to another fingerprint by now)
     Attach()
     for i, c in ipairs(candidates) do
@@ -234,34 +228,13 @@ function Rank.Stats()
     local perSecond = seconds > 0 and rated / seconds or 0
     local left = #all - rated
     return { total = #all, rated = rated, missing = missing, queued = running and (tail - head + 1) or 0,
-        deferred = #deferred, kept = stats.kept,
+        kept = stats.kept,
         loads = stats.loads, throttled = stats.throttled, limit = REQUESTS, seconds = seconds, perSecond = perSecond,
         eta = perSecond > 0 and left > 0 and left / perSecond or nil }
 end
 
--- a raised level top brings the items put aside back into the queue
-local function Undefer()
-    local top = Top()
-    if deferredTop and top <= deferredTop then return end
-    deferredTop = top
-    local keep, back = {}, {}
-    for _, c in ipairs(deferred) do
-        if (c.reqLevel or 0) > top then keep[#keep + 1] = c else back[#back + 1] = c end
-    end
-    if #back == 0 then return end
-    deferred, rated = keep, rated - #back
-    if running then
-        for _, c in ipairs(back) do Push(c) end
-        return
-    end
-    queue, head, tail, running = back, 1, #back, true  -- the finished queue is spent: a fresh one
-    local gen = generation
-    C_Timer.After(0, function() Tick(gen) end)
-end
-
 function Rank.Dirty()
     dirty = true
-    Undefer()
     if running then Prioritize() end
 end
 

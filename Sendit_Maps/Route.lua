@@ -12,6 +12,7 @@
     a point's level changes only where the way stays HOLD yards on the new level (rooms of two levels
     meet along walked borders), so the way shows unbroken on each level
   Route.Near(grid, level, x, y[, z, want]) -> layer | nil  the floor nearest a spot (level 0: any level)
+  Route.Centre(grid, layer) -> x, y (map pixels)  the middle of the layer's cell; grid.z[layer] its height (yards)
   Route.Moves(grid, layer, fn(other, jump, walled))  every layer a walker on that layer reaches with one step by its
     height (jump: down further than a step up; walled: a wall stands between)
 ]]
@@ -179,6 +180,8 @@ local function Centre(g, n)
     local idx = g.at[n]
     return g.x0 + (idx % g.cols + 0.5) * g.cell, g.y0 + (math.floor(idx / g.cols) + 0.5) * g.cell
 end
+
+function Route.Centre(g, n) return Centre(g, n) end
 
 function Route.Near(g, level, x, y, z, want)
     local c, r = math.floor((x - g.x0) / g.cell), math.floor((y - g.y0) / g.cell)

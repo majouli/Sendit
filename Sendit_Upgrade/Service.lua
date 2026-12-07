@@ -29,7 +29,7 @@ function api.Rate(item)
 end
 
 function api.RateFor(item, specKey)
-    local r = ns.Compare.Evaluate(type(item) == "string" and item or "item:" .. tostring(item), specKey)
+    local r = ns.Compare.Gain(type(item) == "string" and item or "item:" .. tostring(item), specKey)
     if not r then return { status = "noCompare" } end
     if r.status ~= "ok" then return { status = r.status } end
     return { status = "ok", pct = r.primary.pct, label = r.primary.label, gate = r.levelGate }

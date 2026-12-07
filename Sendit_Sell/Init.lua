@@ -10,7 +10,7 @@
   ns.Money(copper) -> the client's coin text
 ]]
 local _, ns = ...
-ns.ICON = "Interface\\Icons\\INV_Misc_Coin_02"
+ns.ICON = "Interface\\AddOns\\Sendit_Sell\\Media\\Icon"
 ns.module = Sendit:RegisterModule({
     key = "sell", title = "Sell", addon = "Sendit_Sell",
     icon = ns.ICON,

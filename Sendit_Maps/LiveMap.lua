@@ -154,6 +154,7 @@ function LiveMap.Create(parent, zoom)
     local function Visible() return live.shown and parent:IsVisible() end
     ns.Tracker.On(function(s, id) if parent:IsVisible() then live:Track(s, id) end end)
     ns.Kills.OnChange(function() if Visible() then live:ShowMarks() end end)  -- cross out the dead
+    ns.BossOrder.OnChange(function(id) if Visible() and live.shown == id then live:ShowMarks() end end)
     ns.CaveQuests.OnChange(function() if Visible() then live:ShowMarks() end end)
     ns.Nav.OnChange(function() if Visible() then live:DrawRoute() end end)
     return live

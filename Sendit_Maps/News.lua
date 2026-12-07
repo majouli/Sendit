@@ -3,6 +3,34 @@
 ]]
 Sendit:AddNews({
     {
+        version = "1.10.0", icon = "Interface\\Icons\\INV_Misc_Map_01",
+        enUS = {
+            "The cursor is back - and it knows where you are",
+            "The current game client no longer tells addons where you are inside an instance - Maps finds you anyway, with its own new method. The arrow follows the mouse and the turn keys, keeps still while you stand and stays off walls. Boss numbers follow the way from the entrance, and caves drawn from the minimap show their exits.",
+            "Open the map (M) or the compact map inside a dungeon - the arrow shows after a second or two.",
+        },
+        deDE = {
+            "Der Cursor ist zurück - und weiß, wo du bist",
+            "Der aktuelle Spielclient verrät Addons in Instanzen nicht mehr, wo du bist - Maps findet dich trotzdem, mit einer eigenen neuen Methode. Der Pfeil folgt Maus und Drehtasten, bleibt im Stand ruhig und läuft nicht durch Wände. Die Boss-Nummern folgen dem Weg vom Eingang, und Höhlen aus der Minikarte zeigen ihre Ausgänge.",
+            "Karte (M) oder Kompaktkarte im Dungeon öffnen - der Pfeil erscheint nach ein, zwei Sekunden.",
+        },
+        frFR = {
+            "Le curseur est de retour - et il sait où vous êtes",
+            "Le client actuel ne dit plus aux addons où vous êtes dans une instance - Maps vous trouve quand même, avec sa propre nouvelle méthode. La flèche suit la souris et les touches de rotation, reste immobile quand vous l'êtes et ne traverse pas les murs. Les numéros des boss suivent le chemin depuis l'entrée, et les grottes tirées de la minicarte montrent leurs sorties.",
+            "Ouvrez la carte (M) ou la carte compacte dans un donjon - la flèche apparaît après une ou deux secondes.",
+        },
+        esES = {
+            "El cursor ha vuelto - y sabe dónde estás",
+            "El cliente actual ya no dice a los addons dónde estás dentro de una instancia - Maps te encuentra igualmente, con su propio método nuevo. La flecha sigue al ratón y a las teclas de giro, se queda quieta cuando paras y no atraviesa paredes. Los números de los jefes siguen el camino desde la entrada, y las cuevas tomadas del minimapa muestran sus salidas.",
+            "Abre el mapa (M) o el mapa compacto en una mazmorra - la flecha aparece tras uno o dos segundos.",
+        },
+        ruRU = {
+            "Курсор вернулся - и знает, где вы",
+            "Текущий клиент больше не сообщает аддонам, где вы находитесь в подземелье - Maps все равно находит вас собственным новым способом. Стрелка следует за мышью и клавишами поворота, стоит на месте, когда стоите вы, и не проходит сквозь стены. Номера боссов идут по пути от входа, а пещеры с мини-карты показывают свои выходы.",
+            "Откройте карту (M) или мини-карту в подземелье - стрелка появится через секунду-другую.",
+        },
+    },
+    {
         version = "1.9.0", icon = "Interface\\Icons\\INV_Misc_Map_01",
         enUS = {
             "Dungeon entrances and where to go in caves",

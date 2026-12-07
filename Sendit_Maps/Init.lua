@@ -8,7 +8,7 @@
 ]]
 local _, ns = ...
 
-ns.ICON = "Interface\\Icons\\INV_Misc_Map_01"
+ns.ICON = "Interface\\AddOns\\Sendit_Maps\\Media\\Icon"
 
 ns.module = Sendit:RegisterModule({
     key = "maps", title = "Maps", addon = "Sendit_Maps", icon = ns.ICON,

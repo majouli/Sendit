@@ -1,7 +1,8 @@
 --[[
   Suite: the Sendit module addons and their on/off switch. Off = C_AddOns.DisableAddOn for all
   characters, so after a reload none of its code runs; settings stay. The core is not listed, nor a module's part
-  (## X-Sendit-Part: its module's addon - e.g. data it loads on demand; it goes with its module).
+  (## X-Sendit-Part: its module's addon - e.g. data it loads on demand; it goes with its module), nor the developers'
+  Lab (## X-Sendit-Dev).
   Suite.Addons() -> { { name, title, notes, icon, loaded, enabled, module } }
   Suite.Get(name) / SetEnabled(name, on) / ReloadNeeded() / ModuleAddon(module)
   Sendit.OnModuleSwitch(fn(addon, on))   a module hides what it shows at once
@@ -24,7 +25,8 @@ end
 
 local function Listed(api, name)
     if type(name) ~= "string" or not name:find("^Sendit_") then return false end
-    return not (api.GetAddOnMetadata and api.GetAddOnMetadata(name, "X-Sendit-Part"))
+    local meta = api.GetAddOnMetadata
+    return not (meta and (meta(name, "X-Sendit-Part") or meta(name, "X-Sendit-Dev")))  -- parts and the dev Lab are no modules
 end
 
 local function Names()

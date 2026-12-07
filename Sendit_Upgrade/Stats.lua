@@ -8,6 +8,8 @@
                  their stats are already in item.stats / item.weapon
     item.red     red tooltip texts: what the player cannot use (proficiency, class,
                  level) - the client colours these for the current character
+    item.unique  true when the tooltip says the item can be worn only once (the client's
+                 ITEM_UNIQUE* / ITEM_LIMIT_CATEGORY* texts, a "(N)" limit below 2)
     item.equipLoc, item.quality, item.level, item.minLevel, item.classID,
     item.subclassID, item.name, item.link
   The cache is per link; Stats.ClearCache() after a level-up (red lines change).
@@ -205,6 +207,41 @@ local function ApplyEffect(item, e)
     end
 end
 
+-- client texts that limit an item to one copy: exact ones, and formats whose "(N)" must stay below 2
+local UNIQUE_EXACT = { "ITEM_UNIQUE", "ITEM_UNIQUE_EQUIPPABLE" }
+local UNIQUE_FORMATS = { "ITEM_UNIQUE_MULTIPLE", "ITEM_LIMIT_CATEGORY", "ITEM_LIMIT_CATEGORY_MULTIPLE" }
+
+-- a format ("Unique (%d)", "%1$s") as an anchored pattern; %d is captured, %s matches anything
+local function FormatPattern(fmt)
+    local out, pos = { "^" }, 1
+    while true do
+        local s, e, kind = fmt:find("%%%d*%$?([sd])", pos)
+        if not s then break end
+        out[#out + 1] = (fmt:sub(pos, s - 1):gsub("%W", "%%%0"))
+        out[#out + 1] = kind == "d" and "(%d+)" or ".+"
+        pos = e + 1
+    end
+    out[#out + 1] = (fmt:sub(pos):gsub("%W", "%%%0"))
+    out[#out + 1] = "$"
+    return table.concat(out)
+end
+
+local function IsUniqueLine(text)
+    for _, name in ipairs(UNIQUE_EXACT) do
+        if type(_G[name]) == "string" and text == _G[name] then return true end
+    end
+    for _, name in ipairs(UNIQUE_FORMATS) do
+        local fmt = _G[name]
+        if type(fmt) == "string" and fmt ~= "" then
+            local ok, matched = pcall(string.match, text, FormatPattern(fmt))
+            if ok and matched ~= nil and (tonumber(matched) or 1) < 2 then
+                return true
+            end
+        end
+    end
+    return false
+end
+
 local function ReadTooltip(link, item, claimable)
     if not (C_TooltipInfo and C_TooltipInfo.GetHyperlink) then return end
     local ok, data = pcall(C_TooltipInfo.GetHyperlink, link)
@@ -221,6 +258,7 @@ local function ReadTooltip(link, item, claimable)
             end
         end
         if i > 1 and type(text) == "string" and text ~= "" then
+            if not item.unique and IsUniqueLine(text) then item.unique = true end
             if GREEN[ColorHex(line.leftColor) or ""] then
                 green[#green + 1] = text
             elseif text:match("^[+-]%d") then

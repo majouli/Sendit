@@ -1,5 +1,5 @@
 --[[
-  Verdict: whether an item is an upgrade the character can wear now (Compare.Evaluate: a gain of the
+  Verdict: whether an item is an upgrade the character can wear now (Compare.Gain: a gain of the
   primary metric, no level gate) - what the green arrows show. Per link, cached until gear, level, spec
   or the enemy level change; items the client has not loaded wait for it, and only PER_STEP items are
   rated per step so a full bag never stalls a frame.
@@ -23,7 +23,7 @@ function Verdict.On() return not (ns.db and ns.db.arrows == false) end
 
 -- true / false, or nil while the item is not loaded
 local function Rate(link)
-    local ok, r = pcall(ns.Compare.Evaluate, link)
+    local ok, r = pcall(ns.Compare.Gain, link)
     if not ok or not r then return false end
     if r.status == "loading" or r.status == "nodata" then return nil end  -- item or character not there yet
     return r.status == "ok" and r.primary ~= nil and type(r.primary.pct) == "number" and r.primary.pct > 0

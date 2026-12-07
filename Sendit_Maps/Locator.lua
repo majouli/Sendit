@@ -1,68 +1,88 @@
 --[[
-  Locator: the player's position inside an instance, where the client gives none. The client tells the navigation
-  distance to its super-tracked target; flight masters (taxi nodes, Data/Anchors.lua: the best ones for this
-  instance first) have known world spots, so the Locator tracks them in turn and turns their distances into a
-  position (Fix: a first solve, then a filter that takes every distance as it comes).
-  A distance belongs to the flight master tracked now only once the client has switched: before the first position
-  it must jump away from the one read before the switch (two flight masters lie far apart; a small change is
-  noise - measured from how a distance wavers from frame to frame while standing) or STALE s pass; afterwards it must fit the predicted distance to the new flight master better than to
-  the one before. A noisy distance is read over several frames before the next switch (DWELL: more the noisier). Walking, the
-  filter also knows the walk's usual speed (Fix: a player runs at one speed, only the direction is open).
-  Standing still for STILL_AFTER s the switches slow to one per STILL_SWITCH s (each switch redraws the quest tracker).
-  Locator.Available() / Start(instanceMapID) / Stop() / IsRunning()
-  Locator.Get() -> x, y (world), height, heading, age (s), speed, doubt (the position's standard deviation, yards)
-    | nil (no confirmed position)
-  Locator.OnReading(fn(anchor { id, x, y, z }, now)) a distance was taken from the flight master tracked now
+  Locator: the player's position inside an instance, where the client gives none (no position, no facing, no
+  navigation distance since client 71309). Sightings makes flight masters the navigation target in turn; every marker
+  the client draws - on screen or held at an edge - is a reading Sight explains.
+  Kept: the player's head and the camera's look. The camera hangs behind the head on a boom: the zoom times the
+  client's distance factor (eased like the client), shorter where a wall pushes the camera in - where the fits' sight
+  lines cross (Lines). Each reading is explained at its own moment, so a camera swinging round the head is no move.
+  Follow (every SOLVE_GAP s, one stage a frame): the last round of readings fitted from the head and look known so
+  far (a loose prior), what it cannot explain left out and fitted again - a fit must explain the newest readings;
+  failing that the camera turning at a steady rate, then the same over the last ROUGH_SPAN s, then only the look
+  (the head held) from the likely looks and from the other eighth turns. A fit joins the head by both doubts; a fit
+  further off than GATE deviations counts at once. Standing, a fit turns only the look; standing REST_AFTER s with
+  the markers still nothing is fitted. Without a sure head, Search.
+  Between fits the head walks: the speed (GetUnitSpeed; secret in combat, then the last pace while the client says
+  the player moves, slower backwards) along the facing turned by the movement keys. The facing is the look while the
+  mouse steers or a turn key turns, else it stays; walking without the mouse, every STRIDE yards FACE_GAIN of the
+  difference between the fits' way and the walk's turns it. The head stays on the instance's walkable ground.
+  Locator.Available() / Start(instanceMapID | "world", center?) / Stop() / IsRunning()
+  Locator.Get() -> x, y (world), height, heading (of the walk), age (0), speed, doubt (yards) | nil
+  Locator.Shown() -> the same as the arrow shows it (Ease), and the look (8th)
+  Locator.Yaw() -> the look (radians), time of the last fit | nil;  Locator.Center(id) -> { x, y, z }
+  Locator.Feed(reading) a recorded reading (the lab's replay);  Locator.OnFix(fn(fix)) each fit taken
+    (fix: x, y, z (camera), yaw, pitch, rms, doubt, targets, time, player, turning, taken, yawRate, boom)
 ]]
 local _, ns = ...
 local Locator = {}
 ns.Locator = Locator
 
+local SOLVE_GAP = 0.1
+local SEARCH_GAP = 0.5
+local SPAN = { least = 0.4, most = 2, rounds = 1.25 }   -- seconds of readings a fit uses: rounds of the ring
+local NOISE = { free = 2, edge = 10 }                    -- pixels a reading is trusted to
+local GOOD = 10                                          -- pixels rms: a fit that explains its readings (edges: ~8)
+local CUT = 3                                            -- rms (at least CUT_LEAST pixels): readings beyond are left out
+local CUT_LEAST = 25
+local NEWEST, NEWEST_MISSED = 6, 1                       -- a fit must explain all but one of the newest readings
+local MAX_READ = 18                                      -- readings a fit takes at most (a frame stays cheap)
+local FIT_ROUNDS, REFIT_ROUNDS = 4, 3                    -- steps of a fit from the last position, after leaving out
+local MIN_READ = 6
+local ROUGH_SPAN, ROUGH_READ, ROUGH = 0.35, 5, 15       -- the camera's look alone: seconds, readings, pixels rms
+local RATE_LEARN = 0.5                                   -- share of a new turn rate measurement
+local RATE_TRUST, RATE_FADE = 0.15, 0.2                  -- s a turn rate holds without a fit; then it fades over this
+local BOOM_HOLD = 2                                      -- seconds a boom the sight lines told holds
+local REST_AFTER, REST_DRIFT = 1, 2                      -- s standing with the markers still; their move (frame units)
+local BOOM_SURE = 3                                      -- yards: a crossing less sure tells no boom
+local STRIDE, FACE_GAIN = 3, 0.5                         -- yards walked between facing checks; share of the miss turned
+local GATE, FLOOR, PRIOR = 3, 5, 20                   -- deviations a fit may be off; least doubt; fit prior (yards)
+local FLOOR_EVERY = 0.1                                  -- seconds between keeping the head on walkable ground
+local SEARCH_SPAN = 0.6                                  -- seconds of readings a search takes (a camera turning less)
+local SURE = 15                                          -- yards of doubt: a search's find is taken
+local LOST = 60                                          -- yards of doubt: searched again
+local LOST_AFTER = 1.5                                   -- seconds of failed fits: searched again
+local RECENTER = 150                                     -- yards from the ring's centre: a new ring
+local PACE, PACE_BACK = 7, 4.5                           -- yards/s: run speed until measured, backwards (assumption)
+local DRIFT = { still = 0.02, time = 0.2, walked = 0.5, steered = 0.2 }  -- doubt growth per s / per yard
+local ZOOM_EASE = 0.12
+local HEAD = 1.7                                         -- yards from the camera's target point down to the feet
+local FAR = 2500
 local atan2 = math.atan2 or math.atan
-local PIN = Enum and Enum.SuperTrackingMapPinType and Enum.SuperTrackingMapPinType.TaxiNode or 2
+local abs, cos, sin, sqrt, min, max = math.abs, math.cos, math.sin, math.sqrt, math.min, math.max
 
-local LIVE = 6            -- flight masters in turn; the rest stand by for ones that never answer
-local SILENT = 1.5        -- seconds without a usable distance: that flight master is dropped
-local JUMP = 3            -- yards (at least, else NOISES times the noise): a switch's distance differs this much
-local NOISES = 4
-local STALE = 0.6         -- seconds: a distance close to the one before the switch is believed after this
-local SAME = 1.5          -- yards (at least, else SAME_NOISES times the noise): the old and new flight master's
-local SAME_NOISES = 3     -- distances closer than this cannot be told apart
-local SOLVE_SPAN = { walking = 2.5, standing = 6 }  -- seconds of distances the first solve takes
-local SOLVE_MIN = 5       -- distances (from at least SOLVE_ANCHORS flight masters) for the first solve
-local SOLVE_ANCHORS = 4
-local SOLVE_RMS = 5       -- yards (at least, else SOLVE_NOISES times the noise): a first solve fitting worse is none
-local SOLVE_NOISES = 3
-local WAVER = 20          -- yards: a change from frame to frame up to this is the noise (more: a switch)
-local WAVER_LEARN = 0.05
-local CONFIRM = 3         -- distances the filter must take after the solve before the position is given out
-local TRUST = { give = 4, take = 8 }  -- yards of doubt: below give the position is given out, above take no more
-local LOST = 6            -- distances in a row the filter turns down: start over
-local STILL_AFTER = 2      -- seconds standing still with a position: switch slowly
-local STILL_SWITCH = 0.5
-local WALK_HEADING = 1   -- yards/s: slower, the heading of the walk is kept
--- readings per switch: (noise / quiet)^2, at most most (walking: at most walking - the directions must turn over)
-local DWELL = { quiet = 0.5, most = 6, walking = 3 }
+local running, origin, box, samples, est, lens, track, face, pace, moving, turning, hunt, stage
+local spots, stirred, still = {}, nil, 0
+local lines
+local groundAt = 0
+local spin = 0                                           -- radians the camera turned by steering (walked turns)
+local eased = ns.Ease.New()
+local solveAt, searchAt, failedSince, ringX, ringY, frameTime, fresh
+local fixFns = {}
 
-local running, anchors, pool, current, previous
-local switchedAt, beforeSwitch, lastRead, taken, readings
-local first, filter, confirmed, rejects, accepted, lastTaken, heading
-local moving, stoppedAt, prior, noise
+function Locator.OnFix(fn) fixFns[#fixFns + 1] = fn end
 
-local listeners = {}
-function Locator.OnReading(fn) listeners[#listeners + 1] = fn end
+local function Plain(v) return type(v) == "number" and not (issecretvalue and issecretvalue(v)) end
 
-local function Plain(v) return v ~= nil and not (issecretvalue and issecretvalue(v)) end
-
-local function Debug(...) if ns.Debug then ns.Debug(...) end end
-
-local function Anchor(id)
-    local n = ns.anchors and ns.anchors.nodes[id]
-    return n and { id = id, x = n[1], y = n[2], z = n[3] }
+local function Call(fn, ...)
+    if type(fn) ~= "function" then return nil end
+    local ok, a, b = pcall(fn, ...)
+    if ok then return a, b end
 end
 
+local function Debug(...) if ns.Debug then ns.Debug(...) end end
+local function Wrap(a) return (a + math.pi) % (2 * math.pi) - math.pi end
+
 -- where the instance lies (world): the mean of its spots with a height, else its map's middle at its rooms' height
-local function Prior(id)
+local function Center(id)
     local sx, sy, sz, n = 0, 0, 0, 0
     for _, s in ipairs(ns.spots and ns.spots[id] or {}) do
         if s.z then sx, sy, sz, n = sx + s.x, sy + s.y, sz + s.z, n + 1 end
@@ -79,185 +99,446 @@ local function Prior(id)
     end
     return { x = (a[5] * px - a[2] * py) / det, y = (a[1] * py - a[4] * px) / det, z = zn > 0 and z / zn or 0 }
 end
+Locator.Center = Center
 
-local function Track(index)
-    previous, current = current, index
-    beforeSwitch = lastRead
-    switchedAt, taken, readings = GetTime(), false, 0
-    if not pcall(C_SuperTrack.SetSuperTrackedMapPin, PIN, anchors[index].id) then anchors[index].silent = true end
-end
-
-local function Next()
-    for step = 1, #anchors do
-        local i = (current + step - 1) % #anchors + 1
-        if not anchors[i].silent then return Track(i) end
+-- the instance's plan as a world box: middle, half sizes, height range (camera height)
+local function Plan(id, center)
+    local map = ns.maps and ns.maps[id]
+    local a = map and map.w2p
+    if not (a and map.w and map.h) then
+        return { x = center.x, y = center.y, z = center.z + HEAD, halfX = 300, halfY = 300, tall = 60 }
     end
-end
-
-local function Drop(index)
-    Debug("locator silent", anchors[index].id)
-    local spare = table.remove(pool, 1)
-    if spare then anchors[index] = spare else anchors[index].silent = true end
-    Next()
-end
-
-local function Reset()
-    first, filter, confirmed, rejects, accepted = {}, nil, false, 0, 0
-end
-
-local function Taken(anchor, now)
-    taken, lastTaken, readings = true, now, readings + 1
-    for _, fn in ipairs(listeners) do pcall(fn, anchor, now) end
-end
-
-local function FirstSolve(anchor, range, now)
-    first[#first + 1] = { x = anchor.x, y = anchor.y, z = anchor.z, r = range, t = now, id = anchor.id }
-    local span = moving and SOLVE_SPAN.walking or SOLVE_SPAN.standing
-    while first[1] and now - first[1].t > span do table.remove(first, 1) end
-    local seen, count = {}, 0
-    for _, r in ipairs(first) do
-        if not seen[r.id] then seen[r.id], count = true, count + 1 end
+    local det = a[1] * a[5] - a[2] * a[4]
+    local function World(px, py) return (a[5] * (px - a[3]) - a[2] * (py - a[6])) / det, (a[1] * (py - a[6]) - a[4] * (px - a[3])) / det end
+    local x0, y0 = World(0, 0)
+    local x1, y1 = World(map.w, map.h)
+    local low, high
+    for _, g in ipairs(map.groups or {}) do
+        if g.z then low, high = min(low or g.z[1], g.z[1]), max(high or g.z[2], g.z[2]) end
     end
-    if #first < SOLVE_MIN or count < SOLVE_ANCHORS then return end
-    local x, y, z, rms = ns.Fix.Solve(first, prior)
-    if not x or rms > math.max(SOLVE_RMS, SOLVE_NOISES * noise) then return end
-    filter = ns.Fix.Filter(x, y, z, now)
-    if not moving then filter:Halt() end
-    Debug("locator solved", math.floor(x), math.floor(y), math.floor(z), "rms", rms)
+    low, high = low or center.z - 50, high or center.z + 50
+    return { x = (x0 + x1) / 2, y = (y0 + y1) / 2, z = (low + high) / 2 + HEAD, halfX = abs(x1 - x0) / 2 + 50,
+        halfY = abs(y1 - y0) / 2 + 50, tall = (high - low) / 2 + 30 }
 end
 
-local function Use(anchor, range, now)
-    if not filter then
-        FirstSolve(anchor, range, now)
-        Taken(anchor, now)
-        return
+local function View(r)
+    local fov = C_CVar and tonumber(Call(C_CVar.GetCVar, "cameraFov"))
+    return ns.Sight.View(r.view.w, r.view.h, r.view.m, fov)
+end
+
+-- the readings of the last span as Sight takes them (walked offsets and turn time against now): at most MAX_READ,
+-- spread evenly over the span, the NEWEST always
+local function Take(now, since)
+    local from = 1
+    if since then
+        from = #samples + 1
+        while from > 1 and samples[from - 1].time >= since do from = from - 1 end
     end
-    local ok = filter:Update(anchor, range, now)
-    if not ok then
-        rejects = rejects + 1
-        if rejects >= LOST then
-            Debug("locator lost")
-            Reset()
+    local count = #samples - from + 1
+    local list = {}
+    local old = count - NEWEST
+    local step = old > MAX_READ - NEWEST and old / (MAX_READ - NEWEST) or 1
+    local i = from
+    while i <= #samples do
+        local s = samples[math.floor(i)]
+        list[#list + 1] = { s.anchor.x, s.anchor.y, s.anchor.z, sx = s.x, sy = s.y, dt = s.time - now,
+            dx = s.trackX - track.x, dy = s.trackY - track.y, weight = 1 / (s.free and NOISE.free or NOISE.edge) }
+        i = (math.floor(i) < #samples - NEWEST + 1) and i + step or math.floor(i) + 1
+    end
+    return list
+end
+
+-- fit, leave out what it cannot explain, fit again; a fit that leaves out the newest readings is none (the many
+-- older ones from before a turn or a step would win against what the player does now)
+local function Explain(v, readings, q, opts)
+    opts.rounds = opts.rounds or FIT_ROUNDS
+    local fit, rms, told, doubt = ns.Sight.Fit(v, readings, q, opts)
+    local cut = opts.cut or max(CUT * rms, CUT_LEAST)
+    local kept = {}
+    for _, r in ipairs(readings) do
+        local x, y = ns.Sight.Spot(v, fit, r, opts)
+        if (x - r.sx) ^ 2 + (y - r.sy) ^ 2 <= cut * cut then kept[#kept + 1] = r end
+    end
+    if #kept < #readings and #kept >= MIN_READ then
+        opts.rounds = REFIT_ROUNDS
+        fit, rms, told, doubt = ns.Sight.Fit(v, kept, fit, opts)
+    end
+    local missed = 0
+    for i = max(1, #readings - NEWEST + 1), #readings do
+        local r = readings[i]
+        local x, y = ns.Sight.Spot(v, fit, r, opts)
+        if (x - r.sx) ^ 2 + (y - r.sy) ^ 2 > cut * cut then missed = missed + 1 end
+    end
+    if missed > NEWEST_MISSED then rms = math.huge end
+    return fit, rms, told, doubt, #kept
+end
+
+-- the camera turned to yaw: the player's facing turns along while the mouse steers or a turn key turns; while
+-- steering the turn rate is learned from the looks in a row (the yaw goes on turning between fits)
+local function Turned(yaw, now)
+    local looking = Call(IsMouselooking)
+    local steering = looking or turning or ns.Motion.Turning() ~= 0
+    if looking or not face then face = yaw
+    elseif steering then face = Wrap(face + Wrap(yaw - est.yaw)) end
+    if steering and est.lookAt and now - est.lookAt > 0.02 then
+        local rate = Wrap(yaw - est.lookYaw) / (now - est.lookAt)
+        est.rate = (est.rate or 0) + RATE_LEARN * (rate - (est.rate or 0))
+    elseif not steering then
+        est.rate = 0
+    end
+    est.yaw, est.lookYaw, est.lookAt = yaw, yaw, now
+end
+
+-- the camera hangs on a boom behind the player's head: its length is the zoom, shorter where a wall pushes the camera
+-- in - as the fits' sight lines tell where they cross (Lines), for BOOM_HOLD s after
+local function Boom()
+    local zoom = lens or 0
+    if est and est.boom and GetTime() - est.boomAt <= BOOM_HOLD then return min(est.boom, zoom) end
+    return zoom
+end
+
+local function Ahead(yaw, pitch) return cos(pitch) * cos(yaw), cos(pitch) * sin(yaw), -sin(pitch) end
+
+-- the camera from the player's head along the boom
+local function Hang()
+    local ax, ay, az = Ahead(est.yaw, est.pitch)
+    local b = Boom()
+    est.x, est.y, est.z = est.px - b * ax, est.py - b * ay, est.pz - b * az
+end
+
+-- a fit of the head (q[1..3]) joins the head known so far by both doubts
+local function Accept(q, rms, doubt, count, now, turn, taken)
+    local standing = est and (est.speed or 0) == 0 and not moving
+    local first = not est or taken == "search"
+    est = est or { yaw = Wrap(q[4]) }
+    Turned(Wrap(q[4]), now)
+    est.pitch = q[5]
+    local hx, hy, hz = q[1], q[2], q[3]
+    if first then lines:Clear() else
+        -- the fit's camera on its sight line; where the lines cross, the head - and the boom it hangs on now
+        local b = Boom()
+        local ax, ay, az = Ahead(q[4], q[5])
+        local cx, cy, cz = hx - b * ax, hy - b * ay, hz - b * az
+        local lx, ly, ground = cos(q[4]), sin(q[4]), cos(q[5])
+        lines:Add(cx, cy, lx, ly, (lens or 0) * ground, track.x, track.y, 1 / max(doubt, 1) ^ 2, now)
+        local mx, my, sure = lines:Meet(track.x, track.y, now)
+        if mx and sure <= BOOM_SURE and ground > 0.1 then
+            local ahead = min(max(((mx - cx) * lx + (my - cy) * ly) / ground, 0), lens or 0)
+            est.boom, est.boomAt = ahead, now
+            hx, hy, hz = cx + ahead * ax, cy + ahead * ay, cz + ahead * az
         end
-        return
     end
-    rejects, accepted = 0, accepted + 1
-    if moving then filter:Pace(now) end
-    local doubt = filter:Doubt()
-    if accepted >= CONFIRM and doubt <= TRUST.give then confirmed = true elseif doubt > TRUST.take then confirmed = false end
-    Taken(anchor, now)
+    if first or not est.px then
+        est.px, est.py, est.pz, est.flat, est.tall = hx, hy, hz, max(doubt, 1), max(doubt, 2)
+    else
+        -- a fit further off than both doubts allow: the head moved unseen (pushed, a bad walk) - it counts at once
+        local off = sqrt((hx - est.px) ^ 2 + (hy - est.py) ^ 2)
+        local far = off > GATE * sqrt(est.flat * est.flat + doubt * doubt)
+        if far then est.flat = off end
+        local k = est.flat * est.flat / (est.flat * est.flat + doubt * doubt)
+        -- standing, the head stays where it is: a fit only turns the look - unless it lies further off than the
+        -- doubts allow (the player was moved without walking)
+        if standing and not far then k = 0 end
+        -- the walk's facing learned from the fits: where they put the head against where the walk took it
+        local sx, sy = k * (hx - est.px), k * (hy - est.py)
+        est.slipX, est.slipY = (est.slipX or 0) + sx, (est.slipY or 0) + sy
+        local wentX, wentY = track.x - (est.markX or track.x), track.y - (est.markY or track.y)
+        local went = sqrt(wentX * wentX + wentY * wentY)
+        if not est.markX or went >= STRIDE then
+            if est.markX and face and not Call(IsMouselooking) then
+                local off = Wrap(atan2(wentY + est.slipY, wentX + est.slipX) - atan2(wentY, wentX))
+                face = Wrap(face + FACE_GAIN * off)
+            end
+            est.markX, est.markY, est.slipX, est.slipY = track.x, track.y, 0, 0
+        end
+        est.px, est.py, est.pz = est.px + k * (hx - est.px), est.py + k * (hy - est.py), est.pz + k * (hz - est.pz)
+        if k > 0 then
+            est.flat = max(sqrt(est.flat * est.flat * doubt * doubt / (est.flat * est.flat + doubt * doubt)), FLOOR)
+        end
+        est.tall = max(est.flat, 1)
+    end
+    est.seen = now
+    Hang()
+    failedSince = nil
+    local fix = { x = est.x, y = est.y, z = est.z, yaw = est.yaw, pitch = est.pitch, rms = rms, doubt = doubt,
+        targets = count, time = now, turning = turn or false, taken = taken, yawRate = est.rate, boom = Boom(),
+        player = { x = est.px, y = est.py, z = est.pz - HEAD } }
+    for _, fn in ipairs(fixFns) do pcall(fn, fix) end
+    if (est.px - ringX) ^ 2 + (est.py - ringY) ^ 2 > RECENTER * RECENTER then
+        ringX, ringY = est.px, est.py
+        ns.Sightings.Recenter(est.px, est.py)
+    end
 end
 
-local function Predicted(anchor, now)
-    local x, y, z = filter:At(now)
-    return math.sqrt((x - anchor.x) ^ 2 + (y - anchor.y) ^ 2 + (z - anchor.z) ^ 2)
+local function Good(rms, kept, told, least) return rms <= GOOD and kept >= least and told >= kept * 0.7 end
+
+-- the head with the camera on its boom; a loose prior (it only keeps the fit near): the join weighs what is known
+local function Opts(boom, flat)
+    return { boom = boom, prior = { x = est.px, y = est.py, z = est.pz, flat = flat or max(est.flat, PRIOR),
+        tall = flat or max(est.tall, PRIOR) } }
 end
 
--- the distance read now belongs to the flight master tracked now?
-local function Belongs(d, now)
-    local anchor = anchors[current]
-    if filter and previous and anchors[previous] then
-        local here, before = Predicted(anchor, now), Predicted(anchors[previous], now)
-        if math.abs(here - before) >= math.max(SAME, SAME_NOISES * filter:Noise()) then
-            return math.abs(d - here) < math.abs(d - before)
+-- only where the camera looks now from the last ROUGH_SPAN s, the head held, from the given looks; while steering
+-- its turn rate along
+local function Look(now, v, recent, starts)
+    local boom = Boom()
+    local steering = Call(IsMouselooking) or turning or ns.Motion.Turning() ~= 0
+    local best, bestRms
+    for _, yaw in ipairs(starts) do
+        for _, rate in ipairs(steering and { est.rate or 0, 0 } or { false }) do
+            local q = { est.px, est.py, est.pz, yaw, est.pitch }
+            if rate then q[6], q[7] = rate, 0 end
+            local e, _, _, kept
+            local opts = Opts(boom, 0.3)
+            opts.cut = CUT_LEAST  -- readings from a turn's other rate left out
+            q, e, _, _, kept = Explain(v, recent, q, opts)
+            if kept >= ROUGH_READ and (not bestRms or e < bestRms) then best, bestRms = q, e end
         end
     end
-    local jump = math.max(JUMP, NOISES * (filter and filter:Noise() or noise))
-    return not beforeSwitch or math.abs(d - beforeSwitch) > jump or now - switchedAt >= STALE
+    if not (bestRms and bestRms <= ROUGH) then return false end
+    Turned(Wrap(best[4]), now)
+    if best[6] then est.rate = best[6] end
+    est.pitch, est.seen = best[5], now
+    Hang()
+    local fix = { x = est.x, y = est.y, z = est.z, yaw = est.yaw, pitch = est.pitch, rms = bestRms, doubt = est.flat,
+        targets = #recent, time = now, turning = best[6] ~= nil, taken = "look", yawRate = est.rate, boom = boom,
+        player = { x = est.px, y = est.py, z = est.pz - HEAD } }
+    for _, fn in ipairs(fixFns) do pcall(fn, fix) end
+    return true
 end
 
-local function Idle(now)
-    return confirmed and not moving and stoppedAt and now - stoppedAt >= STILL_AFTER
+-- the fits of one solve, one stage a frame (a frame stays cheap): the round, the round turning, the last span
+-- turning, the look from the last look and the one a marker in view tells, the look from the other eighth turns
+local STAGES = 5
+local function Follow(now, v, stage)
+    if stage == 1 or stage == 2 or stage == 3 then
+        local readings = stage == 3 and Take(now, now - ROUGH_SPAN) or Take(now)
+        if #readings < (stage == 3 and MIN_READ + 2 or MIN_READ) then return stage < 3 end
+        local q = { est.px, est.py, est.pz, est.yaw, est.pitch }
+        if stage > 1 then q[6], q[7] = est.rate or 0, 0 end
+        local fit, rms, told, doubt, kept = Explain(v, readings, q, Opts(Boom()))
+        if Good(rms, kept, told, stage == 1 and MIN_READ or MIN_READ + 2) then
+            Accept(fit, rms, doubt, kept, now, stage > 1, stage == 1 and "follow" or stage == 2 and "turning" or "swing")
+            return false
+        end
+        if stage == 2 then failedSince = failedSince or now end
+        return true
+    end
+    local recent = Take(now, now - ROUGH_SPAN)
+    if #recent < ROUGH_READ then return false end
+    local starts = {}
+    if stage == 4 then
+        starts[1] = est.yaw
+        for i = #recent, 1, -1 do
+            local r = recent[i]
+            if r.sx > v.m + 1 and r.sx < v.w - v.m - 1 and r.sy > v.m + 1 and r.sy < v.h - v.m - 1 then
+                starts[2] = atan2(r[2] - est.y, r[1] - est.x) + atan2((r.sx - v.w / 2) / v.f, 1)
+                break
+            end
+        end
+    else
+        for k = 1, 7 do starts[k] = est.yaw + k * math.pi / 4 end
+    end
+    return not Look(now, v, recent, starts)
 end
 
-local function Tick()
+-- the search, a few milliseconds a frame: over the instance's plan, or round the head when it is roughly known
+local function Hunt(now, v)
+    if not hunt then
+        local readings = Take(now, now - SEARCH_SPAN)
+        if #readings < MIN_READ then return end
+        local area = box
+        if est and est.flat < 3 * ns.Search.CELL then
+            local half = max(2 * est.flat, 60)
+            area = { x = est.px, y = est.py, z = est.pz, halfX = half, halfY = half, tall = max(est.tall, 40) }
+        end
+        hunt = ns.Search.New(v, readings, area, Boom())
+        hunt.trackX, hunt.trackY = track.x, track.y
+    end
+    local h = hunt
+    local done = h:Step(function(q, opts) return Explain(v, h.readings, q, opts) end, function(fit, rms, doubt, kept, told)
+        if not (rms <= GOOD and doubt <= SURE and kept >= MIN_READ + 2 and told >= kept * 0.7) then return false end
+        -- the readings were taken at the search's start: walked on since by the track
+        fit[1], fit[2] = fit[1] + (track.x - h.trackX), fit[2] + (track.y - h.trackY)
+        Accept(fit, rms, doubt, kept, now, true, "search")
+        return true
+    end)
+    if done then hunt = nil end
+end
+
+local function OnReading(r)
+    if not running or r.valid == false or r.clamped == nil then return end
+    local was = spots[r.node]
+    if was and (abs(was.x - r.x) > REST_DRIFT or abs(was.y - r.y) > REST_DRIFT) then stirred = r.time end
+    spots[r.node] = { x = r.x, y = r.y }
+    samples[#samples + 1] = { node = r.node, anchor = r.anchor, x = r.x, y = r.y, free = r.clamped == false,
+        time = r.time, trackX = track.x, trackY = track.y, view = r.view }
+    fresh = fresh + 1
+end
+
+-- the player walks the camera along (per frame); returns the speed
+local function Walk(elapsed)
+    local value = Call(GetUnitSpeed, "player")
+    local offset = ns.Motion.Offset()
+    local back = offset and abs(offset) > math.pi / 2
+    local going
+    if Plain(value) then
+        going = value
+        if value > 0 and not back then pace = value end
+    else
+        going = moving and (back and PACE_BACK or pace) or 0
+    end
+    local zoom = Call(GetCameraZoom)
+    if Plain(zoom) then
+        -- the camera stands the zoom times the client's distance factor away (measured against the client's own
+        -- position in the open world: the cvar's 1.93 took the head's lag along the look from 6.4 to 1 yard)
+        local factor = C_CVar and tonumber(Call(C_CVar.GetCVar, "cameraDistanceMaxZoomFactor")) or 1
+        zoom = zoom * factor
+        lens = (lens or zoom) + (zoom - (lens or zoom)) * (1 - math.exp(-elapsed / ZOOM_EASE))
+    end
+    if not est then return going end
+    local steered = Call(IsMouselooking)
+    if not (steered or turning or ns.Motion.Turning() ~= 0) then est.rate = 0  -- nothing turns the camera on
+    elseif est.seen and GetTime() - est.seen > RATE_TRUST then  -- no fit says the turn goes on: it fades
+        est.rate = (est.rate or 0) * math.exp(-elapsed / RATE_FADE)
+    end
+    local turned = (est.rate or 0) * elapsed
+    est.yaw = Wrap(est.yaw + turned)
+    spin = spin + turned
+    if steered then face = est.yaw
+    elseif turning or ns.Motion.Turning() ~= 0 then face = Wrap((face or est.yaw) + turned) end
+    local step = going * elapsed
+    if step > 0 then
+        local along = (face or est.yaw) + (offset or 0)
+        local dx, dy = cos(along) * step, sin(along) * step
+        track.x, track.y = track.x + dx, track.y + dy
+        est.px, est.py = est.px + dx, est.py + dy
+        est.heading = along
+    end
+    Hang()
+    est.flat = est.flat + (step == 0 and DRIFT.still or DRIFT.time) * elapsed + (steered and DRIFT.steered or DRIFT.walked) * step
+    est.tall = est.tall + DRIFT.time * elapsed
+    return going
+end
+
+-- the head stays on walkable ground (the instance's walk grid): off it - inside a wall, over a gap - it goes to the
+-- nearest floor's cell, at that floor's height
+local function Ground(now)
+    if now - groundAt < FLOOR_EVERY or type(running) ~= "number" or not est or not est.px then return end
+    groundAt = now
+    local map = ns.maps and ns.maps[running]
+    local a = map and map.w2p
+    local g = a and ns.Walks.Of(running) and ns.Route.Grid(running)
+    if not g then return end
+    local mx, my = a[1] * est.px + a[2] * est.py + a[3], a[4] * est.px + a[5] * est.py + a[6]
+    local layer = ns.Route.Near(g, 0, mx, my, est.pz - HEAD)
+    if not layer then return end
+    local cx, cy = ns.Route.Centre(g, layer)
+    local half = g.cell / 2
+    if math.abs(cx - mx) <= half and math.abs(cy - my) <= half then return end  -- on that floor's cell
+    local det = a[1] * a[5] - a[2] * a[4]
+    local px, py = cx - a[3], cy - a[6]
+    est.px, est.py = (a[5] * px - a[2] * py) / det, (a[1] * py - a[4] * px) / det
+    est.pz = g.z[layer] + HEAD
+    Hang()
+end
+
+local function Span()
+    local n = #(ns.Sightings.Nodes() or {})
+    return min(SPAN.most, max(SPAN.least, SPAN.rounds * n * 2 * (frameTime or (1 / 60))))
+end
+
+local driver = CreateFrame("Frame")
+local function Step(_, elapsed)
     local now = GetTime()
-    local anchor = anchors[current]
-    if not anchor then return end
-    local ok, d = pcall(C_Navigation.GetDistance)
-    if not (ok and Plain(d) and d > 0) then
-        if now - switchedAt >= SILENT and not taken then Drop(current) end
-        lastRead = nil
-        return
+    frameTime = (frameTime or elapsed) + 0.1 * (min(elapsed, 0.2) - (frameTime or elapsed))
+    local going = Walk(elapsed)
+    if est then est.speed = going end
+    Ground(now)
+    local span = Span()
+    while samples[1] and now - samples[1].time > span do table.remove(samples, 1) end
+    local last = samples[#samples]
+    if not last then return end
+    local v = View(last)
+    local standing = est and going == 0 and not moving
+    if not standing then still = now end
+    -- at rest (standing REST_AFTER s, the markers still): nothing to solve, the arrow keeps still
+    local resting = standing and now - still >= REST_AFTER and now - (stirred or 0) >= REST_AFTER and est.flat <= LOST
+    if est and stage then
+        stage = Follow(now, v, stage) and stage < STAGES and stage + 1 or nil
+    elseif est and not resting and now >= solveAt and fresh >= 3 then
+        solveAt, fresh = now + SOLVE_GAP, 0
+        stage = Follow(now, v, 1) and 2 or nil
     end
-    if lastRead and not moving and math.abs(d - lastRead) < WAVER then
-        -- consecutive readings standing still: their difference has twice the noise's variance
-        noise = math.sqrt(noise * noise + WAVER_LEARN * ((d - lastRead) ^ 2 / 2 - noise * noise))
-    end
-    if not taken then
-        if Belongs(d, now) then Use(anchor, d, now) end
-    elseif d ~= lastRead then
-        Use(anchor, d, now)  -- the same flight master again: one more reading of it
-    end
-    lastRead = d
-    if taken then
-        local level = filter and filter:Noise() or noise
-        local dwell = math.min(moving and DWELL.walking or DWELL.most, math.max(1, math.floor((level / DWELL.quiet) ^ 2)))
-        if readings >= dwell and not (Idle(now) and now - switchedAt < STILL_SWITCH) then Next() end
-    elseif now - switchedAt >= SILENT then
-        Drop(current)
+    local lost = not est or est.flat > LOST or (failedSince and now - failedSince >= LOST_AFTER)
+    if hunt or (lost and now >= searchAt) then
+        if not hunt then searchAt = now + SEARCH_GAP end
+        Hunt(now, v)
     end
 end
-
-local frame = CreateFrame("Frame")
-frame:SetScript("OnEvent", function(_, event)
-    if event == "PLAYER_STARTED_MOVING" then
-        moving, stoppedAt = true, nil
-        if filter then filter:Walk() end
-    elseif event == "PLAYER_STOPPED_MOVING" then
-        moving, stoppedAt = false, GetTime()
-        if filter then filter:Halt() end
-    end
-end)
-frame:RegisterEvent("PLAYER_STARTED_MOVING")
-frame:RegisterEvent("PLAYER_STOPPED_MOVING")
 
 function Locator.Available()
     return C_SuperTrack ~= nil and C_SuperTrack.SetSuperTrackedMapPin ~= nil and C_Navigation ~= nil
-        and C_Navigation.GetDistance ~= nil
+        and C_Navigation.GetFrame ~= nil
 end
 
 function Locator.IsRunning() return running ~= nil end
 
-function Locator.Start(id)
+function Locator.Start(id, center)
     if running == id then return end
     if running then Locator.Stop() end
-    local list = ns.anchors and (ns.anchors.maps[id] or ns.anchors.fallback) or {}
-    anchors, pool = {}, {}
-    for _, nodeId in ipairs(list) do
-        local a = Anchor(nodeId)
-        if a then
-            if #anchors < LIVE then anchors[#anchors + 1] = a else pool[#pool + 1] = a end
-        end
-    end
-    if #anchors < 3 then return end
-    local mine = {}
-    for _, a in ipairs(anchors) do mine[a.id] = true end
-    for _, a in ipairs(pool) do mine[a.id] = true end
-    running, prior, noise = id, Prior(id), 0.5
-    moving = IsPlayerMoving and IsPlayerMoving() or false
-    stoppedAt = not moving and GetTime() or nil
-    Reset()
-    ns.Tracking.Hold(function(kind, pin) return kind == PIN and mine[pin] end)
-    current, previous, lastRead = 0, nil, nil
-    Next()
-    frame:SetScript("OnUpdate", Tick)
-    Debug("locator start", id, #anchors, "anchors")
+    origin = center or Center(id)
+    box = id == "world" and { x = origin.x, y = origin.y, z = origin.z + HEAD, halfX = 300, halfY = 300, tall = 60 } or Plan(id, origin)
+    running, samples, est, track, face, lens, hunt, stage = id, {}, nil, { x = 0, y = 0 }, nil, nil, nil, nil
+    spots, stirred, still = {}, nil, 0
+    lines = ns.Lines.New()
+    eased:Reset()
+    spin = 0
+    solveAt, searchAt, failedSince, fresh, pace = 0, 0, nil, 0, PACE
+    moving = Call(IsPlayerMoving) == true
+    ringX, ringY = origin.x, origin.y
+    ns.Sightings.Want("locator", id, center)
+    driver:SetScript("OnUpdate", Step)
+    Debug("locator start", id)
 end
 
 function Locator.Stop()
     if not running then return end
-    frame:SetScript("OnUpdate", nil)
-    ns.Tracking.Release()
+    driver:SetScript("OnUpdate", nil)
+    ns.Sightings.Want("locator", nil)
     Debug("locator stop", running)
-    running, anchors, pool, filter, confirmed = nil, nil, nil, nil, false
+    running, samples, est = nil, nil, nil
 end
 
 function Locator.Get()
-    if not (running and filter and confirmed) then return nil end
-    local now = GetTime()
-    local x, y, z, vx, vy = filter:At(now)
-    local speed = math.sqrt(vx * vx + vy * vy)
-    if speed >= WALK_HEADING then heading = atan2(vy, vx) end
-    return x, y, z, heading, now - (lastTaken or now), speed, filter:Doubt()
+    if not (running and est and est.px and est.flat <= LOST) then return nil end
+    local x, y = est.px, est.py
+    if (x - origin.x) ^ 2 + (y - origin.y) ^ 2 > FAR * FAR then return nil end
+    return x, y, est.pz - HEAD, (est.speed or 0) > 0 and est.heading or nil, 0, est.speed or 0, est.flat
+end
+
+function Locator.Shown()
+    local x, y, z, heading, age, speed, doubt = Locator.Get()
+    if not x then eased:Reset() return nil end
+    local sx, sy, sz, yaw = eased:Show(GetTime(), x, y, z, est.yaw, track.x, track.y, spin)
+    return sx, sy, sz, heading, age, speed, doubt, yaw
+end
+
+function Locator.Yaw()
+    if est then return est.yaw, est.seen end
+end
+
+ns.Sightings.On(OnReading)
+Locator.Feed = OnReading  -- a recorded reading (the lab's replay, tests)
+
+local events = CreateFrame("Frame")
+events:SetScript("OnEvent", function(_, event)
+    if event == "PLAYER_STARTED_TURNING" or event == "PLAYER_STOPPED_TURNING" then
+        turning = event == "PLAYER_STARTED_TURNING"
+    else
+        moving = event == "PLAYER_STARTED_MOVING"
+    end
+end)
+for _, event in ipairs({ "PLAYER_STARTED_MOVING", "PLAYER_STOPPED_MOVING", "PLAYER_STARTED_TURNING", "PLAYER_STOPPED_TURNING" }) do
+    pcall(events.RegisterEvent, events, event)
 end

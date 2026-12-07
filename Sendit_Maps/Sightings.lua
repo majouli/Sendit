@@ -1,0 +1,185 @@
+--[[
+  Sightings: the flight masters (Data/Anchors.lua nodes) seen on screen. While someone wants them it makes them the
+  navigation target in turn and reads where the client draws the marker HOLD frames after each switch (the marker
+  follows a switch in 1-2 frames): one reading per switch, every marker counts - on screen or held at an edge
+  (Sight.Mark knows where the client puts it).
+  The ring: the RING nodes nearest to the centre beyond AWAY yards, at least one in each of SECTORS directions; ordered round the
+  circle and stepped by a stride coprime to its size near STRIDE of it, so readings in a row look far apart; the next
+  is the one read longest ago. Recenter(x, y) builds it again around a new spot (the Locator, when the player moved
+  far). The player's own tracking is kept aside meanwhile and given back (Tracking).
+  Sightings.Want(who, place, center?) place = instance map ID | "world" | nil (let go); an instance wins over
+    "world"; center { x, y } (default: the instance's middle, the player's position in the open world)
+  Sightings.On(fn(reading))  reading = { node, anchor = { x, y, z }, x, y (marker centre, frame units, bottom left),
+    view = { w, h, m } (screen and half marker in the same units), clamped, state, valid, time, frames }
+  Sightings.Nodes() -> the ring now | nil;  Sightings.Place() -> what it runs for | nil
+  Sightings.Recenter(x, y);  Sightings.Hold(on) stop switching while someone else sets the navigation target
+]]
+local _, ns = ...
+local Sightings = {}
+ns.Sightings = Sightings
+
+local HOLD = 2                -- frames from a switch to its reading; 1 once the marker proved to follow in one frame
+local PROVE = { agree = 8, ratio = 4 }  -- one-frame spots that equal the two-frame spot (vs. still the old one)
+local RING, SECTORS = 20, 16
+local AWAY = 900              -- yards: nearer flight masters move on screen with every step (kept only to fill the ring)
+local STRIDE = 0.45
+local MARKER = 12.5           -- half the marker when the frame does not tell (measured: 25 units)
+local PIN = Enum and Enum.SuperTrackingMapPinType and Enum.SuperTrackingMapPinType.TaxiNode or 2
+local atan2 = math.atan2 or math.atan
+
+local wants, listeners = {}, {}
+local held = false
+local place, ring, current, switchedAt, frames
+local hold, first, lastSpot, agree, differ = HOLD, nil, nil, 0, 0
+
+local function Call(fn, ...)
+    if type(fn) ~= "function" then return nil end
+    local ok, a, b, c = pcall(fn, ...)
+    if ok then return a, b, c end
+end
+
+local function Plain(v) return type(v) == "number" and not (issecretvalue and issecretvalue(v)) end
+
+local function Coprime(a, b)
+    while b ~= 0 do a, b = b, a % b end
+    return a == 1
+end
+
+local function Build(x, y)
+    local list = {}
+    for id, n in pairs(ns.anchors and ns.anchors.nodes or {}) do
+        list[#list + 1] = { id = id, range = (n[1] - x) ^ 2 + (n[2] - y) ^ 2, bearing = atan2(n[2] - y, n[1] - x) }
+    end
+    table.sort(list, function(a, b) if a.range ~= b.range then return a.range < b.range end return a.id < b.id end)
+    local far, near = {}, {}
+    for _, n in ipairs(list) do
+        if n.range >= AWAY * AWAY then far[#far + 1] = n else near[#near + 1] = n end
+    end
+    local chosen, taken, sectors = {}, {}, {}
+    for _, n in ipairs(far) do
+        local sector = math.floor((n.bearing + math.pi) / (2 * math.pi) * SECTORS) % SECTORS
+        if not sectors[sector] then sectors[sector], taken[n] = true, true; chosen[#chosen + 1] = n end
+    end
+    for _, group in ipairs({ far, near }) do
+        for _, n in ipairs(group) do
+            if #chosen >= RING then break end
+            if not taken[n] then taken[n] = true; chosen[#chosen + 1] = n end
+        end
+    end
+    table.sort(chosen, function(a, b) return a.bearing < b.bearing end)
+    local stride = math.max(1, math.floor(#chosen * STRIDE + 0.5))
+    while #chosen > 1 and not Coprime(stride, #chosen) do stride = stride + 1 end
+    ring = {}
+    for i = 1, #chosen do ring[i] = { id = chosen[(i * stride) % #chosen + 1].id, read = 0 } end
+end
+
+local function Track(index)
+    current, switchedAt = index, frames
+    pcall(C_SuperTrack.SetSuperTrackedMapPin, PIN, ring[index].id)
+end
+
+local function Next()
+    local best
+    for i, n in ipairs(ring) do
+        if i ~= current and (not best or n.read < ring[best].read) then best = i end
+    end
+    if best then Track(best) end
+end
+
+-- the marker now, in its frame's units, with the screen in the same units
+local function Read(now)
+    local nav = C_Navigation
+    local frame = Call(nav.GetFrame)
+    if not (frame and current) then return nil end
+    local x, y = Call(frame.GetCenter, frame)
+    if not (Plain(x) and Plain(y)) then return nil end
+    local world, fs = WorldFrame, Call(frame["GetEffectiveScale"], frame)
+    local ws = world and Call(world.GetEffectiveScale, world)
+    if not (Plain(fs) and Plain(ws) and fs > 0) then return nil end
+    local scale = ws / fs
+    local w, h = Call(world.GetWidth, world), Call(world.GetHeight, world)
+    local size = Call(frame.GetWidth, frame)
+    if not (Plain(w) and Plain(h)) then return nil end
+    local node = ring[current]
+    local n = ns.anchors.nodes[node.id]
+    node.read = now
+    return { node = node.id, anchor = { x = n[1], y = n[2], z = n[3] }, x = x, y = y,
+        view = { w = w * scale, h = h * scale, m = (Plain(size) and size > 0) and size / 2 or MARKER },
+        clamped = Call(nav.WasClampedToScreen), state = Call(nav.GetTargetState), valid = Call(nav.HasValidScreenPosition),
+        time = now, frames = frames - switchedAt }
+end
+
+-- does the marker follow a switch in one frame? Its spot one frame after against two frames after and the one
+-- before the switch: the same as two frames after counts for, still the old one against
+local function Prove(x)
+    if not (first and lastSpot) or math.abs(x - lastSpot) < 5 then return end
+    if math.abs(first - x) < 0.25 * math.abs(x - lastSpot) then agree = agree + 1
+    elseif math.abs(first - lastSpot) < 0.25 * math.abs(x - lastSpot) then differ = differ + 1 end
+    if agree >= PROVE.agree and agree >= PROVE.ratio * differ then hold = 1 end
+end
+
+local driver = CreateFrame("Frame")
+local function Tick()
+    frames = frames + 1
+    if held or not ring then return end
+    local age = frames - switchedAt
+    if age < hold then
+        if hold == 2 and age == 1 then
+            local frame = Call(C_Navigation.GetFrame)
+            first = frame and Plain((Call(frame.GetCenter, frame))) and (Call(frame.GetCenter, frame)) or nil
+        end
+        return
+    end
+    local reading = Read(GetTime())
+    if reading and hold == 2 then Prove(reading.x) end
+    if reading then lastSpot = reading.x end
+    if reading then for _, fn in ipairs(listeners) do pcall(fn, reading) end end
+    if ring then Next() end
+end
+
+local function Stop()
+    if not place then return end
+    driver:SetScript("OnUpdate", nil)
+    ns.Tracking.Release()
+    place, ring, current = nil, nil, nil
+end
+
+local function Start(want, center)
+    if not (C_SuperTrack and C_SuperTrack.SetSuperTrackedMapPin and C_Navigation and C_Navigation.GetFrame) then return end
+    local x, y
+    if center then x, y = center.x, center.y
+    elseif want == "world" then x, y = Call(UnitPosition, "player")
+    else local c = ns.Locator.Center(want); x, y = c.x, c.y end
+    if not (Plain(x) and Plain(y)) then return end
+    Build(x, y)
+    if #ring == 0 then ring = nil return end
+    place, frames, hold, first, lastSpot, agree, differ = want, 0, HOLD, nil, nil, 0, 0
+    ns.Tracking.Hold(function(kind, pin) return kind == PIN and ns.anchors.nodes[pin] ~= nil end)
+    Track(1)
+    driver:SetScript("OnUpdate", Tick)
+end
+
+function Sightings.Want(who, where, center)
+    wants[who] = where and { place = where, center = center } or nil
+    local want, at
+    for _, w in pairs(wants) do
+        if w.place ~= "world" then want, at = w.place, w.center elseif not want then want, at = w.place, w.center end
+    end
+    if want == place then return end
+    Stop()
+    if want then Start(want, at) end
+end
+
+function Sightings.Recenter(x, y)
+    if place and Plain(x) and Plain(y) then Build(x, y); current = nil; Next() end
+end
+
+function Sightings.On(fn) listeners[#listeners + 1] = fn end
+function Sightings.Nodes()
+    if not ring then return nil end
+    local out = {}
+    for i, n in ipairs(ring) do out[i] = n.id end
+    return out
+end
+function Sightings.Place() return place end
+function Sightings.Hold(on) held = on == true end

@@ -7,7 +7,7 @@
 ]]
 local _, ns = ...
 ns.names = {}
-ns.ICON = "Interface\\Icons\\INV_Shirt_White_01"
+ns.ICON = "Interface\\AddOns\\Sendit_Wardrobe\\Media\\Icon"
 
 -- a client call's values, or nil when it fails or any value is secret
 function ns.Read(fn, ...)

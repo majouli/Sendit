@@ -122,7 +122,7 @@ local function Show(id)
     boss:Close()
     frame.noArt:SetShown(not ns.Art.Has(id))
     frame.exit:SetShown(ns.Caves.Is(id) and ns.maps[id] ~= nil and #ns.Entrances.Of(id) > 0)
-    frame.style:SetShown(ns.maps[id] ~= nil)  -- a cave without rooms has Blizzard's map only
+    frame.style:SetShown(ns.Catalog.HasRooms(id))  -- a cave without rooms has Blizzard's map only
     run:ShowFor(id)
     cave:ShowFor(ns.Caves.Is(id) and id or nil)
     follow, lastLevel, room, browsed = true, nil, nil, nil
@@ -542,6 +542,7 @@ end
 Sendit.OnSettingsChanged(function() Window.Refresh() end)
 ns.Nav.OnChange(function() if Window.Shown() then DrawRoute() end end)
 ns.Kills.OnChange(function() if Window.Shown() and current then SetLevel(level) end end)  -- cross out the dead
+ns.BossOrder.OnChange(function(id) if Window.Shown() and current == id then SetLevel(level) end end)
 ns.CaveQuests.OnChange(function()  -- a cave's quest marks follow the quest log
     if not (Window.Shown() and current and ns.Caves.Is(current)) then return end
     if mode == "art" then marks:ShowArt(current, level) else marks:Show(current, ns.maps[current], level, Browse) end

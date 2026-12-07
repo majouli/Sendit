@@ -13,7 +13,7 @@ local _, ns = ...
 local Tracker = {}
 ns.Tracker = Tracker
 
-local TICK = 0.1
+local TICK = 1 / 30       -- the located position moves smoothly only when read this often
 local LINGER = 60
 local wants, listeners, runs = {}, {}, {}
 local pos, lingering

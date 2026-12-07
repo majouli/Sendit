@@ -1,7 +1,7 @@
 --[[
   Arrow: the player's arrow on a map view. It glides to each new position (a located fix wobbles a few
-  yards between readings) and turns smoothly to a located facing (it wobbles too), at once with the turn
-  keys, and to where the camera looks while the mouse steers (Camera); the client's own facing, when it gives one, is taken every frame. A jump farther than SNAP is taken at once.
+  yards between readings) and turns smoothly to the located facing (Camera, every frame), at once with the turn
+  keys; the client's own facing, when it gives one, is taken every frame. A jump farther than SNAP is taken at once.
   Arrow.Create(view[, onMove(x, y)]) -> arrow;  arrow:Target(x, y, facing) / arrow:Hide()
 ]]
 local _, ns = ...
@@ -9,7 +9,7 @@ local Arrow = {}
 ns.Arrow = Arrow
 
 local SIZE = 28
-local GLIDE = 8   -- per second: the share of the remaining way covered
+local GLIDE = 20  -- per second: the share of the remaining way covered (the Locator eases its corrections itself)
 local SNAP = 40   -- map pixels
 local TURN = 10   -- per second: the share of the remaining turn covered
 local PI2 = math.pi * 2
@@ -45,9 +45,9 @@ function Arrow.Create(view, onMove)
     view:Add(arrow)
     arrow:SetScript("OnUpdate", function(self, elapsed)
         local facing = GetPlayerFacing and GetPlayerFacing()
-        local camera, seen = ns.Camera.Yaw()
-        if camera and seen ~= self.cameraAt then  -- the mouse steers: face where the camera looks
-            self.cameraAt, self.toAngle = seen, camera
+        local camera = ns.Camera.Yaw()
+        if camera then  -- the located facing, every frame
+            self.toAngle = camera
             self.angle = self.angle or camera
         end
         if Plain(facing) then

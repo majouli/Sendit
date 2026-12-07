@@ -1,10 +1,10 @@
 ## Interface: 16001
 ## Title: Sendit: Maps walk data
 ## Notes: The walkable floors of every dungeon and raid for the ways of Sendit Maps. Loaded only inside an instance or when a way is asked for.
-## Version: 1.9.0
+## Version: 1.10.0
 ## X-License: GPL-3.0
 ## X-Sendit-Part: Sendit_Maps
-## IconTexture: Interface\Icons\INV_Misc_Map_01
+## IconTexture: Interface\AddOns\Sendit_Maps\Media\Icon
 ## Dependencies: Sendit_Maps
 ## LoadOnDemand: 1
 

@@ -3,6 +3,8 @@
   right with their sort order, and in the header a data light (age of the auction data and where it came
   from) and "Scan again" (only at the auction house). The data is loaded and rated in the background
   (Auction/Live.lua, Auction/Rank.lua); a filter change only filters, so the list follows at once.
+  The list head switches the view: the upgrades per slot, or the best whole set under a budget
+  (Auction/Best.lua; the budget chips take the sort's place).
   Opened from its button in the core's auction dock (closes with the auction house) or from the
   launcher / "/upgrade ah". Resizable, size kept in Sendit_UpgradeDB.auctionWindow; it sits above the
   suite's other windows (DIALOG strata) and shares its place beside the auction house with the other
@@ -16,7 +18,7 @@ local _, ns = ...
 local AL = ns.AL
 local T, W, Slots = Sendit.Theme, Sendit.Widgets, Sendit.GearSlots
 local Filter, Scan, Rank, Buy, Row = ns.AuctionFilter, ns.AuctionScan, ns.AuctionRank, ns.AuctionBuy, ns.AuctionRow
-local Live, Sidebar, Web = ns.AuctionLive, ns.AuctionSidebar, ns.AuctionWeb
+local Live, Sidebar, Web, Best = ns.AuctionLive, ns.AuctionSidebar, ns.AuctionWeb, ns.AuctionBest
 local Window = {}
 ns.AuctionWindow = Window
 
@@ -131,6 +133,27 @@ local function Head(i)
     return h
 end
 
+local function BestMode() return ns.db and ns.db.auctionView == "best" end
+
+local function Percent(v) return (("%+.1f"):format(v or 0):gsub("%.", ns.L.decimal)) .. " %" end
+
+-- the best set as one group: its head sums it up, each row shows the item's share of the set
+local function BestGroups()
+    local r = Best.Result()
+    if not r then return { { title = AL.bestWaiting, list = {} } } end
+    if #r.rows == 0 then return { { title = AL.bestNone, list = {} } } end
+    local owned, list, pcts = 0, {}, {}
+    for i, row in ipairs(r.rows) do
+        list[i], pcts[i] = row.c, row.pct
+        if row.c.owned then owned = owned + 1 end
+    end
+    local unit = r.unit and ns.L[r.unit] or ""
+    local title = AL.bestSummary:format(Percent(r.pct) .. " " .. unit, Row.Money(r.cost), #r.rows - owned, owned)
+    return { { title = title, list = list, pcts = pcts } }
+end
+
+local function Groups() return BestMode() and BestGroups() or Rank.Groups() end
+
 local function ListHeight(groups)
     local y = 0
     for _, g in ipairs(groups) do y = y + HEAD_H + #g.list * ROW_STEP end
@@ -140,7 +163,7 @@ end
 -- only the rows inside the visible part get a frame; the scroll offset is clamped before painting,
 -- never by painting again (the client reports offsets like 0.0002 back)
 local function RenderList()
-    local groups = Rank.Groups()
+    local groups = Groups()
     local total, view = ListHeight(groups), frame.list:GetHeight() or HEIGHT
     frame.list.content:SetHeight(math.max(1, total))
     local max = math.max(0, total - view)
@@ -157,18 +180,18 @@ local function RenderList()
             local h = Head(usedHeads)
             h:ClearAllPoints()
             h:SetPoint("TOPLEFT", 4, -(y + 10))
-            h:SetText(Slots.Label(g.group, AL):upper() .. "  |cff8a8a8a" .. #g.list .. "|r")
+            h:SetText(g.title or (Slots.Label(g.group, AL):upper() .. "  |cff8a8a8a" .. #g.list .. "|r"))
             h:Show()
         end
         y = y + HEAD_H
-        for _, c in ipairs(g.list) do
+        for i, c in ipairs(g.list) do
             if y + Row.HEIGHT >= top and y <= bottom then
                 used = used + 1
                 local r = rows[used] or Row.Create(frame.list.content)
                 rows[used] = r
                 r:ClearAllPoints()
                 r:SetPoint("TOPLEFT", 0, -y)
-                Row.Paint(r, c, width)
+                Row.Paint(r, c, width, g.pcts and g.pcts[i])
             end
             y = y + ROW_STEP
         end
@@ -215,6 +238,10 @@ function Window.Refresh()
     if not frame or not frame:IsShown() then return end
     if frame.sidebar:Refresh() then LayoutSidebar() end
     frame.sort:Refresh()
+    frame.view:Refresh()
+    frame.budget:Refresh()
+    frame.sort:SetShown(not BestMode())
+    frame.budget:SetShown(BestMode())
     Repaint()
 end
 
@@ -230,6 +257,7 @@ end
 
 local function FiltersChanged()
     Rank.Dirty()
+    Best.Dirty()
     Window.Refresh()
 end
 
@@ -243,11 +271,16 @@ local function Layout()
     frame.divider:SetPoint("TOPLEFT", PAD + SIDE_W + PAD / 2, -HEADER)
     frame.divider:SetPoint("BOTTOMLEFT", PAD + SIDE_W + PAD / 2, 0)
     local x = SIDE_W + 2 * PAD
+    frame.view:ClearAllPoints()
+    frame.view:SetPoint("TOPLEFT", x, -(HEADER + PAD - 1))
+    local right = math.max(frame.sort:GetWidth(), frame.budget:GetWidth())
     frame.status:ClearAllPoints()
-    frame.status:SetPoint("LEFT", frame, "TOPLEFT", x, -(HEADER + PAD + 13))
-    frame.status:SetWidth(math.max(60, w - x - PAD - frame.sort:GetWidth() - 12))
+    frame.status:SetPoint("LEFT", frame.view, "RIGHT", 12, 0)
+    frame.status:SetWidth(math.max(60, w - x - frame.view:GetWidth() - PAD - right - 24))
     frame.sort:ClearAllPoints()
     frame.sort:SetPoint("TOPRIGHT", -PAD, -(HEADER + PAD - 1))
+    frame.budget:ClearAllPoints()
+    frame.budget:SetPoint("TOPRIGHT", -PAD, -(HEADER + PAD - 1))
     frame.list:ClearAllPoints()
     frame.list:SetPoint("TOPLEFT", x, -(HEADER + PAD + LIST_HEAD))
     frame.list:SetPoint("BOTTOMRIGHT", -PAD, PAD)
@@ -336,6 +369,32 @@ local function Body()
         end)
         b:HookScript("OnLeave", function() GameTooltip:Hide() end)
     end
+    frame.view = W.Segmented(frame, {
+        { "list", function() return AL.viewList end }, { "best", function() return AL.viewBest end },
+    }, function() return BestMode() and "best" or "list" end, function(mode)
+        ns.db.auctionView = mode
+        frame.list:SetVerticalScroll(0)
+        Window.Refresh()
+    end)
+    for _, b in ipairs(frame.view.buttons) do
+        b:HookScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            GameTooltip:SetText(AL.bestHint, 1, 1, 1, 1, true)
+            GameTooltip:Show()
+        end)
+        b:HookScript("OnLeave", function() GameTooltip:Hide() end)
+    end
+    local budgets = {}
+    for i, gold in ipairs(Best.BUDGETS) do
+        budgets[i] = { gold, function() return gold and AL.budgetGold:format(gold) or AL.budgetAll end }
+    end
+    frame.budget = W.Segmented(frame, budgets, function()
+        local copper = Best.Budget()
+        return copper and copper / 10000 or false
+    end, function(gold)
+        Best.SetBudget(gold or nil)
+        Window.Refresh()
+    end)
     frame.list = W.ScrollArea(frame)
     frame.list:HookScript("OnMouseWheel", RenderList)
 end
@@ -414,9 +473,9 @@ Live.OnChange(Soon)
 -- /gc ah stats: what the background rating is doing (diagnostic output, English)
 local function PrintStats()
     local s, src = Rank.Stats(), Live.Source()
-    ns.Print(("upgrade scan: %d of %d done (%.0f%%), %d above the level top put aside, %d not loaded, %d queued, "
+    ns.Print(("upgrade scan: %d of %d done (%.0f%%), %d not loaded, %d queued, "
         .. "%d kept from the last session; %.1f items/s for %.0f s%s")
-        :format(s.rated, s.total, 100 * s.rated / math.max(1, s.total), s.deferred, s.missing, s.queued, s.kept,
+        :format(s.rated, s.total, 100 * s.rated / math.max(1, s.total), s.missing, s.queued, s.kept,
             s.perSecond, s.seconds, s.eta and (", about %.0f min left"):format(s.eta / 60) or ""))
     ns.Print(("item loads asked: %d, held back by the %d/s limit: %d; upgrades shown: %d; data: %s from %s")
         :format(s.loads, s.limit, s.throttled, Rank.Count(), src and (src.web and "web" or "scan") or "none",

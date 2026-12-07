@@ -75,12 +75,12 @@ local function Lock(entering)
     Apply("lock", lock)
 end
 
--- a creature's GUID: "Creature-0-<server>-<instance map>-<copy>-<npc>-<spawn>"
+-- a creature's GUID: "Creature-0-<server>-<instance map>-<copy>-<npc>-<spawn>" (unit: npc and spawn, one creature)
 local function Parse(guid)
     if not guid then return nil end
-    local kind, server, map, copy, npc = guid:match("^(%a+)%-%d+%-(%d+)%-(%d+)%-(%d+)%-(%d+)%-")
+    local kind, server, map, copy, npc, spawn = guid:match("^(%a+)%-%d+%-(%d+)%-(%d+)%-(%d+)%-(%d+)%-(%x+)")
     if kind ~= "Creature" and kind ~= "Vehicle" then return nil end
-    return { npc = tonumber(npc), map = tonumber(map), copy = server .. ":" .. copy }
+    return { npc = tonumber(npc), map = tonumber(map), copy = server .. ":" .. copy, unit = npc .. "-" .. spawn }
 end
 
 local function Look(unit)

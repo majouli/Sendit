@@ -7,8 +7,11 @@
   (immune, evade, absorb) only under `other`.
   Sendit_UpgradeDB.measure = { on, chars = { ["Name-Realm"] = { class, started, buckets = {
       ["+2"] = { physical = {...}, spell = {...}, other = {...} } }, skipped } } }
+  The key needs a known name and realm (GetRealmName, else the normalized realm): until then nothing is
+  counted (Char() -> nil). Entries of the same name under "Name-", "Name-?" or the other spelling of the
+  realm are merged into the current key (counts summed, earlier start kept).
   /gc measure on|off|reset (this character), /gc measure (report), /gc measure window
-  Measure.Event(unit, event, flagText, amount, schoolMask);  Measure.Char() -> this character's table;
+  Measure.Event(unit, event, flagText, amount, schoolMask);  Measure.Char() -> this character's table, key;
   Measure.Report() -> lines
 ]]
 local _, ns = ...
@@ -28,17 +31,69 @@ local function Plain(fn, ...)
     return nil
 end
 
-local function CharKey()
+local function Known(v) return type(v) == "string" and v ~= "" and v ~= "?" end
+local function Squash(realm) return (realm:gsub("[%s%-']", "")) end
+
+-- name and realm, nil while either is not readable (the realm can read "" for whole sessions)
+local function NameRealm()
     local name, realm = Plain(UnitName, "player"), Plain(GetRealmName)
-    return ("%s-%s"):format(name or "?", realm or "?")
+    if not Known(realm) then realm = Plain(GetNormalizedRealmName) end
+    if Known(name) and Known(realm) then return name, realm end
 end
 
--- this character's counts (nil while measuring was never switched on)
+-- adds the counts of `from` into `to`: numbers summed, tables bucket by bucket
+local function Merge(to, from)
+    for k, v in pairs(from) do
+        if type(v) == "number" then
+            to[k] = (to[k] or 0) + v
+        elseif type(v) == "table" then
+            to[k] = to[k] or {}
+            Merge(to[k], v)
+        end
+    end
+end
+
+-- "Name-Realm" for this character, every other entry of it (unread realm, other spelling) merged into it
+local function CharKey(chars)
+    local name, realm = NameRealm()
+    if not (name and realm) then return nil end
+    local prefix, same = name .. "-", {}
+    for k in pairs(chars) do
+        local r = k:sub(1, #prefix) == prefix and k:sub(#prefix + 1)
+        if r and (r == "" or r == "?" or Squash(r) == Squash(realm)) then same[#same + 1] = r end
+    end
+    -- the normalized realm has no spaces: an entry with them is the same realm, spelled as saved
+    if not realm:find("%s") then
+        for _, r in ipairs(same) do if r:find("%s") then realm = r end end
+    end
+    local key = prefix .. realm
+    for _, r in ipairs(same) do
+        local old = prefix .. r
+        local o, c = chars[old], chars[key]
+        if old ~= key then
+            chars[old] = nil
+            if not c then
+                chars[key] = o
+            else
+                Merge(c.buckets, o.buckets or {})
+                if o.skipped then c.skipped = (c.skipped or 0) + o.skipped end
+                if o.started and (not c.started or c.started == "?" or o.started < c.started) then
+                    c.started = o.started
+                end
+                c.class = c.class or o.class
+            end
+        end
+    end
+    return key
+end
+
+-- this character's counts and key (nil while measuring was never switched on or name/realm are unknown)
 function Measure.Char()
     local m = ns.db and ns.db.measure
     if not m then return nil end
     m.chars = m.chars or {}
-    local key = CharKey()
+    local key = CharKey(m.chars)
+    if not key then return nil end
     local c = m.chars[key]
     if not c then
         local _, class = UnitClass("player")
@@ -46,7 +101,7 @@ function Measure.Char()
               started = date and date("%Y-%m-%d %H:%M") or "?" }
         m.chars[key] = c
     end
-    return c
+    return c, key
 end
 local function Add(t, key, v) t[key] = (t[key] or 0) + (v or 1) end
 
@@ -140,12 +195,13 @@ local function OtherLine(t)
 end
 
 function Measure.Report()
-    local m, c = ns.db and ns.db.measure, Measure.Char()
+    local m = ns.db and ns.db.measure
+    local c, key = Measure.Char()
     if not c or not next(c.buckets) then
-        return { "measure: nothing counted yet for " .. CharKey() .. " ("
+        return { "measure: nothing counted yet for " .. (key or "this character") .. " ("
             .. ((m and m.on) and "running" or "off - /gc measure on") .. ")" }
     end
-    local lines = { ("measure %s (%s): %s, since %s"):format(CharKey(), tostring(c.class),
+    local lines = { ("measure %s (%s): %s, since %s"):format(key, tostring(c.class),
         m.on and "running" or "off", tostring(c.started)) }
     if (c.skipped or 0) > 0 then
         lines[#lines + 1] = ("  %d events skipped (pet out or in a group)"):format(c.skipped)
@@ -192,10 +248,10 @@ function ns.commands.measure(arg)
     elseif arg == "window" then
         ns.MeasureWindow.Toggle()
     elseif arg == "reset" then
-        local m = ns.db.measure
-        if m and m.chars then m.chars[CharKey()] = nil end
+        local _, key = Measure.Char()
+        if key then ns.db.measure.chars[key] = nil end
         ns.MeasureWindow.Changed()
-        ns.Print("measure: counts of " .. CharKey() .. " cleared.")
+        ns.Print("measure: counts of " .. (key or "this character") .. " cleared.")
     else
         for _, line in ipairs(Measure.Report()) do ns.Print(line) end
     end

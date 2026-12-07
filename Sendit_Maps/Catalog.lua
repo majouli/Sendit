@@ -5,6 +5,7 @@
   Catalog.Spot() -> that, else the cave the player is in (Caves) | nil
   Catalog.Name(id) -> the instance's name in the suite language (else the client's)
   Catalog.Has(id) -> the instance has a map (room tiles or the client's drawn art)
+  Catalog.HasRooms(id) -> it has a Rooms look (a room map that is not a minimap cave's, Caves)
 ]]
 local _, ns = ...
 local Catalog = {}
@@ -33,12 +34,14 @@ end
 
 -- how an instance is drawn: "art" (the client's map) or "rooms" with canvas style "drawn" | "rooms"
 function Catalog.Look(id)
-    local style, tiles, art = Catalog.Style(), ns.maps[id] ~= nil, ns.Art.Has(id)
+    local style, tiles, art = Catalog.Style(), Catalog.HasRooms(id), ns.Art.Has(id)
     if (style == "blizzard" and art) or not tiles then return "art" end
     return "rooms", style == "rooms" and "rooms" or "drawn"
 end
 
 function Catalog.Has(id) return id ~= nil and (ns.maps[id] ~= nil or ns.Art.Has(id)) end
+
+function Catalog.HasRooms(id) return ns.maps[id] ~= nil and not ns.maps[id].minimap end
 
 function Catalog.List()
     local out, ids = {}, {}

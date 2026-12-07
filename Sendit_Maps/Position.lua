@@ -1,6 +1,6 @@
 --[[
   Position: where the player is on an instance map - map pixels, facing, the room (WMO group) and level.
-  The client's own position when it gives one (UnitPosition), else the Locator's fix (ns.Locator.Get() -> x, y
+  The client's own position when it gives one (UnitPosition), else the Locator's as shown (ns.Locator.Shown() -> x, y
   (world), height, heading, age (s), speed, doubt (position standard deviation, yards) | nil).
   Position.New(id, map) -> pos;  pos:Read() -> state | nil (nothing known yet)
     state = { x, y (map pixels), wx, wy, wz (world), facing, outside (beyond the plan), room (group index), level,
@@ -38,7 +38,7 @@ local function Where()
     end
     local locator = ns.Locator
     if not (locator and locator.Get) then return nil end
-    local x, y, z, heading, age, speed, doubt = locator.Get()
+    local x, y, z, heading, age, speed, doubt = (locator.Shown or locator.Get)()
     if not (Plain(x) and Plain(y)) then return nil end
     doubt = Plain(doubt) and doubt or 0
     local drift = (Plain(speed) and speed or 0) * (Plain(age) and age or 0)  -- walked since the fix was taken

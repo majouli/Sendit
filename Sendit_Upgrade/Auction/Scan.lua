@@ -10,8 +10,8 @@
     web data (Auction/Web.lua, state.web) as a finished scan
   Rules (a flood of item requests and link reads crashes the client):
   - a row's link is read only when the client has all its data (the row's hasAllInfo);
-  - rows without: their item is asked for once per scan, at most REQUESTS per second, and only when
-    the row passes the slot, quality and price filters; phase "items" then waits for the client
+  - rows without: their item is asked for once per scan, at most REQUESTS per second, whatever the
+    filters show (they only filter the list); phase "items" then waits for the client
     (GET_ITEM_INFO_RECEIVED) until every row came, nothing arrived for QUIET s or ITEMS_MAX s passed;
   - the full read is shared by every addon once per COOLDOWN: any full read the client gets (also
     another addon's) starts it; until it ends the client's last answer is read again, else the kept
@@ -19,7 +19,7 @@
   Every row with a buyout also gives its unit price to Auction/Prices.lua (all items, not only gear).
 ]]
 local _, ns = ...
-local Slots, Filter, Web, Prices = Sendit.GearSlots, ns.AuctionFilter, ns.AuctionWeb, ns.AuctionPrices
+local Slots, Web, Prices = Sendit.GearSlots, ns.AuctionWeb, ns.AuctionPrices
 local Scan = {}
 ns.AuctionScan = Scan
 
@@ -116,8 +116,6 @@ local function Row(i)
     local _, _, _, equipLoc = C_Item.GetItemInfoInstant(itemID)
     if not Slots.Group(equipLoc) then return "skip" end
     if Plain(hasAll) and hasAll == false then
-        if not Filter.Slot(equipLoc) or not Filter.Price(buyout) or not Filter.Type(itemID, equipLoc)
-            or (Plain(quality) and not Filter.Quality(quality)) then return "skip" end
         Request(itemID)
         return "later"
     end

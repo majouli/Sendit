@@ -21,8 +21,11 @@
                killed ends a run holding kills (someone reset the instance)
     won        an encounter won: its ID and its boss by name are marked
     pulled     an encounter of a boss already killed in this run: another copy - the run ends
-    creature   its copy key differs from the run's: another copy - the run ends, the key is learned;
-               a dead boss (unit) or a looted boss (corpse) is marked, a loot tells OnLooted
+    creature   after entering, until decided: one creature with the run's copy key keeps the run; AGREE
+               different creatures with one other key are another copy - the run ends, the key is learned
+               (a run without a key learns it so); later creatures never change the copy (a summoned or event
+               creature may carry another key in the same copy); a dead boss (unit) or a looted boss (corpse)
+               is marked, a loot tells OnLooted
     reset      the client's reset message names an instance: its run ends (never the one the player is in)
   Precedence: the run-ending part of an evidence applies before its marks (the kill lands in the new run);
   marks only add; evidence about the place (lock, won, pulled, creature) counts only inside an instance;
@@ -42,8 +45,10 @@ ns.Kills = Kills
 
 local FORMAT = 2
 local AWAY_LIMIT = 30 * 60  -- seconds outside after which the client has reset an empty instance
+local AGREE = 3  -- creatures of one copy key after entering that decide the copy (summoned and event creatures differ)
 
 local here, hereZone  -- the instance the player is in (nil outside) and its client name
+local settling  -- since entering, the copy not decided yet: { [copy key] = { [creature] = true, n } }
 local changeFns, lootFns = {}, {}
 
 local function Store()
@@ -144,6 +149,7 @@ local Handle = {}
 function Handle.enter(e)
     local before, now = here, time()
     here, hereZone = e.id, e.zone
+    settling = here and {} or nil
     if before and before ~= here then
         local run = Record(before)
         if run then run.left = now end
@@ -200,19 +206,43 @@ function Handle.pulled(e)
     return true
 end
 
--- e = { npc, map, copy (from its GUID), dead = bool, looted = bool }
+-- the copy after entering: one creature of the run's copy settles it; AGREE creatures of one key decide it
+-- (the run's first key is learned, another one ends the run). Settled, a creature of another key changes nothing.
+-- -> changed, held (a boss seen dead with another key while undecided: marked once decided)
+local function Settle(e)
+    local run = Open()
+    if not settling or not e.copy or e.map ~= here then return false end
+    if run.uid == e.copy then
+        local changed = false
+        for npc in pairs(settling.kills or {}) do changed = Mark(run, "npcs", npc) or changed end
+        settling = nil
+        return changed
+    end
+    local votes = settling[e.copy] or { n = 0, units = {} }
+    settling[e.copy] = votes
+    local held = run.uid ~= nil
+    if held and (e.dead or e.looted) and BossInfo(e.npc) then settling.kills = settling.kills or {}; settling.kills[e.npc] = true end
+    if votes.units[e.unit or e.npc] then return false, held end
+    votes.units[e.unit or e.npc] = true
+    votes.n = votes.n + 1
+    if votes.n < AGREE then return false, held end
+    local kills = settling.kills or {}
+    settling = nil
+    if run.uid then
+        End(here, "another copy")
+        run = Open()
+    end
+    run.uid = e.copy
+    for npc in pairs(kills) do Mark(run, "npcs", npc) end
+    return true, false
+end
+
+-- e = { npc, map, copy (from its GUID), unit (npc and spawn), dead = bool, looted = bool }
 function Handle.creature(e)
     if not here then return false end
-    local run, changed = Open(), false
-    if e.copy and e.map == here then
-        if run.uid and run.uid ~= e.copy then
-            End(here, "another copy")
-            run, changed = Open(), true
-        end
-        run.uid = e.copy
-    end
+    local changed, held = Settle(e)
     if (e.dead or e.looted) and BossInfo(e.npc) then
-        changed = Mark(run, "npcs", e.npc) or changed
+        if not held then changed = Mark(Open(), "npcs", e.npc) or changed end
         if e.looted then Tell(lootFns, here, e.npc) end
     end
     return changed

@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: Sendit: Upgrade
 ## Notes: Compares items by recalculating your character: how much better an item really is. Part of the Sendit suite.
-## Version: 1.9.0
+## Version: 1.10.0
 ## X-License: GPL-3.0
 ## X-Curse-Project-ID: 1836843
 ## IconTexture: Interface\AddOns\Sendit_Upgrade\Media\Icon
@@ -34,6 +34,10 @@ Specs\Priest.lua
 Specs\Druid.lua
 Specs\Shaman.lua
 Compare.lua
+Optimize\Set.lua
+Optimize\Share.lua
+Optimize\Pool.lua
+Optimize.lua
 Service.lua
 Weights.lua
 Tooltip.lua
@@ -52,6 +56,7 @@ Auction\Rank.lua
 Auction\Live.lua
 Auction\Buy.lua
 Auction\Row.lua
+Auction\Best.lua
 Auction\Pill.lua
 Auction\Chips.lua
 Auction\Sidebar.lua
@@ -61,3 +66,4 @@ Marks\Verdict.lua
 Marks\Arrow.lua
 Marks\Blizzard.lua
 Marks\BagAddons.lua
+News.lua

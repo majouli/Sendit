@@ -35,11 +35,14 @@ Model.CRIT_MULT = 2       -- melee crits deal 200%
 Model.SPELL_CRIT_HEAL = 0.5 -- heals crit for 150%
 Model.BASE_MISS_ON_YOU = 5 -- equal-level mobs miss you 5% (same table as above)
 Model.UNARMED = { min = 1, max = 2, speed = 2.0 } -- assumption: unarmed damage, only for "empty slot"
-Model.SPELL_HIT = 96      -- reference "Spell hit" (Classic): 4% spell miss vs equal level
+Model.SPELL_HIT = 98      -- measured: 0.3% resisted at +0 (n 592, upper bound 1.2%); the counts include events that
+                          -- cannot be resisted, so set halfway to the Classic 4%
 Model.SPELL_HIT_CAP = 99  -- same page: spells always have at least 1% miss
 -- Higher targets (the page's "Enemy level": +0 standard ... +3), index = levels above + 1.
 Model.MISS_BY_DELTA = { 5, 5.5, 6, 8 }         -- reference "Hit" (Classic): white miss, single wield
-Model.SPELL_HIT_BY_DELTA = { 96, 95, 94, 83 }  -- reference "Spell hit" (Classic): 4 / 5 / 6 / 17 % miss
+-- +0 / +1 measured (1.3% resisted at +1, n 310, upper bound 3.3%; halfway as above), +2 / +3 reference
+-- "Spell hit" (Classic): 6 / 17 % miss - too few measured casts to change them
+Model.SPELL_HIT_BY_DELTA = { 98, 97, 94, 83 }
 Model.AVOID_PER_LEVEL = 0.5 -- Classic: dodge / parry +0.1% per defense point over the weapon skill, 5 per level
 -- Glancing blows: chance and damage penalty are SEPARATE parameters, both by
 -- level difference (index = levels above + 1). Chance: Forever's provisional

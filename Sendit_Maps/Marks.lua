@@ -4,8 +4,8 @@
     closer than CROWD screen pixels to another stays hidden until zoomed in (doorways of open ruins);
   - the entrance (Entrances): a round portal emblem, nudged aside when a level change sits on it; on a drawn
     map on the floor that draws its room; a cave's exits the same, smaller (EXIT) - a click the way there;
-  - bosses: round portraits from the "dungeons" service (rares silver) with their number in the kill order
-    (the next living boss's number in gold) and their name where the screen has room (NAME_ROOM). Pins
+  - bosses: round portraits from the "dungeons" service (rares silver) with their number by the way from the entrance
+    (BossOrder; the lowest living boss's number in gold) and their name where the screen has room (NAME_ROOM). Pins
     overlapping on screen stand side by side; a level change on a pin moves beside it. A click shows the
     boss and its loot beside the map (ns.Window.ShowBoss), a shift-click makes it the goal (ns.Nav); a boss
     the service does not know gets no pin.
@@ -172,7 +172,7 @@ end
 local function Fill(pin, id, npc, info, x, y)
     pin.mapX, pin.mapY = x, y
     pin.title, pin.npc, pin.rare, pin.mapId = info.name, npc, info.rare, id
-    pin.order = not info.rare and info.boss or nil
+    pin.order = not info.rare and ns.BossOrder.Of(id)[npc] or nil
     Face(pin.face, info.display)
     Dead(pin, id, info)
     T.Paint(pin.ring, info.rare and "textDim" or "accent")
