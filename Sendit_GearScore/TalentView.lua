@@ -1,8 +1,8 @@
 --[[
   TalentView: the inspected player's talents drawn like the talent window, in a window docked right
-  of the inspect window, opened by our own side tab. Geometry is Blizzard's (Camelot frame 1218 x 708,
-  node centre = ButtonsParent TOPLEFT + (posX / 10 - panX, -posY / 10 + panY), pan = (49, 24) -
-  class pan (60, 31); headers at (140 + 400 * (i - 1), -100)) on a canvas scaled to the window;
+  of the inspect window, opened by our own side tab (below the window's side tabs, never its bottom tabs).
+  Geometry is Blizzard's (Camelot frame 1218 x 708, node centre = ButtonsParent TOPLEFT + (posX / 10 - panX,
+  -posY / 10 + panY), pan = (49, 24) - class pan (60, 31); headers at (140 + 400 * (i - 1), -100)) on a canvas scaled to the window;
   resizable (aspect kept), movable, right click docks it again.
   Named frames (skins sweep unnamed ones). Never opens Blizzard's talent frame (taints its commits),
   never hooks its tabs. Data: inspect config -1, redrawn on every Inspect change.
@@ -274,12 +274,20 @@ local function Build(inspect)
     window:SetScript("OnHide", function() if tab then tab:SetChecked(false) end end)
 end
 
+-- a tab standing right of the inspect window (a side tab), not one along its bottom
+local function Beside(t, inspect)
+    local ok1, left = pcall(t.GetLeft, t)
+    local ok2, right = pcall(inspect.GetRight, inspect)
+    left, right = ok1 and ns.Safe(left), ok2 and ns.Safe(right)
+    return type(left) == "number" and type(right) == "number" and left >= right - 4
+end
+
 local function Place(inspect)
     local last
     local modeTabs = inspect.ModeTabs
     local tabs = type(modeTabs) == "table" and modeTabs.Tabs
     for _, t in ipairs(type(tabs) == "table" and tabs or {}) do
-        if t:IsShown() then last = t end
+        if t:IsShown() and Beside(t, inspect) then last = t end
     end
     local tabWidth = 0
     if tab then

@@ -2,7 +2,7 @@
   Art: the drawn dungeon and raid maps the client ships (Data/Art.lua), and where a world position lies on
   them. A floor's regions map a world box onto a part of its art (several boxes per floor, by height).
   Art.Has(id) / Art.Floors(id) -> floors | nil
-  Art.Locate(id, wx, wy[, wz]) -> floor index, x, y (art pixels) | nil  (the floor whose rooms hold the point,
+  Art.Locate(id, wx, wy[, wz][, rooms]) -> floor index, x, y (art pixels) | nil  (the floor whose rooms hold the point,
     as the client assigns floors by room (Data/ArtGroups.lua); else the floor whose box holds it - with a
     height the box must hold that too, the smallest box wins; a cave: the floor picked, Caves - a spot beyond its
     drawn part sits on the drawing's edge towards it)
@@ -15,8 +15,9 @@
   boss's real spot can lie beside its drawn place.
   Art.FromTiles(map, mx, my) -> wx, wy  (a room-tile map pixel back to world, for the boss pins)
   Art.Height(map, x, y, level) -> the height of the room (WMO group) under a room-map pixel | nil
-  Art.FromRooms(id, x, y, level) -> floor index, x, y (art pixels) | nil  a room-map spot on the drawn map (a
-    cave: its level is the floor)
+  Art.FromRooms(id, x, y, level[, z]) -> floor index, x, y (art pixels) | nil  a room-map spot on the drawn map (a
+    cave: its level is the floor); z the spot's own height (feet), else its room's; a spot in none of a fully
+    roomed map's rooms lies on no floor (Blackrock Spire's upper wing: Blizzard drew only the lower)
   Art.Player(id) -> floor index, x, y | nil  the player through the client's own map API: its floor
     (C_Map.GetBestMapForUnit) and its world -> map transform for Forever (C_Map.GetMapPosFromWorldPos)
   The client's map API comes first everywhere (its art layers, its transform); Data/Art.lua (the retail
@@ -48,14 +49,17 @@ local function Framed(floor, wx, wy)
 end
 
 -- the floor whose rooms (Data/ArtGroups.lua: the client's own floor assignment by room) hold the point, the
--- smallest room winning; its first region maps it
+-- smallest room winning (one hall on several floors: the floor its part from the highest height up belongs to);
+-- its first region maps it
 local function ByRoom(floors, wx, wy, wz)
-    local bestArea, bestFloor
+    local bestArea, bestLow, bestFloor
     for f, floor in ipairs(floors) do
         for _, g in ipairs(floor.groups or {}) do
             if wx >= g[1] and wx <= g[4] and wy >= g[2] and wy <= g[5] and (wz == nil or (wz >= g[3] and wz <= g[6])) then
                 local area = (g[4] - g[1]) * (g[5] - g[2])
-                if not bestArea or area < bestArea then bestArea, bestFloor = area, f end
+                if not bestArea or area < bestArea or area == bestArea and g[3] > bestLow then  -- a hall by height
+                    bestArea, bestLow, bestFloor = area, g[3], f
+                end
             end
         end
     end
@@ -63,10 +67,15 @@ local function ByRoom(floors, wx, wy, wz)
 end
 
 -- the floor and box that hold a world point: by room, else by box (with a height: in its height range too;
--- the smallest box)
-local function Find(floors, wx, wy, wz)
+-- the smallest box); rooms: a map whose every floor knows its rooms shows a point in none of them on no floor
+local function Find(floors, wx, wy, wz, rooms)
     local byRoom = ByRoom(floors, wx, wy, wz)
     if byRoom then return byRoom, floors[byRoom].regions[1] end
+    if rooms then
+        local all = true
+        for _, floor in ipairs(floors) do all = all and floor.groups ~= nil end
+        if all then return nil end
+    end
     local best, bestArea, bestFloor
     for f, floor in ipairs(floors) do
         for _, r in ipairs(floor.regions) do
@@ -110,7 +119,7 @@ function Art.WorldAt(id, f, x, y)
     return nil
 end
 
-function Art.Locate(id, wx, wy, wz)
+function Art.Locate(id, wx, wy, wz, rooms)
     local floors = Art.Floors(id)
     if not floors then return nil end
     local f, r
@@ -122,7 +131,7 @@ function Art.Locate(id, wx, wy, wz)
         end
         if not r and floors[pick].regions[1] then f, r, edge = pick, floors[pick].regions[1], true end
     else
-        f, r = Find(floors, wx, wy, wz)
+        f, r = Find(floors, wx, wy, wz, rooms)
     end
     if not f then return nil end
     if floors[f].frame then return f, Framed(floors[f], wx, wy) end
@@ -257,7 +266,7 @@ function Art.Height(map, x, y, level)
     return z
 end
 
-function Art.FromRooms(id, x, y, level)
+function Art.FromRooms(id, x, y, level, z)
     local map = ns.maps[id]
     if not map then return nil end
     local wx, wy = Art.FromTiles(map, x, y)
@@ -267,7 +276,7 @@ function Art.FromRooms(id, x, y, level)
         if ax then return level, ax, ay end
         return nil
     end
-    return Art.Locate(id, wx, wy, Art.Height(map, x, y, level))
+    return Art.Locate(id, wx, wy, z and z + 1 or Art.Height(map, x, y, level), true)
 end
 
 -- ArtCanvas: one floor's art as a canvas the View can zoom and move (same calls as Canvas)

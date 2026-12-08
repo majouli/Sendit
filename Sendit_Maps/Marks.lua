@@ -5,7 +5,8 @@
   - the entrance (Entrances): a round portal emblem, nudged aside when a level change sits on it; on a drawn
     map on the floor that draws its room; a cave's exits the same, smaller (EXIT) - a click the way there;
   - bosses: round portraits from the "dungeons" service (rares silver) with their number by the way from the entrance
-    (BossOrder; the lowest living boss's number in gold) and their name where the screen has room (NAME_ROOM). Pins
+    (BossOrder, each wing its own; each wing's lowest living boss's number in gold) and their name where the screen
+    has room (NAME_ROOM); a rare smaller (RARE), its name in the tooltip only. Pins
     overlapping on screen stand side by side; a level change on a pin moves beside it. A click shows the
     boss and its loot beside the map (ns.Window.ShowBoss), a shift-click makes it the goal (ns.Nav); a boss
     the service does not know gets no pin.
@@ -16,7 +17,8 @@
     its floor; a click shows the way there (ns.Nav), a right click opens the dungeon's map.
   marks.compact (the compact map): the emblems without their names (the name in the tooltip).
   Marks.Create(view) -> marks;  marks:Show(id, map, level, onLevel(target)) on the room map;
-  marks:ShowArt(id, floor) on the client's drawn map (bosses only)
+  marks:ShowArt(id, floor) on the client's drawn map (bosses only; of an instance of wings only the wings Blizzard
+    drew - set a pin of - there)
   marks:OnLevel(npc) -> the boss has a pin on the level / floor shown, or no spot on this map at all
 ]]
 local _, ns = ...
@@ -26,6 +28,7 @@ local Marks = {}
 ns.Marks = Marks
 
 local LINK, PORTAL, PIN, QUEST = 22, 26, 30, 18
+local RARE = 20  -- a rare's pin: smaller, its name in the tooltip only
 local EXIT, DOOR = 18, 24  -- a cave's exits, its dungeon entrances
 local QUEST_STATE = {  -- role of the disc, its sign, the label (as the run panel's quest rows)
     ready = { "success", "?", "questReady" }, active = { "warning", "!", "questActive" }, open = { "accent", "!", "questOpen" } }
@@ -96,7 +99,7 @@ local function ExitMark(parent)
     m:SetScript("OnEnter", function(self) Tip(self, L.exit, L.wayTip) end)
     m:SetScript("OnClick", function(self)
         local s = self.spot
-        if s then ns.Nav.Set(s[1], s[2], s[3], s[4]) end
+        if s then ns.Nav.Set(s[1], s[2], s[3], s[4], nil, s[5]) end
     end)
     return m
 end
@@ -171,8 +174,13 @@ end
 
 local function Fill(pin, id, npc, info, x, y)
     pin.mapX, pin.mapY = x, y
-    pin.title, pin.npc, pin.rare, pin.mapId = info.name, npc, info.rare, id
+    pin.title, pin.npc, pin.rare, pin.mapId, pin.wing = info.name, npc, info.rare, id, info.id
     pin.order = not info.rare and ns.BossOrder.Of(id)[npc] or nil
+    local size = info.rare and RARE or PIN
+    pin:SetSize(size, size)
+    pin.ring:SetSize(size + 3, size + 3)
+    pin.face:SetSize(size, size)
+    pin.dead:SetSize(size - 6, size - 6)
     Face(pin.face, info.display)
     Dead(pin, id, info)
     T.Paint(pin.ring, info.rare and "textDim" or "accent")
@@ -183,16 +191,17 @@ local function Fill(pin, id, npc, info, x, y)
     pin:Show()
 end
 
--- the next living boss in the kill order: its number in gold
+-- each wing's next living boss in the kill order: its number in gold
 local function Next(pins, shown)
-    local first
+    local first = {}
     for i = 1, shown do
         local p = pins[i]
-        if p.order and not p.killed and (not first or p.order < first) then first = p.order end
+        local w = p.wing or 0
+        if p.order and not p.killed and (not first[w] or p.order < first[w]) then first[w] = p.order end
     end
     for i = 1, shown do
         local p = pins[i]
-        local next = p.order ~= nil and p.order == first
+        local next = p.order ~= nil and p.order == first[p.wing or 0]
         T.Paint(p.badge, next and "accent" or "onAccent")
         T.Paint(p.number, next and "onAccent" or "text")
     end
@@ -243,7 +252,7 @@ function Methods:Show(id, map, level, onLevel)
             used = used + 1
             local m = self:Portal(id, used)
             m.mapX, m.mapY, m.dy = portal[2], portal[3], 0
-            m.spot = { id, math.max(1, portal[1]), portal[2], portal[3] }
+            m.spot = { id, math.max(1, portal[1]), portal[2], portal[3], portal[4] }
             m.label:SetText(ns.Caves.Is(id) and L.exit or L.entrance)
             m.label:SetShown(not self.compact)
             for _, l in ipairs(links) do
@@ -286,7 +295,7 @@ function Methods:ShowArt(id, floor)
     end
     local used = 0  -- the entrance, on the floor that draws its room (also where Blizzard drew none)
     for _, p in ipairs(ns.Entrances.Of(id)) do
-        local f, px, py = ns.Art.FromRooms(id, p[2], p[3], math.max(1, p[1]))
+        local f, px, py = ns.Art.FromRooms(id, p[2], p[3], math.max(1, p[1]), p[4])
         if f == floor then
             used = used + 1
             local m = self:Portal(id, used)
@@ -313,15 +322,21 @@ function Methods:ShowArt(id, floor)
         Fill(self:Pool("pins", Pin, shown, 620), id, npc, info, px, py)
     end
     for _, p in ipairs(ns.Art.Pins(id, floor)) do Put(p[1], p[2], p[3]) end
-    local setElsewhere = {}  -- a boss set onto another floor shows only there
+    local setElsewhere, drawn = {}, {}  -- a boss set onto another floor shows only there; the wings Blizzard drew
     for _, other in ipairs(ns.Art.Floors(id) or {}) do
-        for _, p in ipairs(other.pins or {}) do setElsewhere[p[1]], mapped[p[1]] = true, true end
+        for _, p in ipairs(other.pins or {}) do
+            setElsewhere[p[1]], mapped[p[1]] = true, true
+            local info = svc and svc.Boss and svc.Boss(p[1])
+            if info then drawn[info.id] = true end
+        end
     end
     local map = ns.maps[id]
     for _, b in ipairs(map and ns.Spots.Of(id, "boss") or {}) do
         mapped[b.npc] = true
-        if not placed[b.npc] and not setElsewhere[b.npc] then
-            local f, px, py = ns.Art.FromRooms(id, b.x, b.y, b.levels and b.levels[1])
+        local info = svc and svc.Boss and svc.Boss(b.npc)
+        local wing = not next(drawn) or (info and drawn[info.id])  -- another wing: on the room map only
+        if wing and not placed[b.npc] and not setElsewhere[b.npc] then
+            local f, px, py = ns.Art.FromRooms(id, b.x, b.y, b.levels and b.levels[1], b.z)
             if f == floor then Put(b.npc, px, py) end
         end
     end
@@ -377,7 +392,7 @@ function Methods:Layout()
             view:Place(p)
         end
     end
-    for _, p in ipairs(pins) do p.name:SetShown(not Near(pins, p.sx, p.sy, NAME_ROOM, p)) end
+    for _, p in ipairs(pins) do p.name:SetShown(not p.rare and not Near(pins, p.sx, p.sy, NAME_ROOM, p)) end
     local kept = {}
     for _, m in ipairs(self.links) do
         local show = m.wanted or false

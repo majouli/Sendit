@@ -2,11 +2,13 @@
   Route: the way through an instance map, on a grid of cells over the map's pixel plane where each cell
   holds its floor layers (height, level). Two neighbouring layers join when the step between them can be
   walked: up at most UP, down at most DROP (a jump down is fine, not up), so passages above each other
-  stay apart. Floors come from the client's room models (Walks: Data/Walk.lua); a map without them falls back to
+  stay apart; the walk data's jumps across a gap join two layers one way. Floors come from the client's room
+  models (Walks: Data/Walk.lua); a map without them falls back to
   its level outlines (one flat layer per level, the level changes joining them).
   A search from the goal gives every layer its next step towards it; the way from any spot follows those.
   Route.Grid(id) -> grid (the last map's kept; not while the walk data may still load);  Route.Release() lets it go
-  Route.Search(grid, level, x, y) -> search | nil (no floor near the goal)
+  Route.Search(grid, level, x, y[, z]) -> search | nil (no floor near the goal); z (world height): the goal is the
+    floor at that height where floors lie above each other
   search:Run(budget) -> done   (steps per call; nil = to the end)
   Route.Way(search, level, x, y[, z]) -> { { level, x, y }, ... } (map pixels, straightened), yards | nil
     a point's level changes only where the way stays HOLD yards on the new level (rooms of two levels
@@ -44,7 +46,7 @@ local grids = {}
 
 local function New(x0, y0, cell, cols, rows, yards)
     return { x0 = x0, y0 = y0, cell = cell, cols = cols, rows = rows, yards = yards,
-        first = {}, count = {}, z = {}, level = {}, at = {}, extra = {}, mask = {} }
+        first = {}, count = {}, z = {}, level = {}, at = {}, extra = {}, leaps = {}, mask = {} }
 end
 
 local function AddLayer(g, idx, z, level, mask)
@@ -86,6 +88,17 @@ local function Decode(w, yards)
             end
             i = i + 1
             idx = idx + 1
+        end
+    end
+    local j = w.jumps or {}
+    for k = 1, #j - 3, 4 do
+        local fa, fb = g.first[j[k]], g.first[j[k + 2]]
+        if fa and fb and j[k + 1] < g.count[j[k]] and j[k + 3] < g.count[j[k + 2]] then
+            local a, b = fa + j[k + 1], fb + j[k + 3]
+            g.extra[b] = g.extra[b] or {}
+            table.insert(g.extra[b], a)  -- searched from the goal: the way back over the jump
+            g.leaps[a] = g.leaps[a] or {}
+            table.insert(g.leaps[a], b)
         end
     end
     return g
@@ -204,9 +217,10 @@ function Route.Near(g, level, x, y, z, want)
                 end
             end
         end
-        if best then return best end
+        -- with a height a floor a ring further out may still lie nearer (one at the right height beside a wrong one)
+        if best and (not z or gap <= (ring + 1) ^ 2) then return best end
     end
-    return nil
+    return best
 end
 
 -- a binary heap of layers by cost
@@ -285,6 +299,7 @@ function Route.Moves(g, n, fn)
             end
         end
     end
+    for _, other in ipairs(g.leaps[n] or {}) do fn(other, true, false) end
 end
 
 local Methods = {}
@@ -332,19 +347,38 @@ function Methods:Run(budget)
     return true
 end
 
-function Route.Search(g, level, x, y)
+local GOAL_TALL = 4  -- yards: a goal with a height takes the floors this near to it in its cell and the next ones
+
+function Route.Search(g, level, x, y, z)
     if not g then return nil end
-    local goal = Route.Near(g, level, x, y)
+    local goal = Route.Near(g, z and 0 or level, x, y, z)
     if not goal then return nil end
     local search = { grid = g, goal = goal, dist = {}, next = {}, heap = {}, cost = {} }
     for name, fn in pairs(Methods) do search[name] = fn end
-    -- a goal without a height: every floor of its level in that cell (one may be a rock top no one reaches)
-    local first = g.first[g.at[goal]]
-    for n = first, first + g.count[g.at[goal]] - 1 do
-        if g.level[n] == g.level[goal] then
-            search.dist[n] = 0
-            Push(search.heap, search.cost, n, 0)
+    local function Seed(n)
+        if search.dist[n] then return end
+        search.dist[n] = 0
+        Push(search.heap, search.cost, n, 0)
+    end
+    local at = g.at[goal]
+    if z then  -- its own floor only (with the floors beside it at that height: a boss on a step the grid misses)
+        Seed(goal)
+        local c, r = at % g.cols, math.floor(at / g.cols)
+        for dr = -1, 1 do
+            for dc = -1, 1 do
+                local cc, rr = c + dc, r + dr
+                local first = cc >= 0 and rr >= 0 and cc < g.cols and rr < g.rows and g.first[rr * g.cols + cc]
+                for n = first or 1, first and first + g.count[rr * g.cols + cc] - 1 or 0 do
+                    if math.abs(g.z[n] - g.z[goal]) <= GOAL_TALL then Seed(n) end
+                end
+            end
         end
+        return search
+    end
+    -- a goal without a height: every floor of its level in that cell (one may be a rock top no one reaches)
+    local first = g.first[at]
+    for n = first, first + g.count[at] - 1 do
+        if g.level[n] == g.level[goal] then Seed(n) end
     end
     return search
 end
@@ -386,7 +420,7 @@ end
 function Route.Way(search, level, x, y, z)
     if not search.done then return nil end
     local g = search.grid
-    local start = Route.Near(g, level, x, y, z, search.dist)
+    local start = Route.Near(g, z and 0 or level, x, y, z, search.dist)  -- a height picks the floor itself
     if not start and level ~= 0 then start = Route.Near(g, 0, x, y, z, search.dist) end
     if not start then return nil end
     local nodes, node = {}, start

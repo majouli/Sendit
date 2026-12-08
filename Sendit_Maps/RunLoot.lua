@@ -84,9 +84,11 @@ local Methods = {}
 function Methods:Fill(id)
     local svc = Sendit.Service("dungeons")
     self.id = id
-    self.groups = (svc and svc.Loot and id and svc.Loot(id)) or {}
+    -- the groups count once every cell stands: a fill broken half way (script too long) leaves nothing to place
+    local groups = (svc and svc.Loot and id and svc.Loot(id)) or {}
+    self.groups, self.count = {}, 0
     local n, ids = 0, {}
-    for g, group in ipairs(self.groups) do
+    for g, group in ipairs(groups) do
         local cap = self.captions[g] or Head(self.content)
         self.captions[g] = cap
         cap.name:SetText(group.name or "")
@@ -107,7 +109,7 @@ function Methods:Fill(id)
             ids[#ids + 1] = drop[1]
         end
     end
-    self.count = n
+    self.groups, self.count = groups, n
     for g = #self.groups + 1, #self.captions do self.captions[g]:Hide() end
     for g, r in pairs(self.rules) do if g > #self.groups then r:Hide() end end
     for i = n + 1, #self.cells do self.cells[i]:Hide() end

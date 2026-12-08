@@ -2,10 +2,12 @@
   Entrances: where an instance is entered, on its room map. The map data's portals, else the classic server's
   portal arrival point (Data/Entrances.lua); the spot the player stood on first after entering - learned
   while the map or the compact map tracks the player (account wide, SavedVariables SenditMapsEntrances =
-  { [instance map ID] = { level, x, y } }) - where there is none, or where it lies more than OFF yards from it
+  { [instance map ID] = { level, x, y, z } }) - where there is none, or where it lies more than OFF yards from it
   (the data's point is wrong there).
-  Only a real way in teaches it, not a login or /reload inside the instance.
-  Entrances.Of(id) -> { { level, x, y (map pixels) }, ... } (empty: none known yet);  Entrances.Seen(state, id)
+  Only a real way in teaches it, not a login or /reload inside the instance. A point with a height takes the level
+  of the walk data's floor at that height once the walk data is loaded (the room data may miss it).
+  Entrances.Of(id) -> { { level, x, y (map pixels), z (world height, when known) }, ... } (empty: none known yet)
+  Entrances.Seen(state, id)
 ]]
 local _, ns = ...
 local Entrances = {}
@@ -43,9 +45,25 @@ local function Contradicts(spot, known, map)
     return true
 end
 
+local floored = {}  -- [id] = the data's points on the level of the floor at their height
+
+local function OnFloor(id, list)
+    if floored[id] then return floored[id] end
+    local g = list[1] and list[1][4] and ns.Walks.Settled() and ns.Route.Grid(id)
+    if not g then return list end
+    local out = {}
+    for i, p in ipairs(list) do
+        local n = p[4] and ns.Route.Near(g, 0, p[2], p[3], p[4])
+        out[i] = n and { g.level[n], p[2], p[3], p[4] } or p
+    end
+    floored[id] = out
+    return out
+end
+
 function Entrances.Of(id)
     local map = ns.maps[id]
     local known = (map and map.portals and #map.portals > 0 and map.portals) or (ns.entrances and ns.entrances[id])
+    if known then known = OnFloor(id, known) end
     local spot = id and Learned()[id]
     if type(spot) ~= "table" or not (spot[2] and spot[3]) then spot = nil end
     if known and not (spot and Contradicts(spot, known, map)) then return known end
@@ -61,7 +79,8 @@ function Entrances.Seen(state, id)
     end
     enteredAt = nil
     if state.outside or not state.x then return end
-    Learned()[id] = { state.level or 1, math.floor(state.x * 10 + 0.5) / 10, math.floor(state.y * 10 + 0.5) / 10 }
+    local z = type(state.wz) == "number" and math.floor(state.wz * 10 + 0.5) / 10 or nil
+    Learned()[id] = { state.level or 1, math.floor(state.x * 10 + 0.5) / 10, math.floor(state.y * 10 + 0.5) / 10, z }
 end
 ns.Tracker.On(Entrances.Seen)
 

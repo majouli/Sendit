@@ -6,7 +6,9 @@
   The ring: the RING nodes nearest to the centre beyond AWAY yards, at least one in each of SECTORS directions; ordered round the
   circle and stepped by a stride coprime to its size near STRIDE of it, so readings in a row look far apart; the next
   is the one read longest ago. Recenter(x, y) builds it again around a new spot (the Locator, when the player moved
-  far). The player's own tracking is kept aside meanwhile and given back (Tracking).
+  far). Only our own marker is read: a switch the client does not take is skipped (REFUSALS of them drop that flight
+  master), while another target (a quest) outranks ours the readings wait. The player's own tracking is kept aside
+  meanwhile and given back (Tracking).
   Sightings.Want(who, place, center?) place = instance map ID | "world" | nil (let go); an instance wins over
     "world"; center { x, y } (default: the instance's middle, the player's position in the open world)
   Sightings.On(fn(reading))  reading = { node, anchor = { x, y, z }, x, y (marker centre, frame units, bottom left),
@@ -25,12 +27,18 @@ local AWAY = 900              -- yards: nearer flight masters move on screen wit
 local STRIDE = 0.45
 local MARKER = 12.5           -- half the marker when the frame does not tell (measured: 25 units)
 local PIN = Enum and Enum.SuperTrackingMapPinType and Enum.SuperTrackingMapPinType.TaxiNode or 2
+local MAP_PIN = Enum and Enum.SuperTrackingType and Enum.SuperTrackingType.MapPin
+local REFUSALS = 3            -- switches the client did not take: that flight master leaves the ring
+local OUTRANKED = 1           -- seconds to wait while another target (a quest) shows instead of ours
 local atan2 = math.atan2 or math.atan
 
 local wants, listeners = {}, {}
 local held = false
 local place, ring, current, switchedAt, frames
 local hold, first, lastSpot, agree, differ = HOLD, nil, nil, 0, 0
+local proven = false          -- the marker followed in one frame: kept for the next start
+local refused = {}            -- [node id] = switches the client did not take
+local builtX, builtY, waitUntil
 
 local function Call(fn, ...)
     if type(fn) ~= "function" then return nil end
@@ -46,9 +54,12 @@ local function Coprime(a, b)
 end
 
 local function Build(x, y)
+    builtX, builtY = x, y
     local list = {}
     for id, n in pairs(ns.anchors and ns.anchors.nodes or {}) do
-        list[#list + 1] = { id = id, range = (n[1] - x) ^ 2 + (n[2] - y) ^ 2, bearing = atan2(n[2] - y, n[1] - x) }
+        if (refused[id] or 0) < REFUSALS then
+            list[#list + 1] = { id = id, range = (n[1] - x) ^ 2 + (n[2] - y) ^ 2, bearing = atan2(n[2] - y, n[1] - x) }
+        end
     end
     table.sort(list, function(a, b) if a.range ~= b.range then return a.range < b.range end return a.id < b.id end)
     local far, near = {}, {}
@@ -115,19 +126,47 @@ local function Prove(x)
     if not (first and lastSpot) or math.abs(x - lastSpot) < 5 then return end
     if math.abs(first - x) < 0.25 * math.abs(x - lastSpot) then agree = agree + 1
     elseif math.abs(first - lastSpot) < 0.25 * math.abs(x - lastSpot) then differ = differ + 1 end
-    if agree >= PROVE.agree and agree >= PROVE.ratio * differ then hold = 1 end
+    if agree >= PROVE.agree and agree >= PROVE.ratio * differ then hold, proven = 1, true end
+end
+
+-- the marker shows our flight master: the client took the switch and nothing ranks above it.
+-- -> ours, outranked (another target shows instead)
+local function Ours(id)
+    local get = C_SuperTrack.GetSuperTrackedMapPin
+    if type(get) ~= "function" then return true end
+    local kind, pin = Call(get)
+    if kind ~= PIN or pin ~= id then return false, false end
+    local top = MAP_PIN and Call(C_SuperTrack.GetHighestPrioritySuperTrackingType)
+    if MAP_PIN and Plain(top) and top ~= MAP_PIN then return false, true end
+    return true
 end
 
 local driver = CreateFrame("Frame")
+local Stop
 local function Tick()
     frames = frames + 1
     if held or not ring then return end
+    if waitUntil then
+        if GetTime() < waitUntil then return end
+        waitUntil = nil
+        Next()
+        return
+    end
     local age = frames - switchedAt
     if age < hold then
         if hold == 2 and age == 1 then
             local frame = Call(C_Navigation.GetFrame)
             first = frame and Plain((Call(frame.GetCenter, frame))) and (Call(frame.GetCenter, frame)) or nil
         end
+        return
+    end
+    local id = ring[current] and ring[current].id
+    local ours, outranked = Ours(id)
+    if not ours then  -- no reading of another target's marker
+        if outranked then waitUntil = GetTime() + OUTRANKED return end
+        refused[id] = (refused[id] or 0) + 1
+        if refused[id] >= REFUSALS then Build(builtX, builtY); current = nil end
+        if ring and #ring > 0 then Next() else Stop() end
         return
     end
     local reading = Read(GetTime())
@@ -137,7 +176,7 @@ local function Tick()
     if ring then Next() end
 end
 
-local function Stop()
+function Stop()
     if not place then return end
     driver:SetScript("OnUpdate", nil)
     ns.Tracking.Release()
@@ -153,7 +192,7 @@ local function Start(want, center)
     if not (Plain(x) and Plain(y)) then return end
     Build(x, y)
     if #ring == 0 then ring = nil return end
-    place, frames, hold, first, lastSpot, agree, differ = want, 0, HOLD, nil, nil, 0, 0
+    place, frames, hold, first, lastSpot, agree, differ, waitUntil = want, 0, proven and 1 or HOLD, nil, nil, 0, 0, nil
     ns.Tracking.Hold(function(kind, pin) return kind == PIN and ns.anchors.nodes[pin] ~= nil end)
     Track(1)
     driver:SetScript("OnUpdate", Tick)

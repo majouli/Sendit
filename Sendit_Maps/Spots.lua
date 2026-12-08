@@ -6,7 +6,7 @@
   Spots learned in game (account wide, SavedVariables SenditMapsSpots = { version, [instance map ID] =
   { [kind] = { [npc] = { x, y, z, n } } } }, n = visits averaged) replace a data spot more than OFF yards from
   them (the data is wrong there) and add the ones the data lacks (after the data's, src "learned").
-  Spots.Of(id, kind) -> { { npc, x, y (map pixels), levels, src }, ... } in data order, cached;
+  Spots.Of(id, kind) -> { { npc, x, y (map pixels), z (world height | nil), levels, src }, ... } in data order, cached;
   Spots.Learn(id, kind, npc, wx, wy, wz) one visit of the spot;  Spots.Changed(id) drops the map's cache
 ]]
 local _, ns = ...
@@ -57,7 +57,7 @@ local function Place(map, s)
     local px = math.floor((a[1] * s.x + a[2] * s.y + a[3]) * 10 + 0.5) / 10
     local py = math.floor((a[4] * s.x + a[5] * s.y + a[6]) * 10 + 0.5) / 10
     local levels = s.levels or (s.z and LevelsAt(map, px, py, s.z)) or {}
-    return { npc = s.npc, x = px, y = py, levels = levels, src = s.src }
+    return { npc = s.npc, x = px, y = py, z = s.z, levels = levels, src = s.src }
 end
 
 function Spots.Of(id, kind)

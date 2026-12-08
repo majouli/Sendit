@@ -3,6 +3,34 @@
 ]]
 Sendit:AddNews({
     {
+        version = "1.10.1", icon = "Interface\\Icons\\INV_Misc_Map_01",
+        enUS = {
+            "A steadier arrow and tidier dungeon maps",
+            "Your position in dungeons is about a third more accurate, follows you without lag and no longer jumps back and forth. Drawn dungeon maps show each floor's own bosses only (Blackrock Spire, Blackrock Depths and more), Blackrock Spire's lower and upper wing are numbered apart, rares are smaller, and ways reach bosses across gaps (Wailing Caverns).",
+            "Open the map (M) in Lower Blackrock Spire and step through its floors.",
+        },
+        deDE = {
+            "Ein ruhigerer Pfeil und aufgeräumte Dungeonkarten",
+            "Deine Position in Dungeons ist rund ein Drittel genauer, folgt dir ohne Verzögerung und springt nicht mehr hin und her. Gezeichnete Dungeonkarten zeigen auf jeder Etage nur deren Bosse (Schwarzfelsspitze, Schwarzfelstiefen und mehr), Untere und Obere Schwarzfelsspitze werden getrennt nummeriert, seltene Gegner sind kleiner, und Wege erreichen Bosse auch über Lücken hinweg (Höhlen des Wehklagens).",
+            "Karte (M) in der Unteren Schwarzfelsspitze öffnen und durch die Etagen klicken.",
+        },
+        frFR = {
+            "Une flèche plus stable et des cartes de donjon rangées",
+            "Votre position en donjon est environ un tiers plus précise, vous suit sans retard et ne saute plus d'avant en arrière. Les cartes dessinées des donjons ne montrent à chaque étage que ses propres boss (pic de Rochenoire, profondeurs de Rochenoire et plus), les ailes inférieure et supérieure du pic de Rochenoire sont numérotées à part, les rares sont plus petits, et les chemins atteignent les boss au-delà des vides (cavernes des Lamentations).",
+            "Ouvrez la carte (M) dans le pic de Rochenoire inférieur et parcourez ses étages.",
+        },
+        esES = {
+            "Una flecha más estable y mapas de mazmorra ordenados",
+            "Tu posición en mazmorras es cerca de un tercio más precisa, te sigue sin retraso y ya no salta de un lado a otro. Los mapas dibujados muestran en cada piso solo sus propios jefes (Cumbre de Roca Negra, Profundidades de Roca Negra y más), las alas inferior y superior de la Cumbre de Roca Negra se numeran por separado, los raros son más pequeños y los caminos alcanzan jefes al otro lado de huecos (Cuevas de los Lamentos).",
+            "Abre el mapa (M) en la Cumbre de Roca Negra inferior y recorre sus pisos.",
+        },
+        ruRU = {
+            "Стрелка спокойнее, карты подземелий аккуратнее",
+            "Ваше положение в подземельях примерно на треть точнее, следует за вами без задержки и больше не прыгает туда-сюда. Нарисованные карты показывают на каждом этаже только его боссов (Пик Черной горы, Глубины Черной горы и другие), нижняя и верхняя часть Пика Черной горы нумеруются отдельно, редкие противники меньше, а пути доходят до боссов и через провалы (Пещеры Стенаний).",
+            "Откройте карту (M) в Нижней части Пика Черной горы и пролистайте этажи.",
+        },
+    },
+    {
         version = "1.10.0", icon = "Interface\\Icons\\INV_Misc_Map_01",
         enUS = {
             "The cursor is back - and it knows where you are",

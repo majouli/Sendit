@@ -6,11 +6,13 @@
   client's distance factor (eased like the client), shorter where a wall pushes the camera in - where the fits' sight
   lines cross (Lines). Each reading is explained at its own moment, so a camera swinging round the head is no move.
   Follow (every SOLVE_GAP s, one stage a frame): the last round of readings fitted from the head and look known so
-  far (a loose prior), what it cannot explain left out and fitted again - a fit must explain the newest readings;
-  failing that the camera turning at a steady rate, then the same over the last ROUGH_SPAN s, then only the look
-  (the head held) from the likely looks and from the other eighth turns. A fit joins the head by both doubts; a fit
-  further off than GATE deviations counts at once. Standing, a fit turns only the look; standing REST_AFTER s with
-  the markers still nothing is fitted. Without a sure head, Search.
+  far (a prior as sure as the head: far markers barely tell how deep along the look the head stands), what it cannot
+  explain left out and fitted again - a fit must explain the newest readings; failing that the camera turning at a
+  steady rate, then the same over the last ROUGH_SPAN s (its head held by PRIOR: so few readings put it far along
+  the look), then only the look (the head held) from the likely looks and from the other eighth turns. Every
+  LOOSE.every s a free fit too: explaining clearly better, it moves the head at once. A fit joins the head by both
+  doubts; a fit further off than GATE deviations counts at once when another one within CONFIRM.span s agrees,
+  alone it is left out. Standing REST_AFTER s with the markers still nothing is fitted. Without a sure head, Search.
   Between fits the head walks: the speed (GetUnitSpeed; secret in combat, then the last pace while the client says
   the player moves, slower backwards) along the facing turned by the movement keys. The facing is the look while the
   mouse steers or a turn key turns, else it stays; walking without the mouse, every STRIDE yards FACE_GAIN of the
@@ -35,6 +37,7 @@ local CUT = 3                                            -- rms (at least CUT_LE
 local CUT_LEAST = 25
 local NEWEST, NEWEST_MISSED = 6, 1                       -- a fit must explain all but one of the newest readings
 local MAX_READ = 18                                      -- readings a fit takes at most (a frame stays cheap)
+local SCAN_ROUNDS = 2                                    -- steps of each look tried; the best one then fitted fully
 local FIT_ROUNDS, REFIT_ROUNDS = 4, 3                    -- steps of a fit from the last position, after leaving out
 local MIN_READ = 6
 local ROUGH_SPAN, ROUGH_READ, ROUGH = 0.35, 5, 15       -- the camera's look alone: seconds, readings, pixels rms
@@ -44,7 +47,9 @@ local BOOM_HOLD = 2                                      -- seconds a boom the s
 local REST_AFTER, REST_DRIFT = 1, 2                      -- s standing with the markers still; their move (frame units)
 local BOOM_SURE = 3                                      -- yards: a crossing less sure tells no boom
 local STRIDE, FACE_GAIN = 3, 0.5                         -- yards walked between facing checks; share of the miss turned
-local GATE, FLOOR, PRIOR = 3, 5, 20                   -- deviations a fit may be off; least doubt; fit prior (yards)
+local LOOSE = { every = 0.5, prior = 20, gain = 0.6 }  -- s between free fits; their prior (yards); rms share that wins
+local CONFIRM = { span = 0.6, near = 6 }                -- s a far fit waits for another; yards it may lie apart
+local GATE, FLOOR, PRIOR = 3, 3, 3                       -- deviations a fit may be off; least doubt; least fit prior (yards)
 local FLOOR_EVERY = 0.1                                  -- seconds between keeping the head on walkable ground
 local SEARCH_SPAN = 0.6                                  -- seconds of readings a search takes (a camera turning less)
 local SURE = 15                                          -- yards of doubt: a search's find is taken
@@ -65,6 +70,7 @@ local lines
 local groundAt = 0
 local spin = 0                                           -- radians the camera turned by steering (walked turns)
 local eased = ns.Ease.New()
+local looseAt = 0
 local solveAt, searchAt, failedSince, ringX, ringY, frameTime, fresh
 local fixFns = {}
 
@@ -121,46 +127,61 @@ local function Plan(id, center)
         halfY = abs(y1 - y0) / 2 + 50, tall = (high - low) / 2 + 30 }
 end
 
+local view  -- the last screen's view, made again only when the screen or the field of view changes
 local function View(r)
     local fov = C_CVar and tonumber(Call(C_CVar.GetCVar, "cameraFov"))
-    return ns.Sight.View(r.view.w, r.view.h, r.view.m, fov)
+    local w, h, m = r.view.w, r.view.h, r.view.m
+    if not (view and view.w == w and view.h == h and view.m == m and view.fov == fov) then
+        view = ns.Sight.View(w, h, m, fov)
+        view.fov = fov
+    end
+    return view
 end
 
 -- the readings of the last span as Sight takes them (walked offsets and turn time against now): at most MAX_READ,
--- spread evenly over the span, the NEWEST always
-local function Take(now, since)
+-- spread evenly over the span, the NEWEST always. reuse: the list and its readings are the ones the last reuse
+-- gave (no garbage a solve) - only for a list used up within the call (Follow), never one kept (the search's)
+local pool, pooled = {}, {}
+local function Take(now, since, reuse)
     local from = 1
     if since then
         from = #samples + 1
         while from > 1 and samples[from - 1].time >= since do from = from - 1 end
     end
     local count = #samples - from + 1
-    local list = {}
+    local list = reuse and pooled or {}
     local old = count - NEWEST
     local step = old > MAX_READ - NEWEST and old / (MAX_READ - NEWEST) or 1
-    local i = from
+    local i, n = from, 0
     while i <= #samples do
         local s = samples[math.floor(i)]
-        list[#list + 1] = { s.anchor.x, s.anchor.y, s.anchor.z, sx = s.x, sy = s.y, dt = s.time - now,
-            dx = s.trackX - track.x, dy = s.trackY - track.y, weight = 1 / (s.free and NOISE.free or NOISE.edge) }
+        n = n + 1
+        local r = reuse and pool[n] or {}
+        if reuse then pool[n] = r end
+        r[1], r[2], r[3], r.sx, r.sy, r.dt = s.anchor.x, s.anchor.y, s.anchor.z, s.x, s.y, s.time - now
+        r.dx, r.dy, r.weight = s.trackX - track.x, s.trackY - track.y, 1 / (s.free and NOISE.free or NOISE.edge)
+        list[n] = r
         i = (math.floor(i) < #samples - NEWEST + 1) and i + step or math.floor(i) + 1
     end
+    for k = n + 1, #list do list[k] = nil end
     return list
 end
 
+local keptBuf = {}
 -- fit, leave out what it cannot explain, fit again; a fit that leaves out the newest readings is none (the many
 -- older ones from before a turn or a step would win against what the player does now)
 local function Explain(v, readings, q, opts)
     opts.rounds = opts.rounds or FIT_ROUNDS
     local fit, rms, told, doubt = ns.Sight.Fit(v, readings, q, opts)
     local cut = opts.cut or max(CUT * rms, CUT_LEAST)
-    local kept = {}
+    local kept = keptBuf  -- used up within the call
+    for k = #kept, 1, -1 do kept[k] = nil end
     for _, r in ipairs(readings) do
         local x, y = ns.Sight.Spot(v, fit, r, opts)
         if (x - r.sx) ^ 2 + (y - r.sy) ^ 2 <= cut * cut then kept[#kept + 1] = r end
     end
     if #kept < #readings and #kept >= MIN_READ then
-        opts.rounds = REFIT_ROUNDS
+        opts.rounds = opts.refit or REFIT_ROUNDS
         fit, rms, told, doubt = ns.Sight.Fit(v, kept, fit, opts)
     end
     local missed = 0
@@ -206,9 +227,18 @@ local function Hang()
     est.x, est.y, est.z = est.px - b * ax, est.py - b * ay, est.pz - b * az
 end
 
+-- a fit far off moves the head only when another one agrees within CONFIRM.span s: a lone fit from few readings
+-- lands far along the look and the next one jumps back (measured: truth error 3.5 -> 12.3 -> 3.3 yards in 0.1 s)
+local function Confirmed(hx, hy, doubt, now)
+    local p = est.pending
+    local ok = p and now - p.at <= CONFIRM.span
+        and (hx - track.x - p.x) ^ 2 + (hy - track.y - p.y) ^ 2 <= max(CONFIRM.near, doubt) ^ 2
+    est.pending = not ok and { x = hx - track.x, y = hy - track.y, at = now } or nil
+    return ok
+end
+
 -- a fit of the head (q[1..3]) joins the head known so far by both doubts
 local function Accept(q, rms, doubt, count, now, turn, taken)
-    local standing = est and (est.speed or 0) == 0 and not moving
     local first = not est or taken == "search"
     est = est or { yaw = Wrap(q[4]) }
     Turned(Wrap(q[4]), now)
@@ -231,14 +261,13 @@ local function Accept(q, rms, doubt, count, now, turn, taken)
     if first or not est.px then
         est.px, est.py, est.pz, est.flat, est.tall = hx, hy, hz, max(doubt, 1), max(doubt, 2)
     else
-        -- a fit further off than both doubts allow: the head moved unseen (pushed, a bad walk) - it counts at once
+        -- a fit further off than both doubts allow, or a free fit that explains clearly better than the held one: the
+        -- head moved unseen (pushed, a bad walk) - it counts at once (one further off only once another fit agrees)
         local off = sqrt((hx - est.px) ^ 2 + (hy - est.py) ^ 2)
-        local far = off > GATE * sqrt(est.flat * est.flat + doubt * doubt)
-        if far then est.flat = off end
+        local over = off > GATE * sqrt(est.flat * est.flat + doubt * doubt)
+        if over and taken ~= "loose" and not Confirmed(hx, hy, doubt, now) then return end
+        if over or taken == "loose" then est.flat = off end
         local k = est.flat * est.flat / (est.flat * est.flat + doubt * doubt)
-        -- standing, the head stays where it is: a fit only turns the look - unless it lies further off than the
-        -- doubts allow (the player was moved without walking)
-        if standing and not far then k = 0 end
         -- the walk's facing learned from the fits: where they put the head against where the walk took it
         local sx, sy = k * (hx - est.px), k * (hy - est.py)
         est.slipX, est.slipY = (est.slipX or 0) + sx, (est.slipY or 0) + sy
@@ -272,7 +301,8 @@ end
 
 local function Good(rms, kept, told, least) return rms <= GOOD and kept >= least and told >= kept * 0.7 end
 
--- the head with the camera on its boom; a loose prior (it only keeps the fit near): the join weighs what is known
+-- the head with the camera on its boom; the prior as sure as the head is known: far markers barely tell how deep along
+-- the look the head stands, a loose prior lets every fit wander there (measured: truth error p90 22 -> 15 yards)
 local function Opts(boom, flat)
     return { boom = boom, prior = { x = est.px, y = est.py, z = est.pz, flat = flat or max(est.flat, PRIOR),
         tall = flat or max(est.tall, PRIOR) } }
@@ -291,9 +321,16 @@ local function Look(now, v, recent, starts)
             local e, _, _, kept
             local opts = Opts(boom, 0.3)
             opts.cut = CUT_LEAST  -- readings from a turn's other rate left out
+            opts.rounds, opts.refit = SCAN_ROUNDS, SCAN_ROUNDS
             q, e, _, _, kept = Explain(v, recent, q, opts)
             if kept >= ROUGH_READ and (not bestRms or e < bestRms) then best, bestRms = q, e end
         end
+    end
+    if best then  -- the best look fitted fully
+        local opts = Opts(boom, 0.3)
+        opts.cut = CUT_LEAST
+        local q, e, _, _, kept = Explain(v, recent, best, opts)
+        if kept >= ROUGH_READ and e <= bestRms then best, bestRms = q, e end
     end
     if not (bestRms and bestRms <= ROUGH) then return false end
     Turned(Wrap(best[4]), now)
@@ -312,19 +349,31 @@ end
 local STAGES = 5
 local function Follow(now, v, stage)
     if stage == 1 or stage == 2 or stage == 3 then
-        local readings = stage == 3 and Take(now, now - ROUGH_SPAN) or Take(now)
+        local readings = stage == 3 and Take(now, now - ROUGH_SPAN, true) or Take(now, nil, true)
         if #readings < (stage == 3 and MIN_READ + 2 or MIN_READ) then return stage < 3 end
         local q = { est.px, est.py, est.pz, est.yaw, est.pitch }
         if stage > 1 then q[6], q[7] = est.rate or 0, 0 end
-        local fit, rms, told, doubt, kept = Explain(v, readings, q, Opts(Boom()))
-        if Good(rms, kept, told, stage == 1 and MIN_READ or MIN_READ + 2) then
-            Accept(fit, rms, doubt, kept, now, stage > 1, stage == 1 and "follow" or stage == 2 and "turning" or "swing")
+        local least = stage == 1 and MIN_READ or MIN_READ + 2
+        local fit, rms, told, doubt, kept = Explain(v, readings, q, Opts(Boom(), stage == 3 and PRIOR or nil))
+        local good = Good(rms, kept, told, least)
+        if good then
+            local taken = stage == 1 and "follow" or stage == 2 and "turning" or "swing"
+            if now >= looseAt then  -- held wrongly yet explained: a free fit explains the readings clearly better
+                looseAt = now + LOOSE.every
+                local q2 = { fit[1], fit[2], fit[3], fit[4], fit[5], fit[6], fit[7] }
+                local fit2, rms2, told2, doubt2, kept2 = Explain(v, readings, q2, Opts(Boom(), LOOSE.prior))
+                if Good(rms2, kept2, told2, MIN_READ) and rms2 < LOOSE.gain * rms
+                    and (fit2[1] - est.px) ^ 2 + (fit2[2] - est.py) ^ 2 > (2 * est.flat) ^ 2 then
+                    fit, rms, doubt, kept, taken = fit2, rms2, doubt2, kept2, "loose"
+                end
+            end
+            Accept(fit, rms, doubt, kept, now, stage > 1, taken)
             return false
         end
         if stage == 2 then failedSince = failedSince or now end
         return true
     end
-    local recent = Take(now, now - ROUGH_SPAN)
+    local recent = Take(now, now - ROUGH_SPAN, true)
     if #recent < ROUGH_READ then return false end
     local starts = {}
     if stage == 4 then
@@ -370,7 +419,7 @@ local function OnReading(r)
     if not running or r.valid == false or r.clamped == nil then return end
     local was = spots[r.node]
     if was and (abs(was.x - r.x) > REST_DRIFT or abs(was.y - r.y) > REST_DRIFT) then stirred = r.time end
-    spots[r.node] = { x = r.x, y = r.y }
+    if was then was.x, was.y = r.x, r.y else spots[r.node] = { x = r.x, y = r.y } end
     samples[#samples + 1] = { node = r.node, anchor = r.anchor, x = r.x, y = r.y, free = r.clamped == false,
         time = r.time, trackX = track.x, trackY = track.y, view = r.view }
     fresh = fresh + 1
@@ -416,7 +465,9 @@ local function Walk(elapsed)
         est.heading = along
     end
     Hang()
-    est.flat = est.flat + (step == 0 and DRIFT.still or DRIFT.time) * elapsed + (steered and DRIFT.steered or DRIFT.walked) * step
+    -- the client says moving but not how fast (pushed, carried): the head may go as far as a walk would, unseen
+    local unseen = step == 0 and moving and (pace or PACE) * elapsed or 0
+    est.flat = est.flat + (step == 0 and DRIFT.still or DRIFT.time) * elapsed + (steered and DRIFT.steered or DRIFT.walked) * (step + unseen)
     est.tall = est.tall + DRIFT.time * elapsed
     return going
 end

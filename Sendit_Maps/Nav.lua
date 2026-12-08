@@ -1,9 +1,10 @@
 --[[
   Nav: the goal the player set (shift-click on a boss or a spot of a room map) and the way to it. The
   search over the instance (Route) runs a slice per frame; the way starts at the player inside that
-  instance (their height picks the floor where floors lie above each other), else at the nearest entrance. Reaching the goal ends it; there is one goal at a time.
-  Nav.Set(id, level, x, y[, npc]) / Nav.ToBoss(id, npc) / Nav.ToExit(id) -> found: the entrance the shortest walk
-  from the player (a cave's exit; that walk searched a slice per frame too, the goal set once it is known) /
+  instance (their height picks the floor where floors lie above each other), else at the nearest entrance.
+  Reaching the goal ends it; there is one goal at a time.
+  Nav.Set(id, level, x, y[, npc, z]) (z: the goal's world height) / Nav.ToBoss(id, npc) / Nav.ToExit(id) -> found:
+  the entrance the shortest walk from the player (a cave's exit; that walk searched a slice per frame too, the goal set once it is known) /
   Nav.Clear()
   Nav.ToggleExit(id) the way to the nearest exit, or off when it is the way shown
   Nav.SetOnMap(id, art, level, x, y[, prefer]) a spot of a view's canvas (art: a cave's drawn floor) as the goal / Nav.Goal() -> { id, level, x, y, npc } | nil
@@ -36,7 +37,7 @@ local function Walk()
     if from then way, length = ns.Route.Way(search, from[1], from[2], from[3], from[4]) end
     if way then return end
     for _, p in ipairs(ns.Entrances.Of(goal.id)) do
-        local w, l = ns.Route.Way(search, math.max(1, p[1]), p[2], p[3])
+        local w, l = ns.Route.Way(search, math.max(1, p[1]), p[2], p[3], p[4])
         if w and (not length or l < length) then way, length = w, l end
     end
 end
@@ -49,11 +50,11 @@ driver:SetScript("OnUpdate", function(self)
     end
 end)
 
-function Nav.Set(id, level, x, y, npc)
+function Nav.Set(id, level, x, y, npc, z)
     if not ns.maps[id] then return end
-    goal = { id = id, level = level, x = x, y = y, npc = npc }
+    goal = { id = id, level = level, x = x, y = y, npc = npc, z = z }
     if here and here.id == id then from = { here.level, here.x, here.y, here.wz } end
-    search = ns.Route.Search(ns.Route.Grid(id), level, x, y)
+    search = ns.Route.Search(ns.Route.Grid(id), level, x, y, z)
     way, length = nil, nil
     driver:SetShown(search ~= nil)
     if not search then goal = nil end
@@ -63,7 +64,7 @@ end
 function Nav.ToBoss(id, npc)
     for _, b in ipairs(ns.Spots.Of(id, "boss")) do
         if b.npc == npc then
-            return Nav.Set(id, (b.levels and b.levels[1]) or Nav.LevelAt(id, b.x, b.y), b.x, b.y, npc)
+            return Nav.Set(id, (b.levels and b.levels[1]) or Nav.LevelAt(id, b.x, b.y), b.x, b.y, npc, b.z)
         end
     end
 end
@@ -72,11 +73,11 @@ end
 local function Choose(id, exits, grid, around)
     local best, bestD = exits[1], nil
     for _, p in ipairs(around and exits or {}) do
-        local n = ns.Route.Near(grid, math.max(1, p[1]), p[2], p[3], nil, around.dist)
+        local n = ns.Route.Near(grid, p[4] and 0 or math.max(1, p[1]), p[2], p[3], p[4], around.dist)
         local d = n and around.dist[n]
         if d and (not bestD or d < bestD) then best, bestD = p, d end
     end
-    Nav.Set(id, math.max(1, best[1]), best[2], best[3])
+    Nav.Set(id, math.max(1, best[1]), best[2], best[3], nil, best[4])
     if goal then goal.exit = true end
 end
 
@@ -95,7 +96,7 @@ function Nav.ToExit(id)
     local exits = ns.Entrances.Of(id)
     if not exits[1] then return false end
     local grid = here and here.id == id and ns.Route.Grid(id)
-    local around = grid and ns.Route.Search(grid, here.level, here.x, here.y)
+    local around = grid and ns.Route.Search(grid, here.level, here.x, here.y, here.wz)
     if not around then
         Choose(id, exits)
         return true
