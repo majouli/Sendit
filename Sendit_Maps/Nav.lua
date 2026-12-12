@@ -11,6 +11,9 @@
   Nav.Way(id) -> { { level, x, y }, ... }, yards | nil  (nil: no goal there, or still searching)
   Nav.LevelAt(id, x, y, prefer) -> the level whose floor holds a spot (prefer first)
   Nav.OnChange(fn)  after the goal or the way changed
+  Shut doors (Doors) stop the way; when no way goes round them it walks through them: Nav.Locked(id) -> { door, ... }
+  the shut doors the way shown walks through (a key the bags lack, a boss alive). A kill or the bags changing plans
+  the way again.
 ]]
 local _, ns = ...
 local Nav = {}
@@ -20,42 +23,68 @@ local SLICE = 4000  -- search steps per frame
 local REACH = 10    -- map pixels (five yards): the goal is reached
 local REWALK = 4    -- map pixels (two yards) the player moves before the way is drawn again from there
 
-local goal, search, way, length, from
+local goal, search, way, length, from, locked
 local choosing  -- the exit being chosen: { id, grid, around (the search from the player), exits }
 local here  -- the player's last spot: { id, level, x, y, wz }, kept with or without a goal
 local listeners = {}
 
 local function Changed() for _, fn in ipairs(listeners) do fn() end end
 
+-- which of an instance's doors are shut, as a key
+local function Shut(id)
+    local out = {}
+    for i, d in ipairs(ns.Doors.Of(id)) do out[i] = ns.Doors.Shut(id, d) and "1" or "0" end
+    return table.concat(out)
+end
+
 local driver = CreateFrame("Frame")
 driver:Hide()
 
--- the way from the player's last fix, else from the entrance with the shortest way
+-- the way from the player's last fix (none when no way joins it to the goal - never the entrance's instead), else
+-- (no fix, outside) from the entrance with the shortest way
 local function Walk()
-    way, length = nil, nil
+    way, length, locked = nil, nil, nil
     if not (search and search.done) then return end
-    if from then way, length = ns.Route.Way(search, from[1], from[2], from[3], from[4]) end
-    if way then return end
-    for _, p in ipairs(ns.Entrances.Of(goal.id)) do
-        local w, l = ns.Route.Way(search, math.max(1, p[1]), p[2], p[3], p[4])
-        if w and (not length or l < length) then way, length = w, l end
+    local nodes
+    if from then
+        way, length, nodes = ns.Route.Way(search, from[1], from[2], from[3], from[4])
+        if not way then ns.Trace("no way from the player", goal.id, from[1], from[2], from[3], from[4]) end
+    else
+        for _, p in ipairs(ns.Entrances.Of(goal.id)) do
+            local w, l, n = ns.Route.Way(search, math.max(1, p[1]), p[2], p[3], p[4])
+            if w and (not length or l < length) then way, length, nodes = w, l, n end
+        end
     end
+    if not way and search.blocked then  -- no way round the shut doors: search again through them
+        search = ns.Route.Search(search.grid, goal.level, goal.x, goal.y, goal.z)
+        ns.Trace("way through shut doors", goal.id)
+        return "again"
+    end
+    if way and not search.blocked then locked = ns.Doors.OnWay(goal.id, search.grid, nodes) end
+end
+
+-- the way again from the last fix (a search through the shut doors first when none goes round them)
+local function Rewalk()
+    if Walk() == "again" then return driver:Show() end
+    Changed()
 end
 
 driver:SetScript("OnUpdate", function(self)
     if not search or search:Run(SLICE) then
+        if Walk() == "again" then return end
         self:Hide()
-        Walk()
         Changed()
     end
 end)
 
 function Nav.Set(id, level, x, y, npc, z)
     if not ns.maps[id] then return end
-    goal = { id = id, level = level, x = x, y = y, npc = npc, z = z }
+    ns.Trace("goal", id, level, x, y, npc, z)
+    goal = { id = id, level = level, x = x, y = y, npc = npc, z = z, shut = Shut(id) }
     if here and here.id == id then from = { here.level, here.x, here.y, here.wz } end
-    search = ns.Route.Search(ns.Route.Grid(id), level, x, y, z)
-    way, length = nil, nil
+    local grid = ns.Route.Grid(id)
+    search = ns.Route.Search(grid, level, x, y, z, ns.Doors.Blocked(id, grid))
+    way, length, locked = nil, nil, nil
     driver:SetShown(search ~= nil)
     if not search then goal = nil end
     Changed()
@@ -124,8 +153,11 @@ function Nav.SetOnMap(id, art, level, x, y, prefer)
     Nav.Set(id, Nav.LevelAt(id, x, y, prefer), x, y)
 end
 
+function Nav.Locked(id) return goal and goal.id == id and locked or nil end
+
 function Nav.Clear()
-    goal, search, way, length, from, choosing = nil, nil, nil, nil, nil, nil
+    if goal and Sendit.Debug.On() then ns.Trace("goal cleared", goal.id, goal.npc, ns.DebugCaller(3)) end
+    goal, search, way, length, from, choosing, locked = nil, nil, nil, nil, nil, nil, nil
     driver:Hide()
     Changed()
 end
@@ -156,19 +188,26 @@ ns.Tracker.On(function(s, id)
     if level == goal.level and (s.x - goal.x) ^ 2 + (s.y - goal.y) ^ 2 <= REACH * REACH then return Nav.Clear() end
     if from and from[1] == level and math.abs(from[2] - s.x) + math.abs(from[3] - s.y) < REWALK then return end
     from = { level, s.x, s.y, s.wz }
-    if search and search.done then
-        Walk()
-        Changed()
-    end
-end)
+    if search and search.done then Rewalk() end
+end, "nav")
+
+-- a door opened or shut (a kill, a key into or out of the bags): the way planned again
+local function Replan()
+    local g = goal
+    if not g or #ns.Doors.Of(g.id) == 0 or g.shut == Shut(g.id) then return end
+    Nav.Set(g.id, g.level, g.x, g.y, g.npc, g.z)
+    if goal then goal.exit = g.exit end
+end
 
 local events = CreateFrame("Frame")
-events:RegisterEvent("PLAYER_ENTERING_WORLD")  -- a new place: the way starts at the entrance until a fix
-events:SetScript("OnEvent", function()
+events:RegisterEvent("PLAYER_ENTERING_WORLD")
+events:RegisterEvent("BAG_UPDATE_DELAYED")
+events:RegisterEvent("PLAYER_LOGIN")
+events:SetScript("OnEvent", function(_, event)
+    if event == "BAG_UPDATE_DELAYED" then return Replan() end
+    if event == "PLAYER_LOGIN" then return ns.Kills.OnChange(Replan) end  -- Kills loads after this file
+    -- a new place: the way starts at the entrance until a fix
     from, here = nil, nil
     if not goal then ns.Route.Release() end  -- no way kept: the last map's decoded floors go
-    if search and search.done then
-        Walk()
-        Changed()
-    end
+    if search and search.done then Rewalk() end
 end)

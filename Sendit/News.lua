@@ -3,6 +3,34 @@
 ]]
 Sendit:AddNews({
     {
+        version = "1.11.0", icon = "Interface\\Icons\\INV_Scroll_03",
+        enUS = {
+            "Debug mode",
+            "The switch on the Errors page now also records what the modules measure (a few lines and values each) - send your SavedVariables along with a bug report and we see what went on.",
+            "/sendit errors",
+        },
+        deDE = {
+            "Debug-Modus",
+            "Der Schalter auf der Seite Fehler zeichnet jetzt auch auf, was die Module messen (je ein paar Zeilen und Werte) - schick deine SavedVariables mit einem Fehlerbericht, dann sehen wir, was passiert ist.",
+            "/sendit errors",
+        },
+        frFR = {
+            "Mode débogage",
+            "L'interrupteur de la page Erreurs enregistre désormais aussi ce que les modules mesurent (quelques lignes et valeurs chacun) - joignez vos SavedVariables à un rapport de bug et nous verrons ce qui s'est passé.",
+            "/sendit errors",
+        },
+        esES = {
+            "Modo de depuración",
+            "El interruptor de la página Errores ahora también registra lo que miden los módulos (unas líneas y valores cada uno): envía tus SavedVariables con un informe de error y veremos qué pasó.",
+            "/sendit errors",
+        },
+        ruRU = {
+            "Режим отладки",
+            "Переключатель на странице «Ошибки» теперь также записывает, что измеряют модули (по нескольку строк и значений), — приложите свои SavedVariables к сообщению об ошибке, и мы увидим, что произошло.",
+            "/sendit errors",
+        },
+    },
+    {
         version = "1.7.0", icon = "Interface\\Icons\\INV_Scroll_03",
         enUS = {
             "Your news only",

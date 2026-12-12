@@ -1,8 +1,10 @@
 --[[
   Measure: counts what happens to the target (miss, dodge, parry, block, glancing, crit) per character,
   level difference and kind, to check the model's attack table. Source: UNIT_COMBAT on "target"
-  (Forever forbids addons the combat log); amounts only when not secret. UNIT_COMBAT names no source,
-  so nothing is counted while a pet is out or in a group (their hits would count too). Failed attacks
+  (Forever forbids addons the combat log); amounts only when not secret. UNIT_COMBAT names no source, so
+  nothing is counted while a pet is out, or in a group while a member or a member's pet has the same target
+  (or that cannot be read): their hits would count too. Skipped events by reason in skippedBy
+  (pet / group / unknown) and in the debug mode's values. Failed attacks
   carry no real school: MISS / DODGE / PARRY / BLOCK count as physical, RESIST as spell, the rest
   (immune, evade, absorb) only under `other`.
   Sendit_UpgradeDB.measure = { on, chars = { ["Name-Realm"] = { class, started, buckets = {
@@ -105,10 +107,27 @@ function Measure.Char()
 end
 local function Add(t, key, v) t[key] = (t[key] or 0) + (v or 1) end
 
--- a pet's or a group member's hits on the target cannot be told apart from ours
+-- why the target's events may not be ours alone: "pet" (ours is out), "group" (a member or its pet has the same
+-- target), "unknown" (a member's target is not readable) | nil
 local function Shared()
-    return Plain(UnitExists, "pet") == true or Plain(IsInGroup) == true
+    if Plain(UnitExists, "pet") == true then return "pet" end
+    if Plain(IsInGroup) ~= true then return nil end
+    local raid = Plain(IsInRaid) == true
+    for i = 1, raid and 40 or 4 do
+        local u = (raid and "raid" or "party") .. i
+        if Plain(UnitExists, u) == true and Plain(UnitIsUnit, u, "player") ~= true then
+            for _, t in ipairs({ u .. "target", u .. "pettarget" }) do
+                if Plain(UnitExists, t) == true then
+                    local same = Plain(UnitIsUnit, t, "target")
+                    if same == nil then return "unknown" end
+                    if same then return "group" end
+                end
+            end
+        end
+    end
+    return nil
 end
+Measure.Shared = Shared
 
 local function Delta()
     local level, mine = UnitLevel("target"), UnitLevel("player")
@@ -134,7 +153,16 @@ function Measure.Event(unit, event, flagText, amount, schoolMask)
     local delta = Delta()
     local c = Measure.Char()
     if not delta or not c then return end
-    if Shared() then Add(c, "skipped") return end
+    local why = Shared()
+    if why then
+        Add(c, "skipped")
+        c.skippedBy = c.skippedBy or {}
+        Add(c.skippedBy, why)
+        Sendit.Debug.Count("upgrade", "measure skipped " .. why)
+        if ns.MeasureWindow then ns.MeasureWindow.Changed() end
+        return
+    end
+    Sendit.Debug.Count("upgrade", "measure counted")
     local key = (delta >= 0 and "+" or "") .. delta
     local b = c.buckets[key] or { physical = {}, spell = {}, other = {} }
     c.buckets[key] = b
@@ -204,7 +232,9 @@ function Measure.Report()
     local lines = { ("measure %s (%s): %s, since %s"):format(key, tostring(c.class),
         m.on and "running" or "off", tostring(c.started)) }
     if (c.skipped or 0) > 0 then
-        lines[#lines + 1] = ("  %d events skipped (pet out or in a group)"):format(c.skipped)
+        local by = c.skippedBy or {}
+        lines[#lines + 1] = ("  %d events skipped (group on the target %d, pet %d, unreadable %d)"):format(c.skipped,
+            by.group or 0, by.pet or 0, by.unknown or 0)
     end
     local keys = {}
     for k in pairs(c.buckets) do keys[#keys + 1] = k end

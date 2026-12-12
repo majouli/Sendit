@@ -3,6 +3,34 @@
 ]]
 Sendit:AddNews({
     {
+        version = "1.11.0", icon = "Interface\\Icons\\INV_Misc_Coin_02",
+        enUS = {
+            "Hit counting in groups",
+            "The hit measure counts your hits in a group again (every hit in a group was skipped). The measure window shows how many hits were left out and why.",
+            "/gc measure window",
+        },
+        deDE = {
+            "Treffer zählen in Gruppen",
+            "Die Treffermessung zählt deine Treffer in einer Gruppe wieder (in Gruppen wurde jeder Treffer übersprungen). Das Messfenster zeigt, wie viele Treffer ausgelassen wurden und warum.",
+            "/gc measure window",
+        },
+        frFR = {
+            "Comptage des coups en groupe",
+            "La mesure des coups compte de nouveau vos coups en groupe (chaque coup en groupe était ignoré). La fenêtre de mesure indique combien de coups ont été écartés et pourquoi.",
+            "/gc measure window",
+        },
+        esES = {
+            "Recuento de golpes en grupo",
+            "La medición de golpes vuelve a contar tus golpes en grupo (en grupo se omitía cada golpe). La ventana de medición muestra cuántos golpes se dejaron fuera y por qué.",
+            "/gc measure window",
+        },
+        ruRU = {
+            "Подсчёт ударов в группе",
+            "Замер ударов снова считает ваши удары в группе (в группе каждый удар пропускался). Окно замера показывает, сколько ударов не учтено и почему.",
+            "/gc measure window",
+        },
+    },
+    {
         version = "1.10.0", icon = "Interface\\Icons\\INV_Misc_Coin_02",
         enUS = {
             "Upgrade scan: your best set",

@@ -1,6 +1,7 @@
 --[[
   Spots: the points of an instance map by kind ("boss" now; rares, entrances and more share the form) from
-  Data/Spots.lua: ns.spots[instance map] = { { kind, npc, x, y (world), z (height) or levels, src }, ... }.
+  Data/Spots.lua: ns.spots[instance map] = { { kind, npc, x, y (world), z (height) or levels, src }, ... }; a spot
+  without a height takes the one Data/SpotHeights.lua measured from the walk data.
   World spots stay right when the map's drawing changes; they are put on the map here by its w2p, their levels
   are the given ones, else those of the smallest room holding the spot at its height (none in the open).
   Spots learned in game (account wide, SavedVariables SenditMapsSpots = { version, [instance map ID] =
@@ -52,12 +53,13 @@ local function LevelsAt(map, px, py, z)
     return {}
 end
 
-local function Place(map, s)
+-- height: the spot's own, else the one measured from the walk data (Data/SpotHeights.lua) for that map
+local function Place(map, s, height)
     local a = map.w2p
     local px = math.floor((a[1] * s.x + a[2] * s.y + a[3]) * 10 + 0.5) / 10
     local py = math.floor((a[4] * s.x + a[5] * s.y + a[6]) * 10 + 0.5) / 10
     local levels = s.levels or (s.z and LevelsAt(map, px, py, s.z)) or {}
-    return { npc = s.npc, x = px, y = py, z = s.z, levels = levels, src = s.src }
+    return { npc = s.npc, x = px, y = py, z = s.z or height, levels = levels, src = s.src }
 end
 
 function Spots.Of(id, kind)
@@ -66,12 +68,13 @@ function Spots.Of(id, kind)
     local map, list = ns.maps and ns.maps[id], {}
     if map and map.w2p then
         local learned, used = LearnedOf(id, kind), {}
+        local heights = ns.spotHeights and ns.spotHeights[id] or {}
         for _, s in ipairs(ns.spots and ns.spots[id] or {}) do
             if s.kind == kind then
                 local l = learned[s.npc]
                 used[s.npc] = true
                 if l and (l[1] - s.x) ^ 2 + (l[2] - s.y) ^ 2 > OFF * OFF then s = AsSpot(s.npc, l) end
-                list[#list + 1] = Place(map, s)
+                list[#list + 1] = Place(map, s, heights[s.npc])
             end
         end
         local extra = {}

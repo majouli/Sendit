@@ -14,7 +14,8 @@
   Sightings.On(fn(reading))  reading = { node, anchor = { x, y, z }, x, y (marker centre, frame units, bottom left),
     view = { w, h, m } (screen and half marker in the same units), clamped, state, valid, time, frames }
   Sightings.Nodes() -> the ring now | nil;  Sightings.Place() -> what it runs for | nil
-  Sightings.Recenter(x, y);  Sightings.Hold(on) stop switching while someone else sets the navigation target
+  Sightings.Recenter(x, y);  Sightings.Hold(on) stop switching while someone else sets the navigation target.
+  While the world map is open nothing is switched (each switch makes the map redraw its pins; the marker shows there).
 ]]
 local _, ns = ...
 local Sightings = {}
@@ -146,6 +147,9 @@ local Stop
 local function Tick()
     frames = frames + 1
     if held or not ring then return end
+    -- the world map open: no switching (header)
+    local map = _G["WorldMapFrame"]
+    if map and Call(map.IsShown, map) == true then return end
     if waitUntil then
         if GetTime() < waitUntil then return end
         waitUntil = nil

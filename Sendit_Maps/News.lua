@@ -3,6 +3,34 @@
 ]]
 Sendit:AddNews({
     {
+        version = "1.11.0", icon = "Interface\\Icons\\INV_Misc_Map_01",
+        enUS = {
+            "Your run as boss cards",
+            "The run panel lists the run you picked as boss cards: the next boss on top with the yards left, drag any card to the place you want, click to take a boss next, right-click to skip. A trail leads from you to the next living boss and moves on with each kill. Ways now run on the dungeons' real floors including ramps, bridges and stairs (Blackmaw Hold: every reachable boss), each floor of a drawn map shows its own stretch, closed doors show what opens them, the dungeon's quests sit on its map, and dungeon entrances appear on the zone maps. The arrow keeps to the walkable ground and follows you better.",
+            "Open the map (M) in a dungeon, pick a run at the bottom right and drag its cards.",
+        },
+        deDE = {
+            "Dein Run als Bosskarten",
+            "Das Run-Panel zeigt den gewählten Run als Bosskarten: der nächste Boss oben mit den Metern bis dorthin, jede Karte lässt sich an die gewünschte Stelle ziehen, ein Klick nimmt einen Boss als nächsten, Rechtsklick überspringt ihn. Eine Spur führt von dir zum nächsten lebenden Boss und rückt mit jedem Kill weiter. Wege laufen jetzt auf den echten Böden der Dungeons samt Rampen, Brücken und Treppen (Schwarzschlundfeste: jeder erreichbare Boss), jede Etage einer gezeichneten Karte zeigt ihr eigenes Wegstück, verschlossene Türen zeigen, was sie öffnet, die Quests des Dungeons stehen auf seiner Karte, und Dungeoneingänge erscheinen auf den Zonenkarten. Der Pfeil bleibt auf begehbarem Boden und folgt dir besser.",
+            "Karte (M) im Dungeon öffnen, unten rechts einen Run wählen und seine Karten ziehen.",
+        },
+        frFR = {
+            "Votre parcours en cartes de boss",
+            "Le panneau du parcours montre le parcours choisi en cartes de boss : le prochain boss en haut avec les mètres restants, glissez une carte à la place voulue, un clic prend un boss en suivant, un clic droit le saute. Une trace mène de vous au prochain boss vivant et avance à chaque victoire. Les chemins suivent désormais les vrais sols des donjons, rampes, ponts et escaliers compris (Bastion Faucenegra : chaque boss accessible), chaque étage d'une carte dessinée montre son propre tronçon, les portes fermées indiquent ce qui les ouvre, les quêtes du donjon sont sur sa carte et les entrées de donjon apparaissent sur les cartes de zone. La flèche reste sur le sol praticable et vous suit mieux.",
+            "Ouvrez la carte (M) dans un donjon, choisissez un parcours en bas à droite et glissez ses cartes.",
+        },
+        esES = {
+            "Tu recorrido como cartas de jefes",
+            "El panel del recorrido muestra el recorrido elegido como cartas de jefes: el siguiente jefe arriba con los metros que faltan, arrastra cualquier carta al lugar que quieras, un clic toma un jefe como siguiente, clic derecho lo salta. Un rastro te lleva al siguiente jefe vivo y avanza con cada muerte. Los caminos van ahora por los suelos reales de las mazmorras, con rampas, puentes y escaleras (Bastión Faucenegra: cada jefe alcanzable), cada piso de un mapa dibujado muestra su propio tramo, las puertas cerradas indican qué las abre, las misiones de la mazmorra están en su mapa y las entradas de mazmorras aparecen en los mapas de zona. La flecha se queda en suelo transitable y te sigue mejor.",
+            "Abre el mapa (M) en una mazmorra, elige un recorrido abajo a la derecha y arrastra sus cartas.",
+        },
+        ruRU = {
+            "Ваш забег в виде карточек боссов",
+            "Панель забега показывает выбранный забег карточками боссов: следующий босс сверху с оставшимися метрами, любую карточку можно перетащить на нужное место, щелчок делает босса следующим, правый щелчок пропускает его. След ведёт от вас к следующему живому боссу и сдвигается с каждым убийством. Пути теперь идут по настоящему полу подземелий, включая пандусы, мосты и лестницы (Крепость Черночревов: каждый достижимый босс), каждый этаж нарисованной карты показывает свой участок, закрытые двери показывают, что их открывает, задания подземелья отмечены на его карте, а входы в подземелья — на картах зон. Стрелка держится проходимого пола и лучше следует за вами.",
+            "Откройте карту (M) в подземелье, выберите забег справа внизу и перетащите его карточки.",
+        },
+    },
+    {
         version = "1.10.1", icon = "Interface\\Icons\\INV_Misc_Map_01",
         enUS = {
             "A steadier arrow and tidier dungeon maps",

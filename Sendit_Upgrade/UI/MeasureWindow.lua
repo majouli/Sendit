@@ -50,16 +50,18 @@ local function ModelValues(key, t)
 end
 
 local function Draw()
-    if not frame or not frame:IsShown() then return end
+    if not frame or not frame:IsShown() or not frame.rows then return end  -- size events fire while it is built
     local key, b = PickBucket()
     local t = b and b.physical
+    local c = ns.Measure.Char()
+    local skipped = c and c.skipped or 0
     if not t or (t.n or 0) == 0 then
-        frame.sub:SetText(L.mNone)
+        frame.sub:SetText(skipped > 0 and L.mOnlySkipped:format(skipped) or L.mNone)
         for _, r in ipairs(frame.rows) do r:Hide() end
         frame.foot:SetText("")
         return
     end
-    frame.sub:SetText(L.mTarget:format(key, t.n))
+    frame.sub:SetText(L.mTarget:format(key, t.n) .. (skipped > 0 and L.mSkipped:format(skipped) or ""))
     local model = ModelValues(key, t)
     local track = frame:GetWidth() - 2 * PAD - LABEL_W - VALUE_W - 8
     local top = 0

@@ -79,6 +79,7 @@ local function BuildLog(parent)
     local clear = W.Button(block, "", function()
         picked = nil
         ErrorLog.Clear()
+        Sendit.Debug.Clear()
     end)
     clear:SetPoint("RIGHT", copy, "LEFT", -8, 0)
     block:SetHeight(LIST_ROWS * ROW_H + 2 + 10 + DETAIL_H + 10 + 30)

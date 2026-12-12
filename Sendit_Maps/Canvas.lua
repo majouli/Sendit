@@ -199,6 +199,11 @@ function Methods:Dress(g, state, accent)
     local front = state >= FRONT
     local sheet = front and self.front or self.back
     local colour = front and look.front or look.back
+    if front and (g.state or HIDDEN) >= FRONT then  -- the player's room in or out: only the tone changes
+        for i = g.first, g.last do Tone(self.slots[i].pic, colour, state == ROOM and accent) end
+        g.state = state
+        return
+    end
     for i = g.first, g.last do
         local s = self.slots[i]
         local pic = s.pic

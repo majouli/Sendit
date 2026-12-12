@@ -1,9 +1,9 @@
 --[[
   RunPanel: the panel beside the map window for the instance shown - this run (time, gold, experience,
-  bosses down; RunStats), below it two parts that fold (account: db.runOpen) in one scrolling list: the
-  instance's quests from the "quests" service - to turn in, in the log (with their objectives), can be taken,
-  not yet (level or an earlier quest); a row opens the quest in Sendit Quests, a right click pins its giver -
-  and its loot (RunLoot). The boss panel lies over it while a boss is shown. A tab on its outer edge folds the
+  bosses down; RunStats), below it parts that fold (account: db.runOpen) in one scrolling list: the run picked
+  as boss cards (RunRoute; only where runs exist), the instance's quests from the "quests" service - to turn in, in
+  the log (with their objectives), can be taken, not yet (level or an earlier quest); a row opens the quest in Sendit
+  Quests, a right click pins its giver - and its loot (RunLoot). The boss panel lies over it while a boss is shown. A tab on its outer edge folds the
   whole panel away and back (account: db.runShown).
   RunPanel.Create(window) -> panel;  panel:ShowFor(id);  panel:Place();  panel:OnlyBosses(keep(npc) | nil) the
   bosses whose loot is listed (the level shown)
@@ -145,6 +145,7 @@ local Methods = {}
 function Methods:Open()
     local db = ns.module.db
     db.runOpen = db.runOpen or { quests = true, loot = true }
+    if db.runOpen.route == nil then db.runOpen.route = true end
     return db.runOpen
 end
 
@@ -245,10 +246,7 @@ function Methods:PaintQuests()
     self:Layout()
 end
 
-function Methods:PaintLoot()
-    self.loot:Fill(self.id)
-    self:CountLoot()
-end
+function Methods:PaintLoot() self.loot:Fill(self.id) end  -- counted as its slices come (onGrow)
 
 function Methods:CountLoot()
     local n = self.loot:Count()
@@ -261,7 +259,7 @@ function Methods:OnlyBosses(keep)
     self:CountLoot()
 end
 
--- the two parts one under the other, folded ones as their header only
+-- the parts one under the other, folded ones as their header only
 function Methods:Layout()
     local open, content = self:Open(), self.list.content
     local width = math.max(1, content:GetWidth())
@@ -271,6 +269,16 @@ function Methods:Layout()
         h:SetPoint("RIGHT", -GUTTER, 0)
         h.chevron:Point(open[h.key] and "down" or "right")
         y = y + HEAD + 4
+    end
+    if self.route:Has() then
+        self.routeHead:Show()
+        self.routeHead.count:SetText(self.route:Count())
+        Head(self.routeHead)
+        if open.route then y = y + self.route:Place(y, width - GUTTER) else self.route:Hide() end
+        y = y + 8
+    else
+        self.routeHead:Hide()
+        self.route:Hide()
     end
     Head(self.questHead)
     for i = 1, #self.rows do
@@ -307,21 +315,36 @@ function Methods:Layout()
     content:SetHeight(math.max(1, y))
 end
 
+function Methods:PaintRoute()
+    self.route:Paint()
+    self:Layout()
+end
+
 function Methods:ShowFor(id)
     self.id = id
     self.list:SetVerticalScroll(0)
-    self:PaintRun()
-    self:PaintQuests()
-    self:PaintLoot()
-    self:SetShown(self:Wanted())
+    self.route:ShowFor(id)
+    self:SetShown(self:Wanted())  -- shown now: OnShow refreshes
+    self:Refresh()
     self:Place()
 end
 
+-- the run and the route at once; the quests and the loot (the costly parts) each a frame later, once however often asked
 function Methods:Refresh()
     if not self:IsShown() then return end
-    self:PaintRun()
-    self:PaintQuests()
-    self:PaintLoot()
+    ns.Perf.Time("run panel route", self.route.Paint, self.route)
+    ns.Perf.Time("run panel run", self.PaintRun, self)
+    self:Layout()
+    if self.due then return end
+    self.due = true
+    C_Timer.After(0, function()
+        if not self:IsShown() then self.due = nil return end
+        ns.Perf.Time("run panel quests", self.PaintQuests, self)
+        C_Timer.After(0, function()
+            self.due = nil
+            if self:IsShown() then ns.Perf.Time("run panel loot", self.PaintLoot, self) end
+        end)
+    end)
 end
 
 function RunPanel.Create(window)
@@ -381,11 +404,14 @@ function RunPanel.Create(window)
     panel.list:SetPoint("BOTTOMRIGHT", -PAD + 4, PAD)
     panel.questHead = Section(panel, "quests")
     panel.lootHead = Section(panel, "loot")
+    panel.routeHead = Section(panel, "route")
+    panel.route = ns.RunRoute.Create(panel.list, function() panel:Layout() end)
     panel.empty = T.Text(panel.list.content, "note", "textMuted")
     panel.empty:SetWordWrap(true)
     panel.empty:SetJustifyH("LEFT")
     panel.noLoot = T.Text(panel.list.content, "note", "textMuted")
     panel.loot = ns.RunLoot.Create(panel.list.content)
+    panel.loot.onGrow = function() panel:CountLoot() end
     -- the loot rows follow the width, a frame later (never inside the client's layout pass: see W.ScrollArea)
     local due
     panel.list:HookScript("OnSizeChanged", function()
@@ -402,6 +428,8 @@ function RunPanel.Create(window)
         title:SetText(L.runTitle)
         panel.questHead.title:SetText(L.quests)
         panel.lootHead.title:SetText(L.loot)
+        panel.routeHead.title:SetText(L.route)
+        panel.route:Texts()
         panel.noLoot:SetText(L.noLoot)
         for _, t in ipairs(tiles) do t.label:SetText(L[t.key]) end
     end
@@ -419,6 +447,13 @@ function RunPanel.Create(window)
         self:PaintRun()
     end)
     ns.RunStats.OnChange(function() if panel:IsShown() then panel:PaintRun() end end)
+    -- the run's cards follow kills, skips, picks and the ways measured; the yards left follow the way
+    local function Route(id) if panel:IsShown() and (id == nil or id == panel.id) then panel:PaintRoute() end end
+    ns.Kills.OnChange(function() Route() end)
+    ns.RunPlan.OnChange(Route)
+    ns.TourBar.OnPick(Route)
+    ns.BossOrder.OnChange(Route)
+    ns.Nav.OnChange(function() if panel:IsShown() then panel.route:PaintDistance() end end)
 
     local pending
     local events = CreateFrame("Frame", nil, panel)

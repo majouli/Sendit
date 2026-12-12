@@ -18,9 +18,10 @@ local Methods = {}
 function Methods:DrawRoute()
     local way = self.shown and ns.Nav.Way(self.shown)
     if not way then return self.route:Hide() end
+    self.route:SetColor(ns.TourBar.GoalColor(self.shown))
     self.route:Show(way, function(p)
         if self.art then
-            local f, x, y = ns.Art.FromRooms(self.shown, p[2], p[3], p[1])
+            local f, x, y = ns.Art.FromRooms(self.shown, p[2], p[3], p[1], p[4])
             if f == self.level then return x, y, true end
         else
             return p[2], p[3], (self.level or 0) == 0 or p[1] == self.level
@@ -50,6 +51,7 @@ end
 function Methods:Build(id)
     local map = ns.maps[id]
     self.shown, self.level, self.room = id, nil, nil
+    self.steady:Reset()
     SetFree(self, false)
     local look, style = ns.Catalog.Look(id)
     self.art = look == "art"
@@ -113,11 +115,17 @@ function Methods:Track(s, id)
         local floor, px, py = ns.Art.Player(id, s and s.wx, s and s.wy)
         if not floor and s and s.wx then floor, px, py = ns.Art.Locate(id, s.wx, s.wy, s.wz) end
         if not floor then return self.player:Hide() end
+        local kept = self.steady:Take(floor)  -- a floor flipping at a boundary is no new floor (each one redraws)
+        if kept ~= floor then
+            floor = kept
+            if s and s.wx then px, py = ns.Art.At(id, floor, s.wx, s.wy) end
+            if not px then return self.player:Hide() end
+        end
         if floor ~= self.level then
             Level(self, floor)
-            self.drawn:Build(ns.Art.Floor(id, floor))
-            self:ShowMarks()
-            self:DrawRoute()
+            ns.Perf.Time("compact floor", self.drawn.Build, self.drawn, ns.Art.Floor(id, floor))
+            ns.Perf.Time("compact marks", self.ShowMarks, self)
+            ns.Perf.Time("compact route", self.DrawRoute, self)
         end
         return self.player:Target(px, py, s.facing)
     end
@@ -127,17 +135,17 @@ function Methods:Track(s, id)
         local moved = want ~= self.level
         self.room = s.room
         if moved then Level(self, want) end
-        self.rooms:Paint(self.level, false, self.room)
+        ns.Perf.Time(moved and "compact level" or "compact room", self.rooms.Paint, self.rooms, self.level, false, self.room)
         if moved then
-            self:ShowMarks()
-            self:DrawRoute()
+            ns.Perf.Time("compact marks", self.ShowMarks, self)
+            ns.Perf.Time("compact route", self.DrawRoute, self)
         end
     end
     self.player:Target(s.x, s.y, s.facing)
 end
 
 function LiveMap.Create(parent, zoom)
-    local live = { parent = parent, zoom = zoom or 1.2, free = false }
+    local live = { parent = parent, zoom = zoom or 1.2, free = false, steady = ns.Steady.New() }
     for name, fn in pairs(Methods) do live[name] = fn end
     live.rooms = ns.Canvas.Create(parent)
     live.drawn = ns.Art.CreateCanvas(parent)
@@ -152,7 +160,7 @@ function LiveMap.Create(parent, zoom)
     live.view.onPan = function() SetFree(live, true) end
     live.route = ns.RouteLine.Create(live.view)
     local function Visible() return live.shown and parent:IsVisible() end
-    ns.Tracker.On(function(s, id) if parent:IsVisible() then live:Track(s, id) end end)
+    ns.Tracker.On(function(s, id) if parent:IsVisible() then live:Track(s, id) end end, "liveMap")
     ns.Kills.OnChange(function() if Visible() then live:ShowMarks() end end)  -- cross out the dead
     ns.BossOrder.OnChange(function(id) if Visible() and live.shown == id then live:ShowMarks() end end)
     ns.CaveQuests.OnChange(function() if Visible() then live:ShowMarks() end end)

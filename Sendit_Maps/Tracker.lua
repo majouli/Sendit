@@ -4,7 +4,8 @@
   last one lets go it runs on LINGER s more, so the window opened again finds the player at once (a new place
   stops it at once).
   Tracker.Want(who, on)  "window" / "overlay"
-  Tracker.On(fn(state | false, id))  every TICK s while running; false: no position yet (Locator busy)
+  Tracker.On(fn(state | false, id)[, name])  every TICK s while running; false: no position yet (Locator busy);
+    name: its part in the slow frames Perf records
   Tracker.OnRun(fn(instance map ID | nil)) it starts / stops
   Tracker.Running() -> instance map ID | nil;  Tracker.Locating() -> the Locator is looking
   state = Position's { x, y, facing, outside, room, level }
@@ -15,7 +16,7 @@ ns.Tracker = Tracker
 
 local TICK = 1 / 30       -- the located position moves smoothly only when read this often
 local LINGER = 60
-local wants, listeners, runs = {}, {}, {}
+local wants, listeners, names, runs = {}, {}, {}, {}
 local pos, lingering
 
 local driver = CreateFrame("Frame")
@@ -58,7 +59,10 @@ function Tracker.Want(who, on)
     Update()
 end
 
-function Tracker.On(fn) listeners[#listeners + 1] = fn end
+function Tracker.On(fn, name)
+    listeners[#listeners + 1] = fn
+    names[#listeners] = name or ("listener" .. #listeners)
+end
 function Tracker.OnRun(fn) runs[#runs + 1] = fn end
 function Tracker.Running() return pos and pos.id or nil end
 function Tracker.Locating() return ns.Locator.IsRunning() end
@@ -68,8 +72,10 @@ driver:SetScript("OnUpdate", function(_, elapsed)
     wait = wait + elapsed
     if wait < TICK or not pos then return end
     wait = 0
-    local state = pos:Read() or false
-    for _, fn in ipairs(listeners) do fn(state, pos.id) end
+    local state = ns.Perf.Time("read", pos.Read, pos) or false
+    for i, fn in ipairs(listeners) do
+        if pos then ns.Perf.Time(names[i], fn, state, pos.id) end
+    end
 end)
 
 local events = CreateFrame("Frame")

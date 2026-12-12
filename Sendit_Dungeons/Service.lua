@@ -3,8 +3,8 @@
   Drops(itemID) -> { { id, boss = index, chance, dungeon = name, bossName, raid, min, max }, ... }
                    biggest chance first; nil when no boss drops it
   Open(id, bossIndex)   the browser at that dungeon, scrolled to the boss
-  Boss(npcID) -> { id, boss = index, enc (encounter ID, 0: none), name, display, rare, loot = { { itemID,
-    chance % }, ... } } | nil  (the map's
+  Boss(npcID) -> { id, boss = index, enc (encounter ID, 0: none), name, display, rare, dungeon = its dungeon's (wing's)
+    name, loot = { { itemID, chance % }, ... } } | nil  (the map's
     boss pins and their loot panel)
   Map(instanceMapID) -> { name (suite language; an instance of wings only: the words its wings share), raid, min, max,
     art (loading screen file ID) } | nil
@@ -64,7 +64,7 @@ local function Boss(npc)
     if not e then return nil end
     local boss = e.d.bosses[e.b]  -- the name now: it follows a language switch
     return { id = e.d.id, boss = e.b, enc = boss.enc, name = DB.BossName(boss), display = boss.display, rare = boss.rare,
-        loot = DB.Loot(boss) }
+        dungeon = DB.Name(e.d), loot = DB.Loot(boss) }
 end
 
 local function Fold(s) return type(s) == "string" and s:lower():gsub("[%s%p]", "") or nil end

@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: Sendit: Maps
 ## Notes: Maps of every dungeon and raid, level by level, with the bosses. The map key opens it inside an instance. Part of the Sendit suite.
-## Version: 1.10.1
+## Version: 1.11.0
 ## X-License: GPL-3.0
 ## X-Curse-Project-ID: 1836843
 ## IconTexture: Interface\AddOns\Sendit_Maps\Media\Icon
@@ -12,15 +12,21 @@
 Locale.lua
 Init.lua
 Debug.lua
+Perf.lua
+Steady.lua
 Data\Maps.lua
 Data\Anchors.lua
 Data\Spots.lua
+Data\SpotHeights.lua
 Data\Entrances.lua
+Data\Doors.lua
+Data\QuestSpots.lua
 Data\Art.lua
 Data\ArtGroups.lua
 Data\Completed.lua
 Data\Atlas.lua
 Data\Caves.lua
+Data\WorldDoors.lua
 Data\CaveMinimap.lua
 Data\CaveFloors.lua
 Data\CaveRooms.lua
@@ -32,8 +38,10 @@ Canvas.lua
 Art.lua
 Caves.lua
 CaveQuests.lua
+InstanceQuests.lua
 View.lua
 Marks.lua
+LockMarks.lua
 LevelBar.lua
 Arrow.lua
 LootCells.lua
@@ -45,25 +53,36 @@ Lines.lua
 Search.lua
 Ease.lua
 Locator.lua
+Corridor.lua
 Motion.lua
 Camera.lua
 LabHooks.lua
 Rooms.lua
 Position.lua
 Tracker.lua
+TrackerTrace.lua
 Entrances.lua
 Walks.lua
 Route.lua
+Doors.lua
 BossOrder.lua
+TourRules.lua
+Tours.lua
 Footing.lua
 Nav.lua
 CaveTargets.lua
+WorldDoors.lua
 RouteLine.lua
+TourBar.lua
 Kills.lua
+RunPlan.lua
+RunGoal.lua
 KillEvidence.lua
 BossSpots.lua
 RunStats.lua
 RunLoot.lua
+RunCard.lua
+RunRoute.lua
 RunPanel.lua
 CavePanel.lua
 MapOptions.lua

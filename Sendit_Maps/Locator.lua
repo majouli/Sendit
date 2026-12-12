@@ -16,7 +16,8 @@
   Between fits the head walks: the speed (GetUnitSpeed; secret in combat, then the last pace while the client says
   the player moves, slower backwards) along the facing turned by the movement keys. The facing is the look while the
   mouse steers or a turn key turns, else it stays; walking without the mouse, every STRIDE yards FACE_GAIN of the
-  difference between the fits' way and the walk's turns it. The head stays on the instance's walkable ground.
+  difference between the fits' way and the walk's turns it. The head stays on the instance's walkable ground: the
+  walk slides along its walls (Corridor), a head off it goes to the nearest floor.
   Locator.Available() / Start(instanceMapID | "world", center?) / Stop() / IsRunning()
   Locator.Get() -> x, y (world), height, heading (of the walk), age (0), speed, doubt (yards) | nil
   Locator.Shown() -> the same as the arrow shows it (Ease), and the look (8th)
@@ -59,6 +60,8 @@ local RECENTER = 150                                     -- yards from the ring'
 local PACE, PACE_BACK = 7, 4.5                           -- yards/s: run speed until measured, backwards (assumption)
 local DRIFT = { still = 0.02, time = 0.2, walked = 0.5, steered = 0.2 }  -- doubt growth per s / per yard
 local ZOOM_EASE = 0.12
+local FACTOR_MOST = 1.9333                                -- the client's cap on the distance factor: with the cvar at 4
+                                                         -- the zoom still tops out at 29 (15 x 1.9333)
 local HEAD = 1.7                                         -- yards from the camera's target point down to the feet
 local FAR = 2500
 local atan2 = math.atan2 or math.atan
@@ -442,7 +445,7 @@ local function Walk(elapsed)
         -- the camera stands the zoom times the client's distance factor away (measured against the client's own
         -- position in the open world: the cvar's 1.93 took the head's lag along the look from 6.4 to 1 yard)
         local factor = C_CVar and tonumber(Call(C_CVar.GetCVar, "cameraDistanceMaxZoomFactor")) or 1
-        zoom = zoom * factor
+        zoom = zoom * min(factor, FACTOR_MOST)
         lens = (lens or zoom) + (zoom - (lens or zoom)) * (1 - math.exp(-elapsed / ZOOM_EASE))
     end
     if not est then return going end
@@ -460,6 +463,13 @@ local function Walk(elapsed)
     if step > 0 then
         local along = (face or est.yaw) + (offset or 0)
         local dx, dy = cos(along) * step, sin(along) * step
+        local x, y, feet = nil, nil, nil
+        if type(running) == "number" then x, y, feet = ns.Corridor.Step(running, est.px, est.py, est.pz - HEAD, dx, dy, elapsed) end
+        if x then  -- slid along a wall: the way it went
+            dx, dy = x - est.px, y - est.py
+            est.pz = feet + HEAD
+            if dx ~= 0 or dy ~= 0 then along = atan2(dy, dx) end
+        end
         track.x, track.y = track.x + dx, track.y + dy
         est.px, est.py = est.px + dx, est.py + dy
         est.heading = along

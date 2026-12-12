@@ -11,7 +11,7 @@ local last, lastId, lastAt
 
 ns.Tracker.On(function(state, id)
     if state and state.wx and state.wy then last, lastId, lastAt = state, id, GetTime() end
-end)
+end, "bossSpots")
 
 ns.Kills.OnLooted(function(id, npc)
     if last and lastId == id and GetTime() - lastAt <= FRESH then

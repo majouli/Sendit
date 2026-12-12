@@ -7,10 +7,13 @@
   its level outlines (one flat layer per level, the level changes joining them).
   A search from the goal gives every layer its next step towards it; the way from any spot follows those.
   Route.Grid(id) -> grid (the last map's kept; not while the walk data may still load);  Route.Release() lets it go
-  Route.Search(grid, level, x, y[, z]) -> search | nil (no floor near the goal); z (world height): the goal is the
-    floor at that height where floors lie above each other
-  search:Run(budget) -> done   (steps per call; nil = to the end)
-  Route.Way(search, level, x, y[, z]) -> { { level, x, y }, ... } (map pixels, straightened), yards | nil
+  Route.Warm(id) -> decoded: the map's floors decoded a slice a frame (on entering an instance); Grid finishes it at once
+  Route.Search(grid, level, x, y[, z][, blocked]) -> search | nil (no floor near the goal); z (world height): the goal
+    is the floor at that height where floors lie above each other; blocked = { [layer] = true }: never walked (a shut door)
+  search:Run(budget) -> done   (steps per call, at most SLICE_MS a call; nil = to the end)
+  Route.Way(search, level, x, y[, z]) -> { { level, x, y, z }, ..., hints = { { "jump", level, x, y, yards down }, ... } }
+    (map pixels, straightened, z the floor's height: a drawn map's floor by it; hints: where it jumps down), yards,
+    layers walked | nil
     a point's level changes only where the way stays HOLD yards on the new level (rooms of two levels
     meet along walked borders), so the way shows unbroken on each level
   Route.Near(grid, level, x, y[, z, want]) -> layer | nil  the floor nearest a spot (level 0: any level)
@@ -28,6 +31,8 @@ local SNAP = 12           -- cells: how far a spot off the floor is moved onto i
 local UP, DROP = 2.2, 5   -- yards per straight step: the climb a step allows, the jump down
 local LINK_COST = 8       -- map pixels: taking a level change of the outline fallback
 local HOLD = 8            -- yards on a new level before the way's level changes
+local STEP_DOWN = 3       -- yards down in one step (two yards on) that no stair or ramp has: a fall
+local JUMP = 5            -- yards a fall must reach to be named on the way
 local FLAT = 1000         -- yards between the outline fallback's levels (never a step)
 local DIAG = math.sqrt(2)
 local B64 = {}
@@ -59,12 +64,17 @@ end
 
 -- the client's floors: "~" + 2 digits skips cells; a DELTA char is a plain cell; else n then n layers of
 -- height (2 digits, quarter yards) + level (+32: 2 digits follow, the steps a wall blocks)
-local function Decode(w, yards)
+-- (pause: called every PAUSE_CELLS cells - a warm-up's yield)
+local PAUSE_CELLS = 3000
+local function Decode(w, yards, pause)
     local g = New(w.x0, w.y0, w.cell, w.cols, w.rows, yards)
     local s, i, idx = w.data, 1, 0
     local lastQ, lastLevel = 0, 1
     local byte = string.byte
+    local cells = 0
     while i <= #s do
+        cells = cells + 1
+        if pause and cells % PAUSE_CELLS == 0 then pause() end
         local c = byte(s, i)
         if c == 126 then  -- "~"
             idx = idx + B64[byte(s, i + 1)] * 64 + B64[byte(s, i + 2)]
@@ -164,6 +174,7 @@ local function Outlines(map, yards)
     for idx = 0, g.cols * g.rows - 1 do
         for level in pairs(levels[idx] or {}) do AddLayer(g, idx, level * FLAT, level) end
     end
+    g.outline = true  -- heights are levels here, no falls
     for _, link in ipairs(map.links or {}) do
         local a = Route.Near(g, link[1], link[3], link[4])
         local b = Route.Near(g, link[2], link[3], link[4])
@@ -175,8 +186,21 @@ local function Outlines(map, yards)
     return g
 end
 
+local warming  -- { id, co }: a decode spread over frames (Route.Warm)
+
+local function Finish()
+    local w = warming
+    warming = nil
+    while coroutine.status(w.co) ~= "dead" do
+        local ok, err = coroutine.resume(w.co)
+        if not ok then error(err, 0) end
+    end
+end
+
 function Route.Grid(id)
+    if warming and warming.id == id then Finish() end
     if grids[id] ~= nil then return grids[id] or nil end
+    warming = nil
     grids = {}  -- one map's grid at a time (a decoded map holds a lot)
     local map = ns.maps[id]
     local t = map and map.w2p
@@ -187,7 +211,55 @@ function Route.Grid(id)
     return g
 end
 
-function Route.Release() grids = {} end
+function Route.Release() grids, warming = {}, nil end
+
+-- the decode of an instance's floors a slice a frame (WARM_MS), so the first way asked for finds them ready
+local WARM_MS = 3
+local warmer = CreateFrame("Frame")
+warmer:Hide()
+warmer:SetScript("OnUpdate", function(self)
+    local w = warming
+    if not w then return self:Hide() end
+    local clock = debugprofilestop
+    local began = clock and clock()
+    repeat
+        local ok, err = coroutine.resume(w.co)
+        if not ok then
+            warming = nil
+            self:Hide()
+            error(err, 0)
+        end
+    until coroutine.status(w.co) == "dead" or (began and clock() - began >= WARM_MS)
+    if coroutine.status(w.co) == "dead" then
+        warming = nil
+        self:Hide()
+    end
+end)
+
+function Route.Warm(id)
+    if grids[id] ~= nil then return true end
+    if warming and warming.id == id then return false end
+    local map, walk = ns.maps[id], ns.Walks.Of(id)
+    if not (map and walk) then return false end
+    local t = map.w2p
+    local yards = t and math.sqrt(t[1] ^ 2 + t[2] ^ 2) or 2
+    warming = { id = id }
+    warming.co = coroutine.create(function()
+        local g = Decode(walk, yards, coroutine.yield)
+        grids = { [id] = g or false }
+    end)
+    warmer:Show()
+    return false
+end
+
+-- entering an instance (after the walk data's load and the last map's release, both on this event)
+warmer:RegisterEvent("PLAYER_ENTERING_WORLD")
+warmer:SetScript("OnEvent", function()
+    C_Timer.After(0, function()
+        local id = select(8, GetInstanceInfo())
+        if IsInInstance() and id then Route.Warm(id) end
+    end)
+end)
 
 local function Centre(g, n)
     local idx = g.at[n]
@@ -303,13 +375,18 @@ function Route.Moves(g, n, fn)
 end
 
 local Methods = {}
+local SLICE_MS, CLOCK_EVERY = 2, 200  -- a sliced run stops after this many ms (the clock read every CLOCK_EVERY steps)
 
 function Methods:Run(budget)
-    local g, dist, nextOf, heap, cost = self.grid, self.dist, self.next, self.heap, self.cost
+    local g, dist, nextOf, heap, cost, blocked = self.grid, self.dist, self.next, self.heap, self.cost, self.blocked
     local cols, rows = g.cols, g.rows
     local done = 0
+    local clock = budget and _G.debugprofilestop
+    local began = clock and clock()
     while heap[1] do
-        if budget and done >= budget then return false end
+        if budget and (done >= budget or (clock and done % CLOCK_EVERY == 0 and done > 0 and clock() - began >= SLICE_MS)) then
+            return false
+        end
         done = done + 1
         local node, d = Pop(heap, cost)
         if d <= dist[node] then
@@ -324,7 +401,7 @@ function Methods:Run(budget)
                     local up, down = DROP * s[3], UP * s[3]  -- searched from the goal: the step runs the other way
                     for other = first, first + g.count[idx2] - 1 do
                         local dz = g.z[other] - z
-                        if dz <= up and -dz <= down and Open(g, other, node, BACK[si]) then
+                        if dz <= up and -dz <= down and Open(g, other, node, BACK[si]) and not (blocked and blocked[other]) then
                             local nd = d + s[3] * g.cell
                             if nd < (dist[other] or math.huge) then
                                 dist[other], nextOf[other] = nd, node
@@ -336,7 +413,7 @@ function Methods:Run(budget)
             end
             for _, other in ipairs(g.extra[node] or {}) do
                 local nd = d + LINK_COST
-                if nd < (dist[other] or math.huge) then
+                if nd < (dist[other] or math.huge) and not (blocked and blocked[other]) then
                     dist[other], nextOf[other] = nd, node
                     Push(heap, cost, other, nd)
                 end
@@ -349,14 +426,14 @@ end
 
 local GOAL_TALL = 4  -- yards: a goal with a height takes the floors this near to it in its cell and the next ones
 
-function Route.Search(g, level, x, y, z)
+function Route.Search(g, level, x, y, z, blocked)
     if not g then return nil end
     local goal = Route.Near(g, z and 0 or level, x, y, z)
     if not goal then return nil end
-    local search = { grid = g, goal = goal, dist = {}, next = {}, heap = {}, cost = {} }
+    local search = { grid = g, goal = goal, dist = {}, next = {}, heap = {}, cost = {}, blocked = blocked }
     for name, fn in pairs(Methods) do search[name] = fn end
     local function Seed(n)
-        if search.dist[n] then return end
+        if search.dist[n] or (blocked and blocked[n]) then return end
         search.dist[n] = 0
         Push(search.heap, search.cost, n, 0)
     end
@@ -402,6 +479,32 @@ local function Clear(g, a, b)
     return math.abs(z - g.z[b]) < 0.01
 end
 
+-- where a way jumps down: a one-way jump across a gap, or a drop deeper than JUMP (a fall of several steps counts
+-- once, at its top) -> { { "jump", level, x, y, yards down }, ... }
+local function Hints(g, nodes, shown)
+    local out, last = {}, nil
+    if g.outline then return out end
+    for i = 1, #nodes - 1 do
+        local a, b = nodes[i], nodes[i + 1]
+        local leap = false
+        for _, o in ipairs(g.leaps[a] or {}) do if o == b then leap = true end end
+        local drop = g.z[a] - g.z[b]
+        if leap or drop > STEP_DOWN then
+            if last and last.to == i then
+                last.to, last[5] = i + 1, last[5] + math.max(0, drop)
+            else
+                local px, py = Centre(g, a)
+                last = { "jump", shown[i], px, py, math.max(0, drop), to = i + 1 }
+                out[#out + 1] = last
+            end
+        end
+    end
+    for k = #out, 1, -1 do
+        if out[k][5] < JUMP then table.remove(out, k) else out[k].to = nil end
+    end
+    return out
+end
+
 -- the level each node of the way is shown on: runs of one level shorter than HOLD keep the level before
 -- (the first and the last run keep their own: the start's floor, the goal's)
 local function Levels(search, nodes)
@@ -433,12 +536,13 @@ function Route.Way(search, level, x, y, z)
     local way, i = {}, 1
     while i <= #nodes do
         local px, py = Centre(g, nodes[i])
-        way[#way + 1] = { shown[i], px, py }
+        way[#way + 1] = { shown[i], px, py, g.z[nodes[i]] }
         if i == #nodes then break end
         local j = i + 1
         while j + 1 <= #nodes and shown[j + 1] == shown[i] and Clear(g, nodes[i], nodes[j + 1]) do j = j + 1 end
         i = j
     end
-    way[1] = { way[1][1], x, y }
-    return way, search.dist[start] / g.yards
+    way[1] = { way[1][1], x, y, z or way[1][4] }
+    way.hints = Hints(g, nodes, shown)
+    return way, search.dist[start] / g.yards, nodes
 end

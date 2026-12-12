@@ -17,8 +17,7 @@
     enter X    the previous instance -> away; every unseen run ends, every away run past AWAY_LIMIT ends
                (the client resets an empty instance); X: back into a finished run (run.ended) ends it;
                X -> inside (a new run when it had none)
-    lock       killed names mark their bosses; on the entering read a lock that lists bosses with none
-               killed ends a run holding kills (someone reset the instance)
+    lock       killed names mark their bosses (Forever's lock lists the bosses but never one killed: it ends no run)
     won        an encounter won: its ID and its boss by name are marked
     pulled     an encounter of a boss already killed in this run: another copy - the run ends
     creature   after entering, until decided: one creature with the run's copy key keeps the run; AGREE
@@ -31,11 +30,13 @@
   marks only add; evidence about the place (lock, won, pulled, creature) counts only inside an instance;
   an away run past AWAY_LIMIT is gone for every reader (Peek), not only on entering.
 
-  Kills.Killed(id, enc, npc) -> true | nil   (by encounter ID, NPC, or the NPC's encounter ID)
+  Kills.Killed(id, enc, npc) -> true | nil   (by encounter ID, NPC, or the NPC's encounter ID; the player's own
+    word on an NPC first: Kills.ByHand(id, npc, killed), kept in run.hand = { [npc] = bool })
   Kills.OnChange(fn)          after a mark, a run ending, and every entering (also outside)
   Kills.OnLooted(fn(id, npc)) a boss's corpse was looted - the player stands at it
   Kills.Current() -> instance map ID, its run (made when missing) | nil outside
   Kills.Peek(id) -> that instance's run | nil
+  Kills.Own(id) -> that instance's run, made when missing (others keep their fields in it: RunPlan, RunStats)
   Kills.Report() -> lines (/maps probe)
   Kills.Apply(kind, evidence)  kinds above; evidence fields in each handler
 ]]
@@ -101,6 +102,7 @@ local function Away(run) return type(run.left) == "number" and run.left or nil e
 local function End(id, why)
     Store()[id] = nil
     ns.Debug("kills end", id, why)
+    ns.Trace("run ended", id, why)
 end
 
 local function Peek(id)
@@ -123,11 +125,10 @@ local function Open()
     return run
 end
 
-local function Holds(run) return next(run.encs) ~= nil or next(run.npcs) ~= nil end
-
 local function Killed(id, enc, npc)
     local run = Peek(id)
     if not run then return nil end
+    if npc and type(run.hand) == "table" and run.hand[npc] ~= nil then return run.hand[npc] or nil end
     if type(enc) == "number" and enc ~= 0 and run.encs[enc] then return true end
     if npc then
         if run.npcs[npc] then return true end
@@ -175,12 +176,6 @@ end
 function Handle.lock(e)
     if not here then return false end
     local run = Open()
-    if e.entering and e.complete and e.total > 0 and #e.killed == 0 then
-        if not Holds(run) then return false end
-        End(here, "lock lists none killed")
-        Open()
-        return true
-    end
     local changed = false
     for _, name in ipairs(e.killed) do
         changed = Mark(run, "npcs", NpcByName(here, name)) or changed
@@ -275,10 +270,45 @@ function Handle.reset(e)
     return changed
 end
 
+-- the run of an instance, made when there is none (outside it: as one left now)
+function Kills.Own(id)
+    if type(id) ~= "number" then return nil end
+    local run = id == here and Open() or Peek(id)
+    if not run then
+        run = { encs = {}, npcs = {}, left = time() }
+        Store()[id] = run
+    end
+    return run
+end
+
+-- the player's own word on a boss: killed or not, over any evidence, for this run (a run made for it when there is none)
+function Kills.ByHand(id, npc, killed)
+    if type(id) ~= "number" or not npc then return end
+    local run = Kills.Own(id)
+    if not run then return end
+    run.hand = type(run.hand) == "table" and run.hand or {}
+    run.hand[npc] = killed == true
+    ns.Trace("by hand", id, npc, killed == true)
+    Tell(changeFns)
+end
+
+-- an evidence's plain fields for the debug trace: "key=value ..."
+local function Fields(e)
+    local out = {}
+    for k, v in pairs(e) do
+        if type(v) ~= "table" then out[#out + 1] = tostring(k) .. "=" .. tostring(v) end
+    end
+    table.sort(out)
+    return table.concat(out, " ")
+end
+
 function Kills.Apply(kind, e)
     local fn = Handle[kind]
     if not fn then return end
-    if fn(e or {}) then Tell(changeFns) end
+    e = e or {}
+    local changed = fn(e)
+    if Sendit.Debug.On() then ns.Trace("evidence", kind, changed and "changed" or "-", Fields(e), "here", here) end
+    if changed then Tell(changeFns) end
 end
 
 Kills.Killed = Killed

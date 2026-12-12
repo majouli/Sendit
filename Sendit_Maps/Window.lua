@@ -3,7 +3,7 @@
   Window.Open([id]) the instance or cave you are in, else the last instance shown / Toggle() / Hide() / Shown()
   A cave (Caves) shows like an instance (its rooms when it has them, else only Blizzard's map), outside the list
   and with its list of where to go (CavePanel) instead of the run panel; the level column picks its floor.
-  Window.ShowBoss(npc) the boss and its loot beside the map
+  Window.ShowBoss(npc) the boss and its loot beside the map;  Window.Spotlight(npc | nil) its pin lit on the map
   Looks (Catalog.Look, profile mapStyle, also switched in the header): the rooms in the drawn look (default)
   or as pictures (levels, level changes, the portal, the player's room tinted), or the client's own drawn map
   (its floors in the level column; raids without room data always).
@@ -22,7 +22,7 @@ ns.Window = Window
 local WIDTH, HEIGHT = 1040, 680
 local HEADER, PAD, SIDE, ROW = 64, 16, 230, 26
 
-local frame, canvas, rooms, drawn, view, marks, levels, boss, run, cave, player, route
+local frame, canvas, rooms, drawn, view, marks, levels, boss, run, cave, player, route, tours
 local mode  -- "art" | "rooms" for the map shown
 local FLOOR = { 0.85, 0.72, 0.45 }  -- the level column's stripe for a drawn map's floors
 local PARCHMENT = { 0.62, 0.5, 0.33 }  -- the ground under the drawn look
@@ -31,6 +31,7 @@ local RETURN, MOVE = 3, 3  -- a level browsed by hand: seconds and yards walked 
 local browsed  -- { at, wx, wy }: when (and where the player stood) a level was browsed by hand
 local Browse
 local current, level = nil, 0
+local steadyFloor = ns.Steady.New()  -- the drawn floor the player is on, held through flips at a boundary
 local rows, heads = {}, {}
 
 local function Profile() return ns.module.profile end
@@ -48,21 +49,40 @@ local function Floors(n)  -- the level column's model of n drawn floors
     return floorLevels[n]
 end
 
--- the way to the goal on the level / floor shown
-local function DrawRoute()
-    local way = current and ns.Nav.Way(current)
-    if not way then return route:Hide() end
-    route:Show(way, function(p)
-        if mode == "art" then
-            local f, x, y = ns.Art.FromRooms(current, p[2], p[3], p[1])
-            if f == level then return x, y, true end
-        else
-            return p[2], p[3], level == 0 or p[1] == level
-        end
-    end)
+local function Place(p)
+    if mode == "art" then
+        local f, x, y = ns.Art.FromRooms(current, p[2], p[3], p[1], p[4])
+        if f == level then return x, y, true end
+    else
+        return p[2], p[3], level == 0 or p[1] == level
+    end
 end
 
-local function SetLevel(value)
+-- any point of a way on the level / floor shown: a drawn floor maps a point of another floor through its own box
+local function PlaceAny(p)
+    if mode ~= "art" then return p[2], p[3], level == 0 or p[1] == level end
+    local f, x, y = ns.Art.FromRooms(current, p[2], p[3], p[1], p[4])
+    if f == level then return x, y, true end
+    local map = ns.maps[current]
+    if not map then return nil end
+    local wx, wy = ns.Art.FromTiles(map, p[2], p[3])
+    if not wx then return nil end
+    local ax, ay = ns.Art.At(current, level, wx, wy)
+    return ax, ay, false
+end
+
+-- the way to the goal and the ready-made run picked (TourBar, the whole run on every level) on the level shown
+local function DrawRouteNow()
+    tours:Draw(PlaceAny)
+    local way = current and ns.Nav.Way(current)
+    if not way then return route:Hide() end
+    route:SetColor(ns.TourBar.GoalColor(current))
+    route:Show(way, Place)
+end
+
+local function DrawRoute() return ns.Perf.Time("route lines", DrawRouteNow) end
+
+local function SetLevelNow(value)
     if value ~= level and canvas.fade then canvas.fade:Restart() end  -- a new level blends in
     level = value
     if mode == "art" then
@@ -84,6 +104,13 @@ local function SetLevel(value)
     run:OnlyBosses(level > 0 and function(npc) return marks:OnLevel(npc) end or nil)
     levels:Set(ns.maps[current], level, lastLevel)
     DrawRoute()
+end
+
+local function SetLevel(value) return ns.Perf.Time("level", SetLevelNow, value) end
+
+-- the player's room tinted: only the canvas (a new room is no new level - pins, run and ways stay)
+local function PaintRoom()
+    if mode ~= "art" and current then canvas:Paint(level, Profile().others ~= false, room) end
 end
 
 -- the header: the instance's loading screen behind the title, fading into the window
@@ -123,7 +150,7 @@ local function Show(id)
     frame.noArt:SetShown(not ns.Art.Has(id))
     frame.exit:SetShown(ns.Caves.Is(id) and ns.maps[id] ~= nil and #ns.Entrances.Of(id) > 0)
     frame.style:SetShown(ns.Catalog.HasRooms(id))  -- a cave without rooms has Blizzard's map only
-    run:ShowFor(id)
+    ns.Perf.Time("open run panel", run.ShowFor, run, id)
     cave:ShowFor(ns.Caves.Is(id) and id or nil)
     follow, lastLevel, room, browsed = true, nil, nil, nil
     if player then player:Hide() end
@@ -148,11 +175,13 @@ local function Show(id)
         level = 0
         SetLevel(1)
     else
-        canvas:Build(ns.maps[id])
+        ns.Perf.Time("open canvas", canvas.Build, canvas, ns.maps[id])
         level = 0
         view:Fit()
         SetLevel(0)
     end
+    steadyFloor:Reset()
+    ns.Perf.Time("open runs", tours.ShowFor, tours, id)
     PaintList()
 end
 
@@ -406,6 +435,34 @@ local function Create()
     marks = ns.Marks.Create(view)
     player = ns.Arrow.Create(view)
     route = ns.RouteLine.Create(view)
+    tours = ns.TourBar.Create(frame.mapArea, view, function() if current then SetLevel(level) end end)
+    tours:SetPoint("BOTTOMRIGHT", -10, 10)
+    tours:SetFrameLevel(frame.viewport:GetFrameLevel() + 700)
+    -- a leg of the run shown under the cursor: where it leads (its boss lit), a click shows that boss
+    local hovered
+    view.onHover = function(cx, cy)
+        local k, leg = nil, nil
+        if cx then k, leg = tours:At(cx, cy) end
+        if k == hovered then return end
+        hovered = k
+        if not leg then
+            Window.Spotlight(nil)
+            return GameTooltip:Hide()
+        end
+        local svc = Sendit.Service("dungeons")
+        local info = svc and svc.Boss and svc.Boss(leg.npc)
+        GameTooltip:SetOwner(frame.viewport, "ANCHOR_CURSOR")
+        GameTooltip:SetText(L.legTo:format(k, info and info.name or "?"), ns.TourBar.Color(k))
+        local r, g, b = T.Color("textDim")
+        if leg.yards then GameTooltip:AddLine(L.tourYards:format(math.floor(leg.yards + 0.5)), r, g, b) end
+        GameTooltip:AddLine(L.legTip, r, g, b, true)
+        GameTooltip:Show()
+        Window.Spotlight(leg.npc)
+    end
+    view.onClick = function(cx, cy)
+        local _, leg = tours:At(cx, cy)
+        if leg then boss:ShowBoss(leg.npc) end
+    end
     view.onShiftClick = function(x, y)  -- a spot of the room map becomes the goal (a cave's drawn map too)
         ns.Nav.SetOnMap(current, mode ~= "rooms", level, x, y, level ~= 0 and level or lastLevel)
     end
@@ -466,6 +523,11 @@ local function TrackArt(s)
         Status(s and L.outside or (ns.Tracker.Locating() and L.locating or L.subtitle))
         return
     end
+    local kept = steadyFloor:Take(floor)  -- a floor flipping at a boundary is no new floor (each one redraws)
+    if kept ~= floor then
+        floor = kept
+        if s and s.wx then px, py = ns.Art.At(current, floor, s.wx, s.wy) end
+    end
     local moved = floor ~= lastLevel
     lastLevel = floor
     if Back(s) then follow = true end
@@ -483,7 +545,7 @@ local function Track(s, id)
     if not s or s.outside or not s.x then
         player:Hide()
         Status(s and L.outside or (ns.Tracker.Locating() and L.locating or L.subtitle))
-        if room then room = nil; SetLevel(level) end
+        if room then room = nil; PaintRoom() end
         return
     end
     player:Target(s.x, s.y, s.facing)
@@ -496,18 +558,19 @@ local function Track(s, id)
         SetLevel(s.level)
     elseif s.room ~= room then
         room = s.room
-        SetLevel(level)
+        PaintRoom()
     end
     if s.level then follow = false end
     Status(s.level and count > 1 and L.hereLevel:format(s.level) or L.here)
     if moved then levels:Set(ns.maps[current], level, lastLevel) end
 end
-ns.Tracker.On(Track)
+ns.Tracker.On(Track, "window")
 
 function Window.ShowBoss(npc)
     if not Window.Shown() then Window.Open() end
     boss:ShowBoss(npc)
 end
+function Window.Spotlight(npc) if marks then marks:Spotlight(npc) end end
 function Window.Hide() if frame then frame:Hide() end end
 function Window.Toggle() if frame and frame:IsShown() then Window.Hide() else Window.Open() end end
 function Window.Shown() return frame ~= nil and frame:IsShown() end
@@ -543,8 +606,8 @@ Sendit.OnSettingsChanged(function() Window.Refresh() end)
 ns.Nav.OnChange(function() if Window.Shown() then DrawRoute() end end)
 ns.Kills.OnChange(function() if Window.Shown() and current then SetLevel(level) end end)  -- cross out the dead
 ns.BossOrder.OnChange(function(id) if Window.Shown() and current == id then SetLevel(level) end end)
-ns.CaveQuests.OnChange(function()  -- a cave's quest marks follow the quest log
-    if not (Window.Shown() and current and ns.Caves.Is(current)) then return end
+ns.CaveQuests.OnChange(function()  -- the quest marks (a cave's, an instance's) follow the quest log
+    if not (Window.Shown() and current) then return end
     if mode == "art" then marks:ShowArt(current, level) else marks:Show(current, ns.maps[current], level, Browse) end
 end)
 

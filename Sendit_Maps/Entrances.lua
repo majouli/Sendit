@@ -82,7 +82,7 @@ function Entrances.Seen(state, id)
     local z = type(state.wz) == "number" and math.floor(state.wz * 10 + 0.5) / 10 or nil
     Learned()[id] = { state.level or 1, math.floor(state.x * 10 + 0.5) / 10, math.floor(state.y * 10 + 0.5) / 10, z }
 end
-ns.Tracker.On(Entrances.Seen)
+ns.Tracker.On(Entrances.Seen, "entrances")
 
 local events = CreateFrame("Frame")
 events:RegisterEvent("PLAYER_ENTERING_WORLD")

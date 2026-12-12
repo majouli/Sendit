@@ -2,10 +2,18 @@
   BossOrder: the numbers on an instance's boss pins - its bosses with a spot (Spots), each wing (an instance of
   wings: the dungeons service's own dungeon, e.g. Blackrock Spire's lower and upper) counted on its own: with an
   encounter of their own where the instance's data has encounters (no rares, no arena champions or helpers of
-  another's fight), counted by the way walked from the entrance to the floor at the boss's height (Entrances,
+  another's fight), counted by the way walked from the nearest entrance to the floor at the boss's height (Entrances,
   Route: a search to each boss in turn, run a slice a frame). Until that is done: by the straight line from the
   entrance; without an entrance: in the data's order. A boss no way reaches follows the reached ones by its line.
   BossOrder.Of(id) -> { [npc] = number };  BossOrder.OnChange(fn(id)) the walked numbers of a map are ready
+  BossOrder.Walks(id) -> { bosses = { { npc, wing, index, level, x, y, z }, ... }, entry = { [i] = yards from the
+    nearest entrance }, door = { [i] = that entrance's index in Entrances.Of },
+    pair = { [i] = { [j] = yards from boss i to boss j } }, ways = { [i] = { [j] = way } }, entryWays = { [i] = way } }
+    | nil (not walked yet; a pair no way joins: nil). ways / entryWays (Route.Way's points) only where measured beforehand.
+  Measured beforehand: the walk part's walks of an instance (service "mapsWalk" Walked(id), made by BossOrder.Measure
+    offline) are taken when they are of the same bosses - no search in the game; a boss whose spot was learned
+    elsewhere since (Spots) keeps the measured walk (its leg ends at the measured spot).
+  BossOrder.Measure(id) -> walks with the ways, every search run at once (tools; seconds for a big instance)
 ]]
 local _, ns = ...
 local BossOrder = {}
@@ -13,7 +21,7 @@ ns.BossOrder = BossOrder
 
 local BUDGET = 4000  -- search steps a frame
 
-local done, listeners = {}, {}
+local done, walks, listeners = {}, {}, {}
 local job  -- { id, search, list, at }
 
 local function Bosses(id)
@@ -53,56 +61,126 @@ local function Straight(list, at)
     end
 end
 
--- the way from the entrance to each boss: a search to one boss after the other (Route searches towards a goal; a
--- drop or jump only goes one way, so the way back to the entrance is no measure)
-local function Finish()
-    local g, list, at = job.grid, job.list, job.at
+-- the walks of a list measured (each boss its walk from the nearest entrance, the yards from each other boss): the
+-- table Walks gives; a boss no way reaches is numbered after the reached ones, by its line
+local function Table(list)
+    local w = { bosses = {}, entry = {}, door = {}, pair = {}, ways = {}, entryWays = {} }
+    for i, b in ipairs(list) do
+        w.bosses[i] = { npc = b.npc, wing = b.wing, index = b.index, level = b.level, x = b.x, y = b.y, z = b.z }
+        w.entry[i], w.door[i], w.entryWays[i] = b.entry, b.door, b.entryWay
+        w.pair[i], w.ways[i] = {}, {}
+    end
+    for j, b in ipairs(list) do
+        for i, yards in pairs(b.from or {}) do w.pair[i][j] = yards end
+        for i, way in pairs(b.ways or {}) do w.ways[i][j] = way end
+    end
+    return w
+end
+
+local function Numbers(id, list, w)
     local far = 0
-    for _, b in ipairs(list) do if b.walk then far = math.max(far, b.walk) end end
-    for _, b in ipairs(list) do b.walk = b.walk or (far + 1 + b.line) end
-    done[job.id] = Number(list, "walk")
-    local id = job.id
-    job = nil
+    for i in ipairs(list) do if w.entry[i] then far = math.max(far, w.entry[i]) end end
+    for i, b in ipairs(list) do b.walk = w.entry[i] or (far + 1 + b.line) end
+    walks[id], done[id] = w, Number(list, "walk")
+end
+
+local function Tell(id)
     for _, fn in ipairs(listeners) do
         local ok, err = pcall(fn, id)
         if not ok and geterrorhandler then geterrorhandler()(err) end
     end
 end
 
+local function Finish()
+    local id, list = job.id, job.list
+    local w = Table(list)
+    local lost = {}
+    for i, b in ipairs(list) do if not w.entry[i] then lost[#lost + 1] = b.npc end end
+    ns.Trace("walks searched done", id, #list, "bosses, no way from an entrance:", table.concat(lost, " "))
+    Numbers(id, list, w)
+    job = nil
+    Tell(id)
+end
+
 -- the next boss's search, or nil when every boss has one
-local function NextSearch()
-    local b = job.list[job.next]
+local function NextSearch(j)
+    local b = j.list[j.next]
     if not b then return nil end
-    job.next = job.next + 1
-    local s = ns.Route.Search(job.grid, b.z and 0 or b.level, b.x, b.y, b.z)
-    if not s then return NextSearch() end
+    j.next = j.next + 1
+    local s = ns.Route.Search(j.grid, b.z and 0 or b.level, b.x, b.y, b.z)
+    if not s then return NextSearch(j) end
     return s, b
+end
+
+-- a boss's search done: its walk from the nearest entrance (an instance of wings has one per wing) and the way from
+-- every other boss to it (j.keep: the ways too, straightened, as Route.Way gives them)
+local function Measured(j, b, search)
+    local g, dist = j.grid, search.dist
+    b.walk, b.entry, b.door, b.entryWay = nil, nil, nil, nil
+    for e, at in ipairs(j.doors) do
+        local n = at[4] and ns.Route.Near(g, 0, at[2], at[3], at[4], dist) or ns.Route.Near(g, at[1], at[2], at[3], nil, dist)
+        if n and dist[n] and (not b.walk or dist[n] < b.walk) then b.walk, b.entry, b.door = dist[n], dist[n] / g.yards, e end
+    end
+    if j.keep and b.door then
+        local at = j.doors[b.door]
+        b.entryWay = ns.Route.Way(search, at[4] and 0 or at[1], at[2], at[3], at[4])
+    end
+    b.from, b.ways = {}, j.keep and {} or nil
+    for i, o in ipairs(j.list) do
+        if o ~= b then
+            local m = ns.Route.Near(g, o.z and 0 or o.level, o.x, o.y, o.z, dist)
+            if m and dist[m] then
+                b.from[i] = dist[m] / g.yards
+                if j.keep then b.ways[i] = ns.Route.Way(search, o.z and 0 or o.level, o.x, o.y, o.z) end
+            end
+        end
+    end
 end
 
 local runner = CreateFrame("Frame")
 runner:Hide()
-runner:SetScript("OnUpdate", function(self)
+local function Step(self)
     if not job then self:Hide(); return end
     if not job.search then
-        job.search, job.boss = NextSearch()
+        job.search, job.boss = NextSearch(job)
         if not job.search then
             self:Hide()
             return Finish()
         end
     end
     if job.search:Run(BUDGET) then
-        local at, g, dist = job.at, job.grid, job.search.dist
-        local n = at[4] and ns.Route.Near(g, 0, at[2], at[3], at[4], dist) or ns.Route.Near(g, at[1], at[2], at[3], nil, dist)
-        job.boss.walk = n and dist[n] or nil
+        Measured(job, job.boss, job.search)
         job.search = nil
     end
-end)
+end
+runner:SetScript("OnUpdate", function(self) ns.Perf.Time("boss order", Step, self) end)
+
+-- the walks measured beforehand (the walk part's, tools: BossOrder.Measure) when they are of these very bosses
+local function Ready(id, list)
+    local svc = Sendit.Service("mapsWalk")
+    local w = svc and svc.Walked and svc.Walked(id)
+    if not w then return nil, svc and "none for this map" or "walk part not loaded" end
+    if #w.bosses ~= #list then return nil, ("%d bosses measured, %d now"):format(#w.bosses, #list) end
+    for i, b in ipairs(list) do
+        local o = w.bosses[i]
+        if o.npc ~= b.npc then return nil, ("boss %d: %d measured, %d now"):format(i, o.npc, b.npc) end
+    end
+    return w
+end
 
 local function Start(id, list, at)
     if job and job.id == id then return end
     local g = ns.Route.Grid(id)
     if not g then return end
-    job = { id = id, list = list, grid = g, at = at, next = 1 }
+    local w, why = Ready(id, list)
+    if w then
+        ns.Trace("walks measured beforehand", id, #list, "bosses")
+        Numbers(id, list, w)
+        return C_Timer.After(0, function() Tell(id) end)  -- not inside the caller's drawing
+    end
+    ns.Slow("boss order searched", id, why)  -- in the slow list: why the walks measured beforehand were not taken
+    ns.Trace("walks searched", id, why)
+    job = { id = id, list = list, grid = g, at = at, doors = ns.Entrances.Of(id), next = 1 }
     runner:Show()
 end
 
@@ -112,7 +190,25 @@ function BossOrder.Of(id)
     local at = ns.Entrances.Of(id)[1]
     Straight(list, at)
     if at and #list > 1 then Start(id, list, at) end
-    return Number(list, "line")
+    return done[id] or Number(list, "line")
 end
+
+function BossOrder.Measure(id)
+    local g = ns.Route.Grid(id)
+    local list = Bosses(id)
+    local at = ns.Entrances.Of(id)[1]
+    if not (g and at and #list > 1) then return nil end
+    Straight(list, at)
+    local j = { id = id, list = list, grid = g, doors = ns.Entrances.Of(id), next = 1, keep = true }
+    while true do
+        local search, b = NextSearch(j)
+        if not search then break end
+        search:Run()
+        Measured(j, b, search)
+    end
+    return Table(list)
+end
+
+function BossOrder.Walks(id) return walks[id] end
 
 function BossOrder.OnChange(fn) listeners[#listeners + 1] = fn end

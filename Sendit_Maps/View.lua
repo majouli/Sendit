@@ -9,7 +9,8 @@
   view:Place(mark)         only that mark (the player, every tick)
   view:AddLayer(layer)     layer:Layout() after every change (the route line)
   Mouse: wheel zooms, left drag pans, a right click fits the map, a shift-click calls view.onShiftClick(x, y)
-  (map pixels) when set.
+  (map pixels) when set; a left click without a drag view.onClick(cx, cy), the cursor moving over the map
+  view.onHover(cx, cy | nil when it left) - screen pixels from the viewport's top left.
 ]]
 local _, ns = ...
 local View = {}
@@ -110,8 +111,18 @@ function View.Create(viewport, canvas, fixed)
     local view = { viewport = viewport, canvas = canvas, marks = {}, layers = {}, zoom = 1, x = 0, y = 0 }
     for name, fn in pairs(Methods) do view[name] = fn end
     viewport:SetClipsChildren(true)
+    local hoverX, hoverY
     viewport:SetScript("OnUpdate", function()
         local d = view.drag
+        if not d and view.onHover then  -- the cursor over the map, still: told only when it moved
+            local over = viewport:IsMouseOver()
+            local cx, cy
+            if over then cx, cy = view:Cursor() end
+            if cx ~= hoverX or cy ~= hoverY then
+                hoverX, hoverY = cx, cy
+                view.onHover(cx, cy)
+            end
+        end
         if not d then return end
         if not IsMouseButtonDown("LeftButton") then view.drag = nil return end
         local cx, cy = view:Cursor()
@@ -138,6 +149,10 @@ function View.Create(viewport, canvas, fixed)
         end
         view:BeginDrag()
     end)
-    viewport:SetScript("OnMouseUp", function() view.drag = nil end)
+    viewport:SetScript("OnMouseUp", function(_, button)
+        local d = view.drag
+        view.drag = nil
+        if button == "LeftButton" and d and not d.moved and view.onClick then view.onClick(view:Cursor()) end
+    end)
     return view
 end

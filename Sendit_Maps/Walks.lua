@@ -16,7 +16,9 @@ local function Load()
     if svc or tried or InCombatLockdown() then return svc end
     tried = true
     local api = C_AddOns
+    local t0 = debugprofilestop and debugprofilestop()
     if api and api.LoadAddOn then pcall(api.LoadAddOn, ADDON) end
+    if t0 then ns.Slow("walk part loaded", ("%.0f ms"):format(debugprofilestop() - t0)) end
     return Sendit.Service("mapsWalk")
 end
 
