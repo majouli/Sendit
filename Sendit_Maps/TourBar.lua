@@ -3,15 +3,15 @@
   ("Routes", or the run shown with its colours): a click opens the list above it - each run with a strip of its
   colours, its name (the wing's too where the instance has wings) and its yards, and "none". Picking one shows the run
   on the map (picking it again or "none" hides it; account: db.tour[id] = "<key>:<wing>"): each leg from the entrance
-  or the boss before to the next boss in its own colour (COLORS, by its place), the whole run on every level / floor
-  (the stretches off the one shown dimmed). The legs follow the player's order (RunPlan); a skipped boss has no leg,
+  or the boss before to the next boss in its own colour (COLORS, by its place); the leg lit on every level / floor
+  (its stretches off the one shown dimmed), the others only on the one shown. The legs follow the player's order (RunPlan); a skipped boss has no leg,
   the next leg starts at the boss before it. The leg to the next boss (RunGoal) is bright and flows, one to a killed
   boss fades; a boss in focus (TourBar.Focus: the run panel's card under the mouse) lights its leg alone.
   The legs' ways: those BossOrder measured beforehand as they are, the others searched a slice a frame (Route); then
   onChange() redraws.
   TourBar.Create(parent, view, onChange) -> bar;  bar:ShowFor(id);  bar:Draw(place) (place as RouteLine's, placing
     every point: here or not);  bar:At(cx, cy) -> the leg drawn at a point of the viewport: number, { npc, way, yards }
-  TourBar.Picked(id) -> the run picked there | nil;  TourBar.Pick(id, run) picks it (the one picked: none);
+  TourBar.Picked(id) -> the run picked there | nil;  TourBar.Pick(id, run) picks it (the one picked: none); TourBar.Refresh(id) after its runs changed;
     TourBar.OnPick(fn(id)) after a pick;  TourBar.Key(run) -> "<key>:<wing>"
   TourBar.Order(id) -> { [npc] = place in the run shown } | nil;  TourBar.Plan(id, run) -> the legs (see there)
   TourBar.Color(n) -> r, g, b of place n;  TourBar.GoalColor(id) -> { r, g, b } of the leg to the goal when it is a
@@ -69,6 +69,11 @@ end
 function TourBar.Pick(id, t)
     local store = Store()
     store[id] = t and store[id] ~= Key(t) and Key(t) or nil
+    TourBar.Refresh(id)
+end
+
+-- the runs of an instance changed (one saved or deleted): the bars and the pick's listeners again
+function TourBar.Refresh(id)
     for _, bar in ipairs(bars) do if bar.id == id then bar:ShowFor(id) end end
     for _, fn in ipairs(picks) do fn(id) end
 end
@@ -86,7 +91,7 @@ local function Wings(tours)
 end
 
 local function Label(t, wings)
-    local text = t.key == "end" and L.tourEnd or L.tourAll
+    local text = t.name or t.key == "end" and L.tourEnd or t.key == "sendit" and L.tourSendit or L.tourAll
     if wings > 1 and t.wing then
         local svc = Sendit.Service("dungeons")
         local info = svc and svc.Boss and svc.Boss(t.stops[1])
@@ -296,6 +301,7 @@ function Methods:Draw(place)
             local lit = inRun and leg.npc == focused or (not inRun and leg.npc == nextNpc)
             local alpha = lit and 1 or inRun and AWAY or dead and DONE or LATER
             line:SetFlow(lit)  -- only the leg lit flows: the others cost nothing a frame
+            line.all = lit      -- only the leg lit crosses the other levels: no faint lines through the rooms
             line.layer:SetAlpha(alpha)
             line:Show(leg.way, place)
         elseif line then

@@ -3063,6 +3063,7 @@ ns.names["frFR"] = {
 [7736]="Réapprovisionnement en flux embrasé (Sang-royal)",
 [7737]="Se faire accepter",
 [7738]="Une peau de yéti parfaite",
+[7741]=" ",
 [7761]="Les ordres de Blackhand",
 [7781]="Le seigneur de Blackrock",
 [7782]="Le seigneur de Rochenoire",
@@ -5923,6 +5924,10 @@ ns.names["frFR"] = {
 [99411]="Kyle a disparu !",
 [99435]="La grande mascarade",
 [99670]="Retournez voir Jereman",
+[100360]="On vous engage !",
+[100361]="On vous engage !",
+[100362]="Livraisons spéciales",
+[100363]="Livraisons spéciales",
 }
 ns.objectives["frFR"] = {
 [2]="Apporter la griffe de Serres-tranchantes à Senani Thunderheart, au poste de Bois-brisé, en Ashenvale.",
@@ -11049,4 +11054,8 @@ ns.objectives["frFR"] = {
 [99411]="Ahab Sabot-de-Blé, à Sabot-de-Sang en Mulgore, veut que vous nourrissiez son précieux chiot, Kyle le Frénétique.\n\nDonnez de la Viande de trotteur tendre à Kyle puis retournez voir Ahab Sabot-de-Blé.",
 [99435]="Suivez Reginald Windsor dans Hurlevent. Protégez-le de tout danger !\n\nParlez à l’écuyer Rowe si vous avez de nouveau besoin de contacter Reginald Windsor.",
 [99670]="Retournez voir Jereman au Berceau de la tranquillité.",
+[100360]="Effectuez 3 livraisons de caisses pleines à Marcy Fournier aux Trois chemins, dans les Carmines.",
+[100361]="Effectuez 3 livraisons de caisses pleines à Dokimi au poste des Transports logistiques Durotar, près de la Croisée, dans les Tarides.",
+[100362]="Traitez 3 commissions d’artisan à travers le monde, puis retournez voir Marcy Fournier aux Trois chemins, dans les Carmines.",
+[100363]="Traitez 3 commissions d’artisan à travers le monde, puis retournez voir Dokimi au poste des Transports logistiques Durotar, près de la Croisée, dans les Tarides.",
 }

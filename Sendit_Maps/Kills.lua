@@ -34,6 +34,8 @@
     word on an NPC first: Kills.ByHand(id, npc, killed), kept in run.hand = { [npc] = bool })
   Kills.OnChange(fn)          after a mark, a run ending, and every entering (also outside)
   Kills.OnLooted(fn(id, npc)) a boss's corpse was looted - the player stands at it
+  Kills.OnEvidence(fn(kind, evidence, changed)) every evidence applied and every word by hand ("hand", { id, npc,
+    killed }) - for the developers' Lab
   Kills.Current() -> instance map ID, its run (made when missing) | nil outside
   Kills.Peek(id) -> that instance's run | nil
   Kills.Own(id) -> that instance's run, made when missing (others keep their fields in it: RunPlan, RunStats)
@@ -50,7 +52,7 @@ local AGREE = 3  -- creatures of one copy key after entering that decide the cop
 
 local here, hereZone  -- the instance the player is in (nil outside) and its client name
 local settling  -- since entering, the copy not decided yet: { [copy key] = { [creature] = true, n } }
-local changeFns, lootFns = {}, {}
+local changeFns, lootFns, evidenceFns = {}, {}, {}
 
 local function Store()
     local store = SenditMapsKills
@@ -289,6 +291,7 @@ function Kills.ByHand(id, npc, killed)
     run.hand = type(run.hand) == "table" and run.hand or {}
     run.hand[npc] = killed == true
     ns.Trace("by hand", id, npc, killed == true)
+    for _, fn in ipairs(evidenceFns) do fn("hand", { id = id, npc = npc, killed = killed == true }, true) end
     Tell(changeFns)
 end
 
@@ -308,6 +311,7 @@ function Kills.Apply(kind, e)
     e = e or {}
     local changed = fn(e)
     if Sendit.Debug.On() then ns.Trace("evidence", kind, changed and "changed" or "-", Fields(e), "here", here) end
+    for _, f in ipairs(evidenceFns) do f(kind, e, changed and true or false) end
     if changed then Tell(changeFns) end
 end
 
@@ -317,6 +321,8 @@ Kills.Peek = Peek
 function Kills.OnChange(fn) changeFns[#changeFns + 1] = fn end
 
 function Kills.OnLooted(fn) lootFns[#lootFns + 1] = fn end
+
+function Kills.OnEvidence(fn) evidenceFns[#evidenceFns + 1] = fn end
 
 function Kills.Current()
     if not here then return nil end

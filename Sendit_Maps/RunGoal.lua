@@ -2,7 +2,7 @@
   RunGoal: with a run picked (TourBar) inside its instance, the goal (Nav) is the run's next boss - the first in the
   player's order (RunPlan) still alive and not skipped; the way from the player there flows on the window and the
   compact map. A kill, a skip or a new order moves it on.
-  A goal of the player's own wins and stays; once the run's goal ends (reached, or dropped by a click on its ring) no
+  A goal of the player's own wins and stays until its boss dies; once the run's goal ends (reached, or dropped by a click on its ring) no
   new one comes until the next kill, pick or change of the run.
   RunGoal.Next(id) -> npc of the run's next boss | nil
 ]]
@@ -27,6 +27,10 @@ local function Ours(g) return g and mine and g.id == mine.id and g.npc == mine.n
 local function Update()
     local id = ns.Catalog.Here()
     local g = ns.Nav.Goal()
+    if g and not Ours(g) and g.npc and g.id == id and ns.Kills.Killed(id, nil, g.npc) == true then
+        ns.Nav.Clear()  -- the player's own boss is dead: the run goes on
+        g = nil
+    end
     if g and not Ours(g) then mine = nil return end  -- the player's own goal
     local npc = id and RunGoal.Next(id)
     if not npc then

@@ -42,11 +42,7 @@ function Methods:Apply()
     canvas:ClearAllPoints()
     canvas:SetPoint("TOPLEFT", self.viewport, "TOPLEFT", self.x / self.zoom, -self.y / self.zoom)
     for _, mark in ipairs(self.marks) do
-        if mark:IsShown() and mark.mapX then
-            mark:ClearAllPoints()
-            mark:SetPoint("CENTER", self.viewport, "TOPLEFT", self.x + mark.mapX * self.zoom + (mark.dx or 0),
-                -(self.y + mark.mapY * self.zoom) - (mark.dy or 0))
-        end
+        if mark:IsShown() and mark.mapX then self:Place(mark) end
     end
     for _, layer in ipairs(self.layers) do layer:Layout() end
 end
@@ -102,9 +98,10 @@ function Methods:BeginDrag()
 end
 
 function Methods:Place(mark)
+    local s = mark:GetScale()  -- a scaled mark's offsets count in its own scale
     mark:ClearAllPoints()
-    mark:SetPoint("CENTER", self.viewport, "TOPLEFT", self.x + mark.mapX * self.zoom + (mark.dx or 0),
-        -(self.y + mark.mapY * self.zoom) - (mark.dy or 0))
+    mark:SetPoint("CENTER", self.viewport, "TOPLEFT", (self.x + mark.mapX * self.zoom + (mark.dx or 0)) / s,
+        (-(self.y + mark.mapY * self.zoom) - (mark.dy or 0)) / s)
 end
 
 function View.Create(viewport, canvas, fixed)

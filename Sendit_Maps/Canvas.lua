@@ -12,7 +12,8 @@
   Sheets bottom up: ground (terrain), back (other levels, cold and pale), four ink sheets (drawn style: every
   front picture again as a dark silhouette, each sheet shifted one way, so they show as a rim), front (the
   chosen level warm; drawn style: greyed, lifted by an added copy of itself), edge (the level's outline).
-  In a sheet a building's groups keep their order: sublevels by rank, the slot (creation) order past them.
+  In a sheet a building's groups lie by their floor's height, the higher on top: sublevels by rank, the slot
+  (creation) order past them.
 ]]
 local _, ns = ...
 local T = Sendit.Theme
@@ -167,8 +168,16 @@ function Methods:Build(map)
     local look = LOOK[self.style] or LOOK.rooms
     local q, n, ranks, inks = map.q or 0, 0, {}, self.inks
     for i = #inks, 1, -1 do inks[i] = nil end
-    local groups = map.groups or {}
-    for gi, group in ipairs(groups) do
+    local groups, order = map.groups or {}, {}
+    for gi = 1, #groups do order[gi] = gi end
+    local function Floor(gi) return groups[gi].z and groups[gi].z[1] or -math.huge end
+    table.sort(order, function(a, b)  -- the higher floor drawn later, on top; the data's order between equals
+        local fa, fb = Floor(a), Floor(b)
+        if fa ~= fb then return fa < fb end
+        return a < b
+    end)
+    for _, gi in ipairs(order) do
+        local group = groups[gi]
         local b = group.b or 0
         ranks[b] = (ranks[b] or 0) + 1
         local g = self.groups[gi] or {}

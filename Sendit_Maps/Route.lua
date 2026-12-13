@@ -2,9 +2,10 @@
   Route: the way through an instance map, on a grid of cells over the map's pixel plane where each cell
   holds its floor layers (height, level). Two neighbouring layers join when the step between them can be
   walked: up at most UP, down at most DROP (a jump down is fine, not up), so passages above each other
-  stay apart; the walk data's jumps across a gap join two layers one way. Floors come from the client's room
-  models (Walks: Data/Walk.lua); a map without them falls back to
-  its level outlines (one flat layer per level, the level changes joining them).
+  stay apart; the walk data's jumps across a gap join two layers one way. A fall (down more than STEP_DOWN a
+  step) costs FALL yards once where it lands, so the way takes stairs that are at most that much longer. Floors
+  come from the client's room models (Walks: Data/Walk.lua); a map without them falls back to its level outlines
+  (one flat layer per level, the level changes joining them).
   A search from the goal gives every layer its next step towards it; the way from any spot follows those.
   Route.Grid(id) -> grid (the last map's kept; not while the walk data may still load);  Route.Release() lets it go
   Route.Warm(id) -> decoded: the map's floors decoded a slice a frame (on entering an instance); Grid finishes it at once
@@ -33,6 +34,7 @@ local LINK_COST = 8       -- map pixels: taking a level change of the outline fa
 local HOLD = 8            -- yards on a new level before the way's level changes
 local STEP_DOWN = 3       -- yards down in one step (two yards on) that no stair or ramp has: a fall
 local JUMP = 5            -- yards a fall must reach to be named on the way
+Route.FALL = 100         -- yards a fall costs on top of its steps
 local FLAT = 1000         -- yards between the outline fallback's levels (never a step)
 local DIAG = math.sqrt(2)
 local B64 = {}
@@ -379,6 +381,7 @@ local SLICE_MS, CLOCK_EVERY = 2, 200  -- a sliced run stops after this many ms (
 
 function Methods:Run(budget)
     local g, dist, nextOf, heap, cost, blocked = self.grid, self.dist, self.next, self.heap, self.cost, self.blocked
+    local falls = self.falls  -- falls charged from a layer to the goal (taken off the way's yards)
     local cols, rows = g.cols, g.rows
     local done = 0
     local clock = budget and _G.debugprofilestop
@@ -392,6 +395,8 @@ function Methods:Run(budget)
         if d <= dist[node] then
             local idx, z = g.at[node], g.z[node]
             local c, r = idx % cols, math.floor(idx / cols)
+            local onward = nextOf[node]  -- a fall landing here is charged once, not for each of its steps
+            local lands = not (onward and z - g.z[onward] > STEP_DOWN)
             for si, s in ipairs(STEPS) do
                 local cc, rr = c + s[1], r + s[2]
                 local idx2 = rr * cols + cc
@@ -402,9 +407,11 @@ function Methods:Run(budget)
                     for other = first, first + g.count[idx2] - 1 do
                         local dz = g.z[other] - z
                         if dz <= up and -dz <= down and Open(g, other, node, BACK[si]) and not (blocked and blocked[other]) then
-                            local nd = d + s[3] * g.cell
+                            local nd, fell = d + s[3] * g.cell, lands and dz > STEP_DOWN * s[3]  -- the walker falls
+                            if fell then nd = nd + Route.FALL * g.yards end
                             if nd < (dist[other] or math.huge) then
                                 dist[other], nextOf[other] = nd, node
+                                falls[other] = (falls[node] or 0) + (fell and 1 or 0)
                                 Push(heap, cost, other, nd)
                             end
                         end
@@ -414,7 +421,7 @@ function Methods:Run(budget)
             for _, other in ipairs(g.extra[node] or {}) do
                 local nd = d + LINK_COST
                 if nd < (dist[other] or math.huge) and not (blocked and blocked[other]) then
-                    dist[other], nextOf[other] = nd, node
+                    dist[other], nextOf[other], falls[other] = nd, node, falls[node]
                     Push(heap, cost, other, nd)
                 end
             end
@@ -430,7 +437,7 @@ function Route.Search(g, level, x, y, z, blocked)
     if not g then return nil end
     local goal = Route.Near(g, z and 0 or level, x, y, z)
     if not goal then return nil end
-    local search = { grid = g, goal = goal, dist = {}, next = {}, heap = {}, cost = {}, blocked = blocked }
+    local search = { grid = g, goal = goal, dist = {}, next = {}, falls = {}, heap = {}, cost = {}, blocked = blocked }
     for name, fn in pairs(Methods) do search[name] = fn end
     local function Seed(n)
         if search.dist[n] or (blocked and blocked[n]) then return end
@@ -544,5 +551,5 @@ function Route.Way(search, level, x, y, z)
     end
     way[1] = { way[1][1], x, y, z or way[1][4] }
     way.hints = Hints(g, nodes, shown)
-    return way, search.dist[start] / g.yards, nodes
+    return way, search.dist[start] / g.yards - (search.falls[start] or 0) * Route.FALL, nodes
 end

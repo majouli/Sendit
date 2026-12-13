@@ -12,7 +12,7 @@
   Sightings.Want(who, place, center?) place = instance map ID | "world" | nil (let go); an instance wins over
     "world"; center { x, y } (default: the instance's middle, the player's position in the open world)
   Sightings.On(fn(reading))  reading = { node, anchor = { x, y, z }, x, y (marker centre, frame units, bottom left),
-    view = { w, h, m } (screen and half marker in the same units), clamped, state, valid, time, frames }
+    view = { w, h, m } (screen and the edge row in the same units: m learned from held markers, MARKER at first), clamped, state, valid, time, frames }
   Sightings.Nodes() -> the ring now | nil;  Sightings.Place() -> what it runs for | nil
   Sightings.Recenter(x, y);  Sightings.Hold(on) stop switching while someone else sets the navigation target.
   While the world map is open nothing is switched (each switch makes the map redraw its pins; the marker shows there).
@@ -26,7 +26,8 @@ local PROVE = { agree = 8, ratio = 4 }  -- one-frame spots that equal the two-fr
 local RING, SECTORS = 20, 16
 local AWAY = 900              -- yards: nearer flight masters move on screen with every step (kept only to fill the ring)
 local STRIDE = 0.45
-local MARKER = 12.5           -- half the marker when the frame does not tell (measured: 25 units)
+local MARKER = 12.5           -- units from the screen's edge to a held marker's centre (measured, every session)
+local LEARN = 20              -- held markers at one distance from the edge that make it the edge row
 local PIN = Enum and Enum.SuperTrackingMapPinType and Enum.SuperTrackingMapPinType.TaxiNode or 2
 local MAP_PIN = Enum and Enum.SuperTrackingType and Enum.SuperTrackingType.MapPin
 local REFUSALS = 3            -- switches the client did not take: that flight master leaves the ring
@@ -40,6 +41,7 @@ local hold, first, lastSpot, agree, differ = HOLD, nil, nil, 0, 0
 local proven = false          -- the marker followed in one frame: kept for the next start
 local refused = {}            -- [node id] = switches the client did not take
 local builtX, builtY, waitUntil
+local edge, edgeSeen = MARKER, {}  -- the edge row: where the client holds markers (not the frame's half width)
 
 local function Call(fn, ...)
     if type(fn) ~= "function" then return nil end
@@ -110,14 +112,24 @@ local function Read(now)
     if not (Plain(fs) and Plain(ws) and fs > 0) then return nil end
     local scale = ws / fs
     local w, h = Call(world.GetWidth, world), Call(world.GetHeight, world)
-    local size = Call(frame.GetWidth, frame)
     if not (Plain(w) and Plain(h)) then return nil end
+    w, h = w * scale, h * scale
+    local clamped = Call(nav.WasClampedToScreen)
+    if clamped == true then  -- a held marker sits the edge row away from the nearest edge
+        local near = x < w - x and x or w - x
+        if y < near then near = y end
+        if h - y < near then near = h - y end
+        local d = math.floor(near * 10 + 0.5) / 10
+        local n = d < 4 * MARKER and (edgeSeen[d] or 0) + 1 or 0
+        if n > 0 then edgeSeen[d] = n end
+        if n >= LEARN and n > (edgeSeen[edge] or 0) then edge = d end
+    end
     local node = ring[current]
     local n = ns.anchors.nodes[node.id]
     node.read = now
     return { node = node.id, anchor = { x = n[1], y = n[2], z = n[3] }, x = x, y = y,
-        view = { w = w * scale, h = h * scale, m = (Plain(size) and size > 0) and size / 2 or MARKER },
-        clamped = Call(nav.WasClampedToScreen), state = Call(nav.GetTargetState), valid = Call(nav.HasValidScreenPosition),
+        view = { w = w, h = h, m = edge },
+        clamped = clamped, state = Call(nav.GetTargetState), valid = Call(nav.HasValidScreenPosition),
         time = now, frames = frames - switchedAt }
 end
 

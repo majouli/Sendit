@@ -1,6 +1,7 @@
 --[[
   Marks: what sits on the map at screen size.
-  - level changes: a gold-rimmed disc in the target level's colour with its number (click: that level); one
+  - level changes (Data/LevelLinks.lua: where the measured ways change level; else the map's own links): a
+    gold-rimmed disc in the target level's colour with its number (click: that level); one
     closer than CROWD screen pixels to another stays hidden until zoomed in (doorways of open ruins);
   - the entrance (Entrances): a round portal emblem, nudged aside when a level change sits on it; on a drawn
     map on the floor that draws its room; a cave's exits the same, smaller (EXIT) - a click the way there;
@@ -19,7 +20,8 @@
   - an instance's closed doors (LockMarks: key, boss or event that opens each);
   - in a cave its dungeon entrances (map.doors, profile caveDoors): a portal emblem with the dungeon's name on
     its floor; a click shows the way there (ns.Nav), a right click opens the dungeon's map.
-  marks.compact (the compact map): the emblems without their names (the name in the tooltip).
+  marks.compact (the compact map): the emblems smaller (COMPACT) and without their names (the name in the tooltip);
+  quests at one spot one mark with their count, every name in its tooltip.
   Marks.Create(view) -> marks;  marks:Show(id, map, level, onLevel(target)) on the room map;
   marks:ShowArt(id, floor) on the client's drawn map (bosses only; of an instance of wings only the wings Blizzard
     drew - set a pin of - there)
@@ -41,6 +43,8 @@ local EXIT, DOOR = 18, 24  -- a cave's exits, its dungeon entrances
 local QUEST_STATE = {  -- role of the disc, its sign, the label (as the run panel's quest rows)
     ready = { "success", "?", "questReady" }, active = { "warning", "!", "questActive" }, open = { "accent", "!", "questOpen" } }
 local BADGE = 15
+local COMPACT = 0.7      -- the compact map's emblems: their share of the full size
+local QUEST_MERGE = 20   -- map pixels: on the compact map quests this close share one mark (their count on it)
 local NAME_ROOM = 96  -- screen pixels to the next pin: room for the name
 local CROWD = 56  -- screen pixels: level changes closer than this to a shown one wait for more zoom
 local NEAR = 12  -- map pixels: a level change this close pushes the portal emblem aside
@@ -196,6 +200,9 @@ local function QuestMark(parent)
         Tip(self, self.title, L[QUEST_STATE[self.state][3]], self.goal and self.text or nil,
             self.goal and (self.count or 0) > 1 and L.questSpawns:format(self.count) or nil, L.questTip,
             self.px and ns.maps[self.mapId] and L.routeTip or nil)
+        local r, g, b = T.Color("text")
+        for _, name in ipairs(self.more or {}) do GameTooltip:AddLine(name, r, g, b, true) end
+        if self.more and #self.more > 0 then GameTooltip:Show() end
     end)
     m:SetScript("OnClick", function(self)
         if IsShiftKeyDown() and self.px and ns.maps[self.mapId] then
@@ -274,6 +281,7 @@ function Methods:Pool(kind, make, i, level)
         self.view:Add(m)
     end
     m:SetFrameLevel(self.view.viewport:GetFrameLevel() + level)
+    m:SetScale(self.compact and COMPACT or 1)
     m.dx, m.dy = 0, 0
     return m
 end
@@ -281,7 +289,7 @@ end
 function Methods:Show(id, map, level, onLevel)
     local used, links = 0, {}
     if level > 0 then
-        for _, link in ipairs(map.links or {}) do
+        for _, link in ipairs(ns.levelLinks and ns.levelLinks[id] or map.links or {}) do  -- where the measured ways change level
             if link[1] == level then
                 used = used + 1
                 local m, target = self:Pool("links", LinkMark, used, 600), link[2]
@@ -539,11 +547,21 @@ function Methods:OnLevel(npc) return self.pinned[npc] or not self.mapped[npc] en
 function Methods:ShowQuests(id, level, place, art)
     local shown = 0
     local function Put(q, x, y)
+        if self.compact then  -- one mark for the quests at a spot: the first's look, the others in its tooltip
+            for i = 1, shown do
+                local o = self.quests[i]
+                if (o.mapX - x) ^ 2 + (o.mapY - y) ^ 2 < QUEST_MERGE ^ 2 then
+                    o.more[#o.more + 1] = q.name
+                    o.sign:SetText(#o.more + 1)
+                    return
+                end
+            end
+        end
         shown = shown + 1
         local m, look = self:Pool("quests", QuestMark, shown, 625), QUEST_STATE[q.state]
         m.mapX, m.mapY, m.quest, m.state, m.title, m.mapId = x, y, q.id or q.quest, q.state, q.name, id
         m.goal, m.text, m.count = q.kind == "goal", q.text, q.count
-        m.level, m.px, m.py, m.z = q.level, q.x, q.y, q.z
+        m.level, m.px, m.py, m.z, m.more = q.level, q.x, q.y, q.z, {}
         -- at a boss (its objective, or a giver / turn-in where a pin stands): beside the pin, not under it
         local near = q.npc and self.pinned[q.npc]
         for _, p in ipairs(self.pins) do

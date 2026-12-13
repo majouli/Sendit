@@ -5,7 +5,8 @@
   client's cameraFov (the vertical half view is FOV_SHARE of it: 27 degrees at 90, measured).
   Camera: position c, yaw psi (counter-clockwise from world +x), pitch phi (down positive);
     ahead = (cos psi cos phi, sin psi cos phi, -sin phi), right = (sin psi, -cos psi, 0), up = right x ahead.
-  The marker (fitted to recordings with the client's own position, tools-local/lab/edge_model.py: median 8 px):
+  The marker (its angles fitted to open-world readings with the client's own position, the camera on the plain zoom
+  behind it: tools-local/lab/edgefit/refit.lua, median 1.2 px):
     on screen: the projection;  above or below: slid along the line to the screen's middle onto the edge row;
     beyond a side: clamped to the side column;  turned away more than F = half the view across + FRONT: pulled to
     the side edge over PULL while its height goes from where it would show at F down to the bottom as the angle
@@ -25,10 +26,10 @@ local Sight = {}
 ns.Sight = Sight
 
 local FOV_SHARE = 0.3                 -- tan(half vertical view) = tan(0.3 * cameraFov): 27 degrees at 90 (measured)
-local FRONT = math.rad(-6.4)          -- fitted on 113 edge spots with a known camera (median 8 px)
-local PULL = math.rad(23.4)
-local BACK = math.rad(154.8)
-local BLEND = math.rad(5.6)
+local FRONT = math.rad(-4.5)          -- fitted on 307 open-world windows with the true position (median 1.2 px)
+local PULL = math.rad(20.5)
+local BACK = math.rad(154.4)
+local BLEND = math.rad(5.1)
 local TOLD = 20                       -- pixels: a reading explained
 local STEP = { 0.5, 0.5, 0.5, 0.0005, 0.0005, 0.001, 0.001 }
 local atan2 = math.atan2 or math.atan

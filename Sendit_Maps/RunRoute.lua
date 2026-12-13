@@ -5,7 +5,8 @@
   A boss still to do is dragged to its place in the order (the others open a gap where it lands, the list scrolls at
   its edges); a click takes it to the top. A boss's number and colour follow its place.
   No run picked: the runs to pick from; one picked: it on top (a click unfolds the others), "reset" while the order is
-  the player's.
+  the player's, "save as a run" while the order is the player's or a boss is skipped: a name typed in place, the run
+  saved (OwnTours: the order, the skipped left out) and picked; a saved run's row has a delete button.
   RunRoute.Create(list, onChange) -> part (list: the panel's W.ScrollArea; onChange(): its height changed)
   part:ShowFor(id);  part:Has() -> runs exist here;  part:Count() -> header count;  part:Place(y, width) -> height (lays
   out and shows);  part:Hide();  part:Paint() (after kills, skips, picks, a new order);  part:PaintDistance() (after
@@ -53,6 +54,14 @@ local function Choice(part)
     r.yards:SetPoint("RIGHT", -24, 0)
     r.chevron = W.Chevron(r, "textDim", "down")
     r.chevron:SetPoint("RIGHT", -10, 0)
+    r.delete = W.Close(r, function()  -- a run the player saved: gone (picked, none is)
+        local id, t = part.id, r.tour
+        ns.OwnTours.Delete(id, t.name)
+        if ns.module.db.tour and ns.module.db.tour[id] == ns.TourBar.Key(t) then ns.TourBar.Pick(id, t)
+        else ns.TourBar.Refresh(id) end
+    end)
+    r.delete:SetSize(22, 22)
+    r.delete:SetPoint("RIGHT", -2, 0)
     r:SetScript("OnClick", function(self)
         if self.fold then
             part.unfolded = not part.unfolded
@@ -65,6 +74,28 @@ local function Choice(part)
 end
 
 local Part = {}
+
+-- the run picked in the player's order, the skipped bosses left out, saved under the name typed and picked
+local function SaveAs(part)
+    local id = part.id
+    local t = ns.TourBar.Picked(id)
+    if not t then return end
+    local stops = {}
+    for _, npc in ipairs(ns.RunPlan.Stops(id, t)) do
+        if not ns.RunPlan.Skipped(id, npc) then stops[#stops + 1] = npc end
+    end
+    local name = ns.OwnTours.Save(id, part.name:GetText(), t.wing, stops)
+    if not name then return end
+    part.naming = false
+    part.name:ClearFocus()
+    ns.RunPlan.Reset(id)
+    for _, own in ipairs(ns.Tours.Of(id) or {}) do
+        if own.name == name then
+            if ns.TourBar.Key(own) == ns.TourBar.Key(t) then ns.TourBar.Refresh(id) else ns.TourBar.Pick(id, own) end
+            return
+        end
+    end
+end
 
 function Part:Changed() self.onChange() end
 
@@ -116,7 +147,9 @@ function Part:Paint()
         c:Face(info)
         c:Look(e.state, e.color, e.k)
         c.kicker:SetText(L.routeNext)
-        c.sub:SetText(e.state == "done" and L.route_done or e.state == "skipped" and L.route_skipped or Leg(e))
+        c.tip = t.key == "sendit" and ns.Guide.Tip(t.wing, e.npc) or nil
+        e.tip = c.tip
+        c.sub:SetText(e.state == "done" and L.route_done or e.state == "skipped" and L.route_skipped or e.tip or Leg(e))
         local onward = i < self.ahead and self.order[i + 1].color or nil
         c:Rails(i > 1 and i <= self.ahead and e.color or nil, onward)
     end
@@ -132,7 +165,7 @@ function Part:PaintDistance()
     if g and g.id == self.id and g.npc == e.npc then left = select(2, ns.Nav.Way(self.id)) end
     c.dist:SetText(left and Yards(left) or e.yards and Yards(e.yards) or "")
     T.Paint(c.dist, left and "text" or "textMuted")
-    c.sub:SetText(left and L.routeGoal:format(e.k) or Leg(e))
+    c.sub:SetText(e.tip or (left and L.routeGoal:format(e.k)) or Leg(e))
 end
 
 -- the bosses still to do; while dragging the dragged one at its drop place
@@ -229,6 +262,27 @@ function Part:Hide()
     self.divider:Hide()
     self.dividerText:Hide()
     self.reset:Hide()
+    self.save:Hide()
+    self.name:Hide()
+    self.nameOk:Hide()
+    self.naming = false
+    self.guide:Hide()
+end
+
+-- the Sendit Route's needs (each item green in the bags, red not) and its note | nil
+local function GuideText(wing)
+    local g = ns.GuideRoutes[wing]
+    if not g then return nil end
+    local parts, api = {}, C_Item or {}
+    for _, item in ipairs(g.needs or {}) do
+        local name = api.GetItemNameByID and api.GetItemNameByID(item) or ("#" .. item)
+        local r, gr, b = T.Color(ns.Doors.Have(item) and "success" or "danger")
+        parts[#parts + 1] = ("|cff%02x%02x%02x%s|r"):format(math.floor(r * 255 + 0.5), math.floor(gr * 255 + 0.5), math.floor(b * 255 + 0.5), name)
+    end
+    local needs = #parts > 0 and L.guideNeeds:format(table.concat(parts, ", ")) or nil
+    local note = ns.Guide.Note(wing)
+    if needs and note then return needs .. "\n" .. note end
+    return needs or note
 end
 
 -- the runs to pick: none picked - all with a hint; one picked - it, the others when unfolded -> y below them
@@ -261,6 +315,9 @@ function Part:PlaceChoices(y, width)
         T.Paint(r.text, row.fold and "accent" or "text")
         r.yards:SetText(row.tour and Yards(row.tour.yards) or "")
         r.chevron:SetShown(row.fold == true)
+        local own = row.tour ~= nil and row.tour.name ~= nil and not row.fold
+        r.delete:SetShown(own)
+        r.yards:SetPoint("RIGHT", own and -28 or -24, 0)
         r.chevron:Point(self.unfolded and "up" or "down")
         T.Paint(r.bg, row.fold and "panelAlt" or "bg")
         r:ClearAllPoints()
@@ -271,11 +328,38 @@ function Part:PlaceChoices(y, width)
     end
     for i = #rows + 1, #self.choices do self.choices[i]:Hide() end
     local moved = picked ~= nil and ns.RunPlan.Moved(id, picked)
+    local skipped = false
+    for _, npc in ipairs(picked and picked.stops or {}) do skipped = skipped or ns.RunPlan.Skipped(id, npc) == true end
+    if not (moved or skipped) then self.naming = false end
     self.reset:SetShown(moved)
+    self.save:SetShown((moved or skipped) and not self.naming)
     if moved then
         self.reset:ClearAllPoints()
         self.reset:SetPoint("TOPRIGHT", self.content, "TOPLEFT", width, -y - 2)
-        y = y + 18
+    end
+    if self.save:IsShown() then
+        self.save:ClearAllPoints()
+        self.save:SetPoint("TOPLEFT", 4, -y - 2)
+    end
+    if moved or self.save:IsShown() then y = y + 18 end
+    self.name:SetShown(self.naming == true)
+    self.nameOk:SetShown(self.naming == true)
+    if self.naming then
+        self.nameOk:ClearAllPoints()
+        self.nameOk:SetPoint("TOPRIGHT", self.content, "TOPLEFT", width, -y - 2)
+        self.name:ClearAllPoints()
+        self.name:SetPoint("TOPLEFT", 0, -y - 2)
+        self.name:SetPoint("RIGHT", self.nameOk, "LEFT", -6, 0)
+        y = y + 34
+    end
+    local text = picked and picked.key == "sendit" and GuideText(picked.wing) or nil
+    self.guide:SetShown(text ~= nil)
+    if text then
+        self.guide:SetText(text)
+        self.guide:ClearAllPoints()
+        self.guide:SetPoint("TOPLEFT", 4, -y - 2)
+        self.guide:SetWidth(width - 8)
+        y = y + self.guide:GetStringHeight() + 6
     end
     return y + 8
 end
@@ -342,6 +426,32 @@ function RunRoute.Create(list, onChange)
     part.reset:SetScript("OnEnter", function(self) T.Paint(self.text, "text") end)
     part.reset:SetScript("OnLeave", function(self) T.Paint(self.text, "accent") end)
     part.reset:SetScript("OnClick", function() ns.RunPlan.Reset(part.id) end)
+    part.save = CreateFrame("Button", nil, content)  -- the order as a run of the player's own
+    part.save:SetSize(160, 16)
+    part.save.text = T.Text(part.save, "caption", "accent")
+    part.save.text:SetPoint("LEFT")
+    part.save:SetScript("OnEnter", function(self) T.Paint(self.text, "text") end)
+    part.save:SetScript("OnLeave", function(self) T.Paint(self.text, "accent") end)
+    part.save:SetScript("OnClick", function()
+        local t = ns.TourBar.Picked(part.id)
+        part.naming = true
+        part.name:SetText(t and t.name or ns.OwnTours.Next(part.id))
+        part:Changed()
+        part.name:SetFocus()
+        part.name:HighlightText()
+    end)
+    part.name = W.Search(content, "", function() end)
+    part.name:SetMaxLetters(ns.OwnTours.MAX_NAME)
+    part.name:SetScript("OnEnterPressed", function() SaveAs(part) end)
+    part.name:SetScript("OnEscapePressed", function(self)
+        self:ClearFocus()
+        part.naming = false
+        part:Changed()
+    end)
+    part.nameOk = W.Button(content, function() return L.tourSaveOk end, function() SaveAs(part) end, "primary")
+    part.guide = T.Text(content, "note", "textDim")  -- the Sendit Route's needs and note
+    part.guide:SetWordWrap(true)
+    part.guide:SetJustifyH("LEFT")
     part.driver = CreateFrame("Frame", nil, content)
     part.driver:Hide()
     part.driver:SetScript("OnUpdate", function(_, elapsed) if part.drag then part:Follow(elapsed) end end)
@@ -349,6 +459,7 @@ function RunRoute.Create(list, onChange)
         self.hint:SetText(L.routePick)
         self.finished:SetText(L.routeFinished)
         self.reset.text:SetText(L.routeReset)
+        self.save.text:SetText(L.tourSave)
     end
     part:Texts()
     part:Hide()

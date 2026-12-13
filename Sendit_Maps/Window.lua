@@ -90,20 +90,20 @@ local function SetLevelNow(value)
         local floors = ns.Art.Floors(current)
         if canvas.floor ~= floors[level] then
             canvas.floor = floors[level]
-            canvas:Build(ns.Art.Floor(current, level))
+            ns.Perf.Time("level art", canvas.Build, canvas, ns.Art.Floor(current, level))
             view:Fit()
         end
-        marks:ShowArt(current, level)
-        run:OnlyBosses(function(npc) return marks:OnLevel(npc) end)
+        ns.Perf.Time("level marks", marks.ShowArt, marks, current, level)
+        ns.Perf.Time("level loot", run.OnlyBosses, run, function(npc) return marks:OnLevel(npc) end)
         levels:Set(Floors(#floors), level, lastLevel, true)
-        return DrawRoute()
+        return ns.Perf.Time("level route", DrawRoute)
     end
     ns.Caves.Pick(current, value)  -- a cave: the arrow goes onto the floor shown
-    canvas:Paint(level, Profile().others ~= false, room)
-    marks:Show(current, ns.maps[current], level, Browse)
-    run:OnlyBosses(level > 0 and function(npc) return marks:OnLevel(npc) end or nil)
+    ns.Perf.Time("level rooms", canvas.Paint, canvas, level, Profile().others ~= false, room)
+    ns.Perf.Time("level marks", marks.Show, marks, current, ns.maps[current], level, Browse)
+    ns.Perf.Time("level loot", run.OnlyBosses, run, level > 0 and function(npc) return marks:OnLevel(npc) end or nil)
     levels:Set(ns.maps[current], level, lastLevel)
-    DrawRoute()
+    ns.Perf.Time("level route", DrawRoute)
 end
 
 local function SetLevel(value) return ns.Perf.Time("level", SetLevelNow, value) end

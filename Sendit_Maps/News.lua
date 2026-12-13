@@ -3,6 +3,34 @@
 ]]
 Sendit:AddNews({
     {
+        version = "1.12.0", icon = "Interface\\Icons\\INV_Misc_Map_01",
+        enUS = {
+            "The Sendit Route and routes of your own",
+            "Each dungeon wing of level 50 and up and every new Forever dungeon has a Sendit Route: the order groups run it in, what it needs in your bags (green: there, red: missing) and on the boss cards what to know there - an event to start, a door to open, who dies first. Moved the cards or skipped a boss? Save it as a route under your own name and pick it next time. The arrow turns with your camera without delay and holds its place better, ways take the stairs instead of long drops, and stacked floors draw in the right order.",
+            "Open the map (M) in a dungeon, pick the Sendit Route at the bottom right, move a card and click Save as route.",
+        },
+        deDE = {
+            "Die Sendit Route und eigene Routen",
+            "Jeder Dungeonflügel ab Stufe 50 und jeder neue Forever-Dungeon hat eine Sendit Route: die Reihenfolge, in der Gruppen ihn laufen, was du dafür in den Taschen brauchst (grün: da, rot: fehlt) und auf den Bosskarten, was man dort wissen muss - ein Event starten, eine Tür öffnen, wer zuerst fällt. Karten verschoben oder einen Boss übersprungen? Speichere es als Route unter eigenem Namen und wähle sie beim nächsten Mal. Der Pfeil dreht sich ohne Verzögerung mit der Kamera und hält seinen Platz besser, Wege nehmen die Treppe statt tiefer Sprünge, und übereinanderliegende Etagen werden richtig gezeichnet.",
+            "Karte (M) im Dungeon öffnen, unten rechts die Sendit Route wählen, eine Karte verschieben und Als Route speichern klicken.",
+        },
+        frFR = {
+            "Le parcours Sendit et vos propres parcours",
+            "Chaque aile de donjon de niveau 50 et plus et chaque nouveau donjon Forever a un parcours Sendit : l'ordre dans lequel les groupes le parcourent, ce qu'il faut dans vos sacs (vert : présent, rouge : manquant) et sur les cartes de boss ce qu'il faut savoir - un événement à lancer, une porte à ouvrir, qui tombe en premier. Cartes déplacées ou boss sauté ? Enregistrez-le comme parcours sous votre propre nom et choisissez-le la prochaine fois. La flèche tourne avec la caméra sans retard et tient mieux sa place, les chemins prennent l'escalier plutôt que de longues chutes, et les étages superposés s'affichent dans le bon ordre.",
+            "Ouvrez la carte (M) dans un donjon, choisissez le parcours Sendit en bas à droite, déplacez une carte et cliquez sur Enregistrer comme parcours.",
+        },
+        esES = {
+            "La ruta Sendit y rutas propias",
+            "Cada ala de mazmorra de nivel 50 o más y cada nueva mazmorra de Forever tiene una ruta Sendit: el orden en que la recorren los grupos, lo que necesitas en las bolsas (verde: lo tienes, rojo: falta) y en las cartas de jefe lo que hay que saber allí: un evento que iniciar, una puerta que abrir, quién cae primero. ¿Moviste las cartas o saltaste un jefe? Guárdalo como ruta con tu propio nombre y elígela la próxima vez. La flecha gira con la cámara sin retraso y mantiene mejor su sitio, los caminos toman la escalera en vez de grandes caídas y los pisos superpuestos se dibujan en el orden correcto.",
+            "Abre el mapa (M) en una mazmorra, elige la ruta Sendit abajo a la derecha, mueve una carta y pulsa Guardar como ruta.",
+        },
+        ruRU = {
+            "Маршрут Sendit и собственные маршруты",
+            "У каждого крыла подземелий от 50-го уровня и у каждого нового подземелья Forever есть маршрут Sendit: порядок, в котором его проходят группы, что нужно в сумках (зелёный: есть, красный: нет) и на карточках боссов то, что нужно знать там - запустить событие, открыть дверь, кто падает первым. Переставили карточки или пропустили босса? Сохраните это как маршрут под своим именем и выберите его в следующий раз. Стрелка поворачивается вместе с камерой без задержки и лучше держит место, пути идут по лестницам вместо долгих прыжков вниз, а этажи друг над другом рисуются в правильном порядке.",
+            "Откройте карту (M) в подземелье, выберите маршрут Sendit справа внизу, переставьте карточку и нажмите «Сохранить как маршрут».",
+        },
+    },
+    {
         version = "1.11.0", icon = "Interface\\Icons\\INV_Misc_Map_01",
         enUS = {
             "Your run as boss cards",

@@ -2,6 +2,8 @@
   LabHooks: the position finding's parts for the developers' Lab (Sendit_Lab, never published) - service "mapsLab".
   Sightings: Want(who, place), On(fn(reading)), Nodes(), Place(), Hold(on);  Node(id) -> x, y, z;  Locator: Start(place, center?), Stop(),
   IsRunning(), Get(), OnFix(fn(fix)), Center(id), Yaw();  Motion: Offset(), Turning();  Here() -> instance map ID | nil
+  Kills: OnEvidence(fn(kind, evidence, changed)), OnChange(fn), Killed(id, enc, npc);  Goal() -> npc of the way's goal,
+  npc of the run's next boss | nil
 ]]
 local _, ns = ...
 
@@ -13,4 +15,13 @@ Sendit.Provide("mapsLab", {
         OnFix = ns.Locator.OnFix, Center = ns.Locator.Center, Yaw = ns.Locator.Yaw },
     Motion = { Offset = ns.Motion.Offset, Turning = ns.Motion.Turning },
     Here = ns.Catalog.Here,
+    Kills = {  -- Kills loads after this file
+        OnEvidence = function(fn) ns.Kills.OnEvidence(fn) end,
+        OnChange = function(fn) ns.Kills.OnChange(fn) end,
+        Killed = function(...) return ns.Kills.Killed(...) end,
+    },
+    Goal = function()
+        local g, id = ns.Nav.Goal(), ns.Catalog.Here()
+        return g and g.npc, id and ns.RunGoal.Next(id)
+    end,
 })

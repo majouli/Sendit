@@ -5,7 +5,8 @@
   pictures, ns.art[-(100000 + its place)]); most drawn caves also have their rooms (Data/CaveRooms.lua:
   ns.maps[id] with cave = true, a floor a level) for the Rooms and Drawn looks. A minimap cave with walk data
   (Data/CaveMinimapWalk.lua) gets a room map too, ns.maps[id] with minimap = true: its exits (portals, from
-  Data/CaveMinimap.lua) and the way there, its minimap pictures stay its only look. Never in the instance list, no
+  Data/CaveMinimap.lua), its dungeon entrances (doors) and the way there; its minimap pictures stay its only
+  look. Never in the instance list, no
   locator (the client gives the position outside instances), no bosses, kills or run panel. The player is in a
   cave while indoors inside one of its floor boxes on its continent. The client says nothing about a cave's floor
   (no height, the zone's map): a cave with walk data follows the path walked (Footing), else where only one floor
@@ -54,9 +55,11 @@ end
 local function MinimapMap(c, floor)
     local portals = {}
     for j = 1, #c[7], 2 do portals[#portals + 1] = { 1, c[7][j], c[7][j + 1] } end
+    local doors = {}
+    for j = 1, #(c[8] or {}), 3 do doors[#doors + 1] = { c[8][j], 1, c[8][j + 1], c[8][j + 2] } end
     return { w = floor.w, h = floor.h, q = 1, w2p = { 0, -PX, c[5] * PX, -PX, 0, c[4] * PX },
         levels = { { 0.37, 0.64, 0.83 } }, groups = { { id = 0, box = { 0, 0, floor.w, floor.h }, levels = { 1 }, tiles = {} } },
-        portals = portals, cave = true, minimap = true }
+        portals = portals, doors = #doors > 0 and doors or nil, cave = true, minimap = true }
 end
 
 for i, c in ipairs(ns.caveMinimap or {}) do

@@ -2,8 +2,8 @@
   Locator: the player's position inside an instance, where the client gives none (no position, no facing, no
   navigation distance since client 71309). Sightings makes flight masters the navigation target in turn; every marker
   the client draws - on screen or held at an edge - is a reading Sight explains.
-  Kept: the player's head and the camera's look. The camera hangs behind the head on a boom: the zoom times the
-  client's distance factor (eased like the client), shorter where a wall pushes the camera in - where the fits' sight
+  Kept: the player's head and the camera's look. The camera hangs behind the head on a boom: the zoom (eased like
+  the client), shorter where a wall pushes the camera in - where the fits' sight
   lines cross (Lines). Each reading is explained at its own moment, so a camera swinging round the head is no move.
   Follow (every SOLVE_GAP s, one stage a frame): the last round of readings fitted from the head and look known so
   far (a prior as sure as the head: far markers barely tell how deep along the look the head stands), what it cannot
@@ -18,6 +18,9 @@
   mouse steers or a turn key turns, else it stays; walking without the mouse, every STRIDE yards FACE_GAIN of the
   difference between the fits' way and the walk's turns it. The head stays on the instance's walkable ground: the
   walk slides along its walls (Corridor), a head off it goes to the nearest floor.
+  Shown look: each free marker alone tells where the camera looks (the head held; anchors nearer than PEEK.near
+  doubts tell nothing) - newer than the last fit, it is shown, turned on by its own rate while steering, for
+  PEEK.hold s; the fits and the walk never take it (a fit fails in a quick uneven turn, the markers keep coming).
   Locator.Available() / Start(instanceMapID | "world", center?) / Stop() / IsRunning()
   Locator.Get() -> x, y (world), height, heading (of the walk), age (0), speed, doubt (yards) | nil
   Locator.Shown() -> the same as the arrow shows it (Ease), and the look (8th)
@@ -44,6 +47,7 @@ local MIN_READ = 6
 local ROUGH_SPAN, ROUGH_READ, ROUGH = 0.35, 5, 15       -- the camera's look alone: seconds, readings, pixels rms
 local RATE_LEARN = 0.5                                   -- share of a new turn rate measurement
 local RATE_TRUST, RATE_FADE = 0.15, 0.2                  -- s a turn rate holds without a fit; then it fades over this
+local PEEK = { near = 10, hold = 0.3 }                   -- doubts an anchor must be away; s a marker's own look is shown
 local BOOM_HOLD = 2                                      -- seconds a boom the sight lines told holds
 local REST_AFTER, REST_DRIFT = 1, 2                      -- s standing with the markers still; their move (frame units)
 local BOOM_SURE = 3                                      -- yards: a crossing less sure tells no boom
@@ -60,8 +64,6 @@ local RECENTER = 150                                     -- yards from the ring'
 local PACE, PACE_BACK = 7, 4.5                           -- yards/s: run speed until measured, backwards (assumption)
 local DRIFT = { still = 0.02, time = 0.2, walked = 0.5, steered = 0.2 }  -- doubt growth per s / per yard
 local ZOOM_EASE = 0.12
-local FACTOR_MOST = 1.9333                                -- the client's cap on the distance factor: with the cvar at 4
-                                                         -- the zoom still tops out at 29 (15 x 1.9333)
 local HEAD = 1.7                                         -- yards from the camera's target point down to the feet
 local FAR = 2500
 local atan2 = math.atan2 or math.atan
@@ -418,6 +420,24 @@ local function Hunt(now, v)
     if done then hunt = nil end
 end
 
+-- a free marker's own look (the head held), shown until a fit comes; while steering its rate learned from the last
+local function Peek(r)
+    if not (est and est.seen and r.clamped == false) then return end
+    local dx, dy = r.anchor.x - est.x, r.anchor.y - est.y
+    if dx * dx + dy * dy <= (PEEK.near * est.flat) ^ 2 then return end
+    local v = View(r)
+    local yaw = Wrap(atan2(dy, dx) + atan2((r.x - v.w / 2) / v.f, 1))
+    local steering = Call(IsMouselooking) or turning or ns.Motion.Turning() ~= 0
+    local p = est.peek
+    if p and steering and r.time - p.at > 0.02 and r.time - p.at < PEEK.hold then
+        p.rate = p.rate + RATE_LEARN * (Wrap(yaw - p.yaw) / (r.time - p.at) - p.rate)
+    elseif not (p and steering) then
+        p = { rate = 0 }
+    end
+    p.yaw, p.at = yaw, r.time
+    est.peek = p
+end
+
 local function OnReading(r)
     if not running or r.valid == false or r.clamped == nil then return end
     local was = spots[r.node]
@@ -426,6 +446,7 @@ local function OnReading(r)
     samples[#samples + 1] = { node = r.node, anchor = r.anchor, x = r.x, y = r.y, free = r.clamped == false,
         time = r.time, trackX = track.x, trackY = track.y, view = r.view }
     fresh = fresh + 1
+    Peek(r)
 end
 
 -- the player walks the camera along (per frame); returns the speed
@@ -442,10 +463,7 @@ local function Walk(elapsed)
     end
     local zoom = Call(GetCameraZoom)
     if Plain(zoom) then
-        -- the camera stands the zoom times the client's distance factor away (measured against the client's own
-        -- position in the open world: the cvar's 1.93 took the head's lag along the look from 6.4 to 1 yard)
-        local factor = C_CVar and tonumber(Call(C_CVar.GetCVar, "cameraDistanceMaxZoomFactor")) or 1
-        zoom = zoom * min(factor, FACTOR_MOST)
+        -- the camera stands the zoom away, no distance factor on top (measured with the client's own position)
         lens = (lens or zoom) + (zoom - (lens or zoom)) * (1 - math.exp(-elapsed / ZOOM_EASE))
     end
     if not est then return going end
@@ -581,7 +599,9 @@ end
 function Locator.Shown()
     local x, y, z, heading, age, speed, doubt = Locator.Get()
     if not x then eased:Reset() return nil end
-    local sx, sy, sz, yaw = eased:Show(GetTime(), x, y, z, est.yaw, track.x, track.y, spin)
+    local now, look, p = GetTime(), est.yaw, est.peek
+    if p and p.at > est.seen and now - p.at < PEEK.hold then look = Wrap(p.yaw + p.rate * (now - p.at)) end
+    local sx, sy, sz, yaw = eased:Show(now, x, y, z, look, track.x, track.y, spin)
     return sx, sy, sz, heading, age, speed, doubt, yaw
 end
 

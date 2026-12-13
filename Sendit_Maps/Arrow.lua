@@ -1,7 +1,8 @@
 --[[
   Arrow: the player's arrow on a map view. It glides to each new position (a located fix wobbles a few
-  yards between readings) and turns smoothly to the located facing (Camera, every frame), at once with the turn
-  keys; the client's own facing, when it gives one, is taken every frame. A jump farther than SNAP is taken at once.
+  yards between readings); it shows the located facing as given (Camera, every frame, eased by the Locator), turns
+  at once with the turn keys and smoothly to a facing given with Target; the client's own facing, when it gives
+  one, is taken every frame. A jump farther than SNAP is taken at once.
   Arrow.Create(view[, onMove(x, y)]) -> arrow;  arrow:Target(x, y, facing) / arrow:Hide()
 ]]
 local _, ns = ...
@@ -46,10 +47,6 @@ function Arrow.Create(view, onMove)
     arrow:SetScript("OnUpdate", function(self, elapsed)
         local facing = GetPlayerFacing and GetPlayerFacing()
         local camera = ns.Camera.Yaw()
-        if camera then  -- the located facing, every frame
-            self.toAngle = camera
-            self.angle = self.angle or camera
-        end
         if Plain(facing) then
             self.angle, self.toAngle = facing, facing
             self.arrow:SetRotation(facing)
@@ -58,6 +55,9 @@ function Arrow.Create(view, onMove)
             self.angle = self.angle + ns.Motion.Turning() * ns.Motion.TURN_RATE * elapsed
             self.toAngle = self.angle
             self.arrow:SetRotation(self.angle)
+        elseif camera then  -- the located facing as shown (the Locator eases it already)
+            self.angle, self.toAngle = camera, camera
+            self.arrow:SetRotation(camera)
         elseif self.toAngle and self.angle then
             local d = (self.toAngle - self.angle + math.pi) % PI2 - math.pi  -- the short way round
             if math.abs(d) > 0.01 then

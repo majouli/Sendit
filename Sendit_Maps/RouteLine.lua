@@ -7,7 +7,7 @@
     from a point of the viewport to the way shown | nil
     opts.color = { r, g, b }: the dots in that colour (else the theme's accent; line:SetColor(c | nil) later);
     opts.goal = false: no goal ring;  opts.all = true: every stretch both of whose ends are placed is drawn, one off
-    the level shown dimmed (DIM)
+    the level shown dimmed (DIM); line.all may change before a Show
   place(point) -> x, y on the canvas shown, here (the point lies on the level shown) | nil; a stretch is
   drawn where both its ends are placed and one of them is here (stairs between levels show on both).
 ]]
@@ -36,7 +36,7 @@ function Methods:Layout()
         local x1, y1 = view.x + leg[1] * view.zoom, view.y + leg[2] * view.zoom
         local x2, y2 = view.x + leg[3] * view.zoom, view.y + leg[4] * view.zoom
         local len = math.sqrt((x2 - x1) ^ 2 + (y2 - y1) ^ 2)
-        local at = (leg.start * view.zoom + GAP - shift) % GAP  -- spacing runs on across the stretches
+        local at = (shift - leg.start * view.zoom) % GAP  -- spacing runs on across the stretches, towards the goal
         while at < len and used < MAX_DOTS do
             local k = at / len
             local x, y = x1 + (x2 - x1) * k, y1 + (y2 - y1) * k
@@ -56,7 +56,7 @@ function Methods:Layout()
                 end
                 dot:ClearAllPoints()
                 dot:SetPoint("CENTER", view.viewport, "TOPLEFT", x, -y)
-                if self.all then
+                if self.dims then
                     local a = leg.dim and DIM or 1
                     T.Alpha(dot, a)
                     if self.color then
@@ -223,6 +223,7 @@ end
 
 function RouteLine.Create(view, opts)
     local line = { view = view, dots = {}, legs = {}, hints = {}, color = opts and opts.color, all = opts and opts.all }
+    line.dims = line.all  -- its dots' alpha set by each stretch
     for name, fn in pairs(Methods) do line[name] = fn end
     line.layer = CreateFrame("Frame", nil, view.viewport)
     line.layer:SetAllPoints()
