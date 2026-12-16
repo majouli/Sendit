@@ -9,7 +9,7 @@ local L = ns.L
 local MapOptions = {}
 ns.MapOptions = MapOptions
 
-local SWITCHES = { "caveQuests", "caveDoors" }  -- quests and dungeon entrances on a cave's map
+local SWITCHES = { "caveQuests", "caveDoors", "questGoals" }  -- quests and entrances on a cave's map; followed quests' goals
 
 function MapOptions.Show(anchor)
     local profile, options = ns.module.profile, {}

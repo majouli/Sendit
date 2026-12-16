@@ -1,7 +1,7 @@
 --[[
   Tooltip: a verdict against the worn item ("Sendit: Upgrade (+6,0% Damage)", a disagreeing second
   metric, "Shift: Details"); with Shift the replaced item, both metrics, the spec, the per-stat breakdown
-  and unrated lines. Uses TooltipDataProcessor.
+  and unrated lines; the item's BIS places at 60 for the class's specs (Bis.lua). Uses TooltipDataProcessor.
 ]]
 local _, ns = ...
 local L = ns.L
@@ -115,6 +115,10 @@ local function OnItem(tooltip)
     if not link then return end
     local r = ns.Compare.Evaluate(link)
     if r then ns.AddCompareLines(tooltip, r) end
+    local _, class = UnitClass("player")
+    local ok, ctx = pcall(ns.Compare.Context)
+    local bis = ns.Bis.Text(tonumber(link:match("item:(%d+)")), class, ok and ctx and ctx.specKey or nil)
+    if bis then tooltip:AddLine("  " .. DIM .. L.bis:format(bis) .. "|r") end
 end
 
 if TooltipDataProcessor and Enum and Enum.TooltipDataType then

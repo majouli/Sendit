@@ -2,7 +2,8 @@
   TourBar: the ready-made runs (Tours) of the instance shown, behind one small button at the map's bottom right
   ("Routes", or the run shown with its colours): a click opens the list above it - each run with a strip of its
   colours, its name (the wing's too where the instance has wings) and its yards, and "none". Picking one shows the run
-  on the map (picking it again or "none" hides it; account: db.tour[id] = "<key>:<wing>"): each leg from the entrance
+  on the map (picking it again or "none" hides it; account: db.tour[id] = "<key>:<wing>", dropped whenever the player is
+  back outside an instance: each visit starts with none): each leg from the entrance
   or the boss before to the next boss in its own colour (COLORS, by its place); the leg lit on every level / floor
   (its stretches off the one shown dimmed), the others only on the one shown. The legs follow the player's order (RunPlan); a skipped boss has no leg,
   the next leg starts at the boss before it. The leg to the next boss (RunGoal) is bright and flows, one to a killed
@@ -15,7 +16,7 @@
     TourBar.OnPick(fn(id)) after a pick;  TourBar.Key(run) -> "<key>:<wing>"
   TourBar.Order(id) -> { [npc] = place in the run shown } | nil;  TourBar.Plan(id, run) -> the legs (see there)
   TourBar.Color(n) -> r, g, b of place n;  TourBar.GoalColor(id) -> { r, g, b } of the leg to the goal when it is a
-    boss of the run picked | nil;  TourBar.Name(id, run) -> text;  TourBar.Strip(owner, swatches, n, x) -> width: the
+    boss of the run picked | nil;  TourBar.Name(id, run) -> text (with its wing), TourBar.Short(run) (without), TourBar.Wing(id, run) -> short wing name | nil;  TourBar.Strip(owner, swatches, n, x) -> width: the
     run's colours in a row;  TourBar.Focus(npc | nil)
 ]]
 local _, ns = ...
@@ -49,6 +50,18 @@ local function Key(t) return t.key .. ":" .. tostring(t.wing or 0) end
 TourBar.Key = Key
 
 local function Store() local db = ns.module.db; db.tour = db.tour or {}; return db.tour end
+
+-- the player picks a run on each visit: back in the world outside an instance, no run stays picked (a reload or a
+-- reconnect inside keeps the one picked)
+local visit = CreateFrame("Frame")
+visit:RegisterEvent("PLAYER_ENTERING_WORLD")
+visit:SetScript("OnEvent", function()
+    local _, kind = GetInstanceInfo()
+    if (kind ~= nil and kind ~= "none") or not ns.module.db then return end
+    local was = Store()
+    ns.module.db.tour = {}
+    for id in pairs(was) do TourBar.Refresh(id) end
+end)
 
 -- the run picked for an instance (whether or not a window shows it) | nil
 function TourBar.Picked(id)
@@ -102,6 +115,18 @@ end
 
 -- a run's name (its wing's too where the instance has wings)
 function TourBar.Name(id, t) return Label(t, Wings(ns.Tours.Of(id) or {})) end
+
+-- a run's own name, without its wing
+function TourBar.Short(t) return Label(t, 1) end
+
+-- the wing a run goes through, short ("Stratholme (Main Gate)" -> "Main Gate"), where the instance has wings | nil
+function TourBar.Wing(id, t)
+    if not (t and t.wing) or Wings(ns.Tours.Of(id) or {}) < 2 then return nil end
+    local svc = Sendit.Service("dungeons")
+    local info = svc and svc.Boss and svc.Boss(t.stops[1])
+    local name = info and info.dungeon
+    return name and (name:match("%((.-)%)%s*$") or name) or nil
+end
 
 local ROW, LIST_W = 26, 300  -- the list's rows; its width at least
 

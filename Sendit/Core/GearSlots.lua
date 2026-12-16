@@ -2,7 +2,9 @@
   GearSlots: the slot groups a gear boost filters by (Quests, Dungeons).
   Sendit.GearSlots.GROUPS = { { key, locs = { equipLoc, ... }, own = locale key | nil } }
   GearSlots.Group(equipLoc) -> key | nil;  GearSlots.Label(group, L) -> the slot's client name in the suite language or L[own]
-  GearSlots.On(db, key) / Set(db, key, on) / Wanted(db, equipLoc)   db.boostSlots[key] = false: off
+  GearSlots.On(db, key) / Set(db, key, on)   db.boostSlots[key] = false: off
+  GearSlots.ARMOR = { subclassID, ... } (cloth .. plate);  ArmorOn(db, sub) / SetArmor(db, sub, on)   db.boostArmor[sub] = false: off
+  GearSlots.ArmorLabel(sub) -> the client's name;  GearSlots.Wanted(db, equipLoc, itemID) -> slot and armor type on
 ]]
 local _, ns = ...
 local GearSlots = {}
@@ -35,10 +37,34 @@ function GearSlots.Set(db, key, on)
     db.boostSlots[key] = on and true or false
 end
 
+GearSlots.ARMOR = { 1, 2, 3, 4 }
+local ARMOR_CLASS = 4
+
+function GearSlots.ArmorOn(db, sub)
+    local armor = db and db.boostArmor
+    return not (armor and armor[sub] == false)
+end
+
+function GearSlots.SetArmor(db, sub, on)
+    if not db then return end
+    db.boostArmor = db.boostArmor or {}
+    db.boostArmor[sub] = on and true or false
+end
+
+function GearSlots.ArmorLabel(sub) return ns.Locale.SubClass(ARMOR_CLASS, sub) or tostring(sub) end
+
+-- cloaks are cloth in the client data but every wearer takes them
+local function ArmorWanted(db, equipLoc, itemID)
+    if not itemID or equipLoc == "INVTYPE_CLOAK" or not (C_Item and C_Item.GetItemInfoInstant) then return true end
+    local _, _, _, _, _, classID, sub = C_Item.GetItemInfoInstant(itemID)
+    if classID ~= ARMOR_CLASS or not sub or sub < 1 or sub > 4 then return true end
+    return GearSlots.ArmorOn(db, sub)
+end
+
 -- an item in no group (a bag, a quest item) always counts
-function GearSlots.Wanted(db, equipLoc)
+function GearSlots.Wanted(db, equipLoc, itemID)
     local key = GearSlots.Group(equipLoc)
-    return key == nil or GearSlots.On(db, key)
+    return (key == nil or GearSlots.On(db, key)) and ArmorWanted(db, equipLoc, itemID)
 end
 
 function GearSlots.Label(g, L)

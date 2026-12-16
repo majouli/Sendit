@@ -4,7 +4,8 @@
   to do in the player's order (RunPlan), below a divider the ones killed or skipped.
   A boss still to do is dragged to its place in the order (the others open a gap where it lands, the list scrolls at
   its edges); a click takes it to the top. A boss's number and colour follow its place.
-  No run picked: the runs to pick from; one picked: it on top (a click unfolds the others), "reset" while the order is
+  No run picked: the runs to pick from, grouped under their wing; one picked: it on top with its wing over its name
+  (a click unfolds the others), "reset" while the order is
   the player's, "save as a run" while the order is the player's or a boss is skipped: a name typed in place, the run
   saved (OwnTours: the order, the skipped left out) and picked; a saved run's row has a delete button.
   RunRoute.Create(list, onChange) -> part (list: the panel's W.ScrollArea; onChange(): its height changed)
@@ -19,7 +20,7 @@ local RunRoute = {}
 ns.RunRoute = RunRoute
 
 local HEIGHT, GAP = ns.RunCard.HEIGHT, ns.RunCard.GAP
-local CHOICE, SWATCH_X = 26, 10
+local CHOICE, PICKED, WING, SWATCH_X = 26, 36, 18, 10  -- a run's row, the picked one with its wing, a wing heading
 local EDGE, SCROLL = 28, 360  -- pixels from the list's edge where a drag scrolls it; pixels a second
 
 local function Yards(n) return L.tourYards:format(math.floor(n + 0.5)) end
@@ -50,6 +51,9 @@ local function Choice(part)
     T.Fill(r, "hover", "HIGHLIGHT"):SetAllPoints()
     r.swatches = {}
     r.text = T.Text(r, "label", "text")
+    r.text:SetWordWrap(false)
+    r.wing = T.Text(r, "caption", "accent")  -- the picked run's wing, over its name
+    r.wing:SetWordWrap(false)
     r.yards = T.Text(r, "caption", "textDim")
     r.yards:SetPoint("RIGHT", -24, 0)
     r.chevron = W.Chevron(r, "textDim", "down")
@@ -62,6 +66,16 @@ local function Choice(part)
     end)
     r.delete:SetSize(22, 22)
     r.delete:SetPoint("RIGHT", -2, 0)
+    r:SetScript("OnEnter", function(self)
+        local t = self.tour
+        if not t then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(ns.TourBar.Name(part.id, t), T.Color("text"))
+        local cr, cg, cb = T.Color("textDim")
+        GameTooltip:AddLine(L.tourTip:format(#t.stops, math.floor((t.yards or 0) + 0.5)), cr, cg, cb, true)
+        GameTooltip:Show()
+    end)
+    r:SetScript("OnLeave", function() GameTooltip:Hide() end)
     r:SetScript("OnClick", function(self)
         if self.fold then
             part.unfolded = not part.unfolded
@@ -257,6 +271,7 @@ function Part:Hide()
     if self.drag then self:EndDrag(true) end
     for _, c in ipairs(self.cards) do c:Hide(); c.y = nil end
     for _, r in ipairs(self.choices) do r:Hide() end
+    for _, h in ipairs(self.wingHeads) do h:Hide() end
     self.hint:Hide()
     self.finished:Hide()
     self.divider:Hide()
@@ -303,29 +318,64 @@ function Part:PlaceChoices(y, width)
             rows[#rows + 1] = {}  -- none
         end
     end
+    -- the runs to pick grouped by wing: a heading where the wing changes
+    local wingOf, heads = {}, 0
+    for _, row in ipairs(rows) do wingOf[row] = row.tour and ns.TourBar.Wing(id, row.tour) or nil end
+    local lastWing
     for i, row in ipairs(rows) do
+        local wing = wingOf[row]
+        if wing and not row.fold and wing ~= lastWing then
+            heads = heads + 1
+            local h = self.wingHeads[heads] or T.Text(self.content, "caption", "accent")
+            self.wingHeads[heads] = h
+            h:SetText(wing:upper())
+            h:ClearAllPoints()
+            h:SetPoint("TOPLEFT", 4, -(y + 4))
+            h:SetPoint("RIGHT", self.content, "LEFT", width - 4, 0)
+            h:SetJustifyH("LEFT")
+            h:SetWordWrap(false)
+            h:Show()
+            y = y + WING
+        end
+        if not row.fold then lastWing = wing end
         local r = self.choices[i] or Choice(self)
         self.choices[i] = r
         r.tour, r.fold = row.tour, row.fold
         local strip = ns.TourBar.Strip(r, r.swatches, row.tour and #row.tour.stops or 0, SWATCH_X)
+        local two = row.fold and wing ~= nil  -- the picked run: its wing over its name
+        local left = SWATCH_X + strip + (strip > 0 and 8 or 0)
+        r.wing:SetShown(two)
+        r.wing:ClearAllPoints()
         r.text:ClearAllPoints()
-        r.text:SetPoint("LEFT", SWATCH_X + strip + (strip > 0 and 8 or 0), 0)
+        if two then
+            r.wing:SetText(wing)
+            r.wing:SetPoint("TOPLEFT", left, -5)
+            r.wing:SetPoint("RIGHT", r.yards, "LEFT", -6, 0)
+            r.wing:SetJustifyH("LEFT")
+            r.text:SetPoint("BOTTOMLEFT", left, 5)
+        else
+            r.text:SetPoint("LEFT", left, 0)
+        end
         r.text:SetPoint("RIGHT", r.yards, "LEFT", -6, 0)
-        r.text:SetText(row.tour and ns.TourBar.Name(id, row.tour) or L.tourNone)
+        r.text:SetJustifyH("LEFT")
+        r.text:SetText(row.tour and ns.TourBar.Short(row.tour) or L.tourNone)
         T.Paint(r.text, row.fold and "accent" or "text")
-        r.yards:SetText(row.tour and Yards(row.tour.yards) or "")
+        r.yards:SetText(row.tour and (#row.tour.stops .. " · " .. Yards(row.tour.yards)) or "")
         r.chevron:SetShown(row.fold == true)
         local own = row.tour ~= nil and row.tour.name ~= nil and not row.fold
         r.delete:SetShown(own)
         r.yards:SetPoint("RIGHT", own and -28 or -24, 0)
         r.chevron:Point(self.unfolded and "up" or "down")
         T.Paint(r.bg, row.fold and "panelAlt" or "bg")
+        local h = two and PICKED or CHOICE
+        r:SetHeight(h)
         r:ClearAllPoints()
         r:SetPoint("TOPLEFT", 0, -y)
         r:SetWidth(width)
         r:Show()
-        y = y + CHOICE + 2
+        y = y + h + 2
     end
+    for i = heads + 1, #self.wingHeads do self.wingHeads[i]:Hide() end
     for i = #rows + 1, #self.choices do self.choices[i]:Hide() end
     local moved = picked ~= nil and ns.RunPlan.Moved(id, picked)
     local skipped = false
@@ -409,7 +459,7 @@ end
 
 function RunRoute.Create(list, onChange)
     local content = list.content
-    local part = { list = list, content = content, cards = {}, byNpc = {}, choices = {}, order = {}, ahead = 0,
+    local part = { list = list, content = content, cards = {}, byNpc = {}, choices = {}, wingHeads = {}, order = {}, ahead = 0,
         onChange = onChange }
     for name, fn in pairs(Part) do part[name] = fn end
     part.hint = T.Text(content, "note", "textMuted")

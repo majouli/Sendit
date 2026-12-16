@@ -1,13 +1,13 @@
 --[[
   BoostDialog: a module's gear boost settings under its chip - threshold, an optional switch, preview
-  levels, slots, the spec, Boost / End. Enter = Boost; Escape or a click elsewhere closes it (the click
+  levels, armour types, slots, the spec, Boost / End. Enter = Boost; Escape or a click elsewhere closes it (the click
   is not swallowed: GLOBAL_MOUSE_DOWN, no screen-wide catcher). One panel, filled per call.
   Sendit.BoostDialog.Toggle(anchor, cfg) / Hide() / IsShown() / Panel()
     cfg = { L, boost, ahead = { { n, text }, ... }, switch = { get, set, text } | nil,
-            onChange(what) ("ahead" | "slots" | "switch"), onStart(), onEnd() }
-    L: boost, boostFor, boostNeedsUpgrade, boostMinLabel, boostMinHint, boostAhead, boostSlots, slotsAll,
+            onChange(what) ("ahead" | "armor" | "slots" | "switch"), onStart(), onEnd() }
+    L: boost, boostFor, boostNeedsUpgrade, boostMinLabel, boostMinHint, boostAhead, boostArmor, boostSlots, slotsAll,
        slotsNone, boostGo, boostAgain, boostEnd, boostCancel, decimal, slotWeapon, slotOffhand, slotRanged
-    boost: Min / SetMin, Ahead / SetAhead, Active, Slot(key) / SetSlot(key, on)
+    boost: Min / SetMin, Ahead / SetAhead, Active, Slot(key) / SetSlot(key, on), Armor(sub) / SetArmor(sub, on)
 ]]
 local _, ns = ...
 local T, W, Slots = ns.Theme, ns.Widgets, ns.GearSlots
@@ -85,6 +85,19 @@ local function Build()
     panel.aheadLabel:SetWidth(WIDTH - 32)
     panel.aheadLabel:SetJustifyH("LEFT")
     panel.aheadLabel:SetWordWrap(true)
+    panel.armorTitle = T.Text(panel, "label", "text")
+    panel.armorChecks = {}
+    for i, sub in ipairs(Slots.ARMOR) do
+        local check = W.Check(panel, function(self, on)
+            cfg.boost.SetArmor(sub, on)
+            self:Set(on)
+            Changed("armor")
+        end)
+        check.label = T.Text(panel, "small", "textDim")
+        check.label:SetPoint("LEFT", check, "RIGHT", 6, 0)
+        check.sub = sub
+        panel.armorChecks[i] = check
+    end
     panel.slotTitle = T.Text(panel, "label", "text")
     panel.slotChecks = {}
     for i, g in ipairs(Slots.GROUPS) do
@@ -154,6 +167,16 @@ local function Layout(ahead)
     ahead:ClearAllPoints()
     ahead:SetPoint("TOPLEFT", 16, -y)
     y = y + 28 + 16
+    panel.armorTitle:ClearAllPoints()
+    panel.armorTitle:SetPoint("TOPLEFT", 16, -y)
+    y = y + 22
+    local armorW = (WIDTH - 32) / #panel.armorChecks
+    for i, check in ipairs(panel.armorChecks) do
+        check:ClearAllPoints()
+        check:SetPoint("TOPLEFT", 16 + (i - 1) * armorW, -y)
+        check.label:SetWidth(armorW - 26)
+    end
+    y = y + 24 + 16
     panel.slotTitle:ClearAllPoints()
     panel.slotTitle:SetPoint("TOPLEFT", 16, -y)
     panel.noSlots:ClearAllPoints()
@@ -195,6 +218,11 @@ function Dialog.Toggle(anchor, config)
     panel.aheadLabel:SetText(L.boostAhead)
     local ahead = Ahead(cfg.ahead)
     if ahead.Refresh then ahead:Refresh() end
+    panel.armorTitle:SetText(L.boostArmor)
+    for _, check in ipairs(panel.armorChecks) do
+        check.label:SetText(Slots.ArmorLabel(check.sub))
+        check:Set(boost.Armor(check.sub))
+    end
     panel.slotTitle:SetText(L.boostSlots)
     for _, check in ipairs(panel.slotChecks) do
         check.label:SetText(Slots.Label(check.group, L))

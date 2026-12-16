@@ -9,6 +9,8 @@ local function Tx(key) return ns.Locale.Text(L, key) end
 
 local PEOPLE = {
     { name = "Santiago Reyes", what = "THANKS_REYES", link = "https://sreyesmaps.com" },
+    { name = "Aimee Smith", what = "THANKS_AIMEE", link = "https://www.aimeesmithva.com" },
+    { name = "Qvantor, Chequered Ink", what = "THANKS_GAME_SFX" },
     { key = "THANKS_ADAM", what = "THANKS_ADAM_DESC" },
     { key = "THANKS_COMMUNITY", what = "THANKS_COMMUNITY_DESC" },
 }

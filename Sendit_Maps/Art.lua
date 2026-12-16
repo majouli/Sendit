@@ -9,6 +9,8 @@
   Art.Pins(id, floor) -> { { npc, x, y (art pixels) }, ... }  Blizzard's hand-set boss spots
   Art.At(id, floor, wx, wy) -> x, y (art pixels) | nil  a world spot on that floor (inside its boxes);
   Art.WorldAt(id, floor, x, y) -> wx, wy | nil  back
+  Art.Hold(steady, id, floor, x, y, s) -> floor, x, y  the floor read, held through flips at a boundary (Steady);
+    once the spot lies off the held floor the new one is taken at once
   Art.ZonePos(continent, ui, wx, wy) -> x, y (0..1) | nil  the client's world -> map transform
   A world point goes through the box's mapping, the one the client itself uses for the player on these maps.
   The bosses sit at Blizzard's hand-set spots where there is one: the art is not everywhere to scale, and a
@@ -98,6 +100,7 @@ end
 function Art.At(id, f, wx, wy)
     local floor = Art.Floors(id) and Art.Floors(id)[f]
     for _, r in ipairs(floor and floor.regions or {}) do
+        if Inside(r, wx, wy) and floor.frame then return Framed(floor, wx, wy) end
         if Inside(r, wx, wy) then
             local drawn = Art.Floor(id, f) or floor
             local x, y = Plain(floor, r, wx, wy)
@@ -105,6 +108,16 @@ function Art.At(id, f, wx, wy)
         end
     end
     return nil
+end
+
+function Art.Hold(steady, id, f, x, y, s)
+    local kept = steady:Take(f)
+    if kept == f then return f, x, y end
+    local kx, ky
+    if s and s.wx then kx, ky = Art.At(id, kept, s.wx, s.wy) end
+    if kx then return kept, kx, ky end
+    steady:Reset()
+    return steady:Take(f), x, y
 end
 
 function Art.WorldAt(id, f, x, y)

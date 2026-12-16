@@ -7,6 +7,7 @@
   Boost.Min() / SetMin(pct)      account: boostMin
   Boost.Ahead() / SetAhead(n)    account: boostAhead
   Boost.Slot(key) / SetSlot(key, on)   account: boostSlots (Sendit.GearSlots groups, a filter)
+  Boost.Armor(sub) / SetArmor(sub, on) account: boostArmor (Sendit.GearSlots.ARMOR, a filter)
   Boost.Get(id) -> { pct, label, secondaryPct, secondaryLabel, itemID, boss, count, gate } | nil
   Boost.Item(itemID) -> the rating when it counts
   Boost.Progress() -> rated, total, running, missing;  Boost.Report() -> lines (/sd boost)
@@ -24,7 +25,10 @@ local function Service() return Sendit.Service("upgrade") end
 function Boost.Available() return Service() ~= nil end
 function Boost.Active() return active end
 function Boost.Stale() return stale end
-function Boost.Invalidate() memo = {} end
+function Boost.Invalidate()
+    memo = {}
+    if ns.Sets then ns.Sets.Invalidate() end
+end
 
 function Boost.Min()
     local v = ns.module.db and tonumber(ns.module.db.boostMin)
@@ -113,12 +117,19 @@ function Boost.SetSlot(key, on)
     Boost.Invalidate()
 end
 
-local function Wanted(equipLoc) return Sendit.GearSlots.Wanted(ns.module.db, equipLoc) end
+function Boost.Armor(sub) return Sendit.GearSlots.ArmorOn(ns.module.db, sub) end
+
+function Boost.SetArmor(sub, on)
+    Sendit.GearSlots.SetArmor(ns.module.db, sub, on)
+    Boost.Invalidate()
+end
+
+local function Wanted(equipLoc, itemID) return Sendit.GearSlots.Wanted(ns.module.db, equipLoc, itemID) end
 
 function Boost.Item(itemID)
     if not active then return nil end
     local r = InRange(itemID)
-    if r and r.pct >= Boost.Min() and Wanted(r.equipLoc) then return r end
+    if r and r.pct >= Boost.Min() and Wanted(r.equipLoc, itemID) then return r end
     return nil
 end
 

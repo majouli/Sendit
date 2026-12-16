@@ -115,12 +115,7 @@ function Methods:Track(s, id)
         local floor, px, py = ns.Art.Player(id, s and s.wx, s and s.wy)
         if not floor and s and s.wx then floor, px, py = ns.Art.Locate(id, s.wx, s.wy, s.wz) end
         if not floor then return self.player:Hide() end
-        local kept = self.steady:Take(floor)  -- a floor flipping at a boundary is no new floor (each one redraws)
-        if kept ~= floor then
-            floor = kept
-            if s and s.wx then px, py = ns.Art.At(id, floor, s.wx, s.wy) end
-            if not px then return self.player:Hide() end
-        end
+        floor, px, py = ns.Art.Hold(self.steady, id, floor, px, py, s)
         if floor ~= self.level then
             Level(self, floor)
             ns.Perf.Time("compact floor", self.drawn.Build, self.drawn, ns.Art.Floor(id, floor))

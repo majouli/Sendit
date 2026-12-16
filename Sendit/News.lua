@@ -3,6 +3,34 @@
 ]]
 Sendit:AddNews({
     {
+        version = "1.13.0", icon = "Interface\\Icons\\INV_Chest_Plate06",
+        enUS = {
+            "Gear boost: armour type and sets",
+            "The gear boost of Quests and Dungeons filters by armour type (cloth, leather, mail, plate). Dungeons: a set filter with a tier menu (T0, T0.5, T1, T2, T3) - set pieces lead and glow, hits counted per dungeon and boss.",
+            "Quests or Dungeons: the gear boost button.",
+        },
+        deDE = {
+            "Ausrüstungs-Boost: Rüstungsart und Sets",
+            "Der Ausrüstungs-Boost von Quests und Dungeons filtert nach Rüstungsart (Stoff, Leder, Kette, Platte). Dungeons: ein Set-Filter mit Stufenmenü (T0, T0.5, T1, T2, T3) - Set-Teile stehen vorn und leuchten, Treffer pro Dungeon und Boss gezählt.",
+            "Quests oder Dungeons: der Boost-Knopf.",
+        },
+        frFR = {
+            "Boost d'équipement : type d'armure et ensembles",
+            "Le boost d'équipement de Quêtes et Donjons filtre par type d'armure (tissu, cuir, mailles, plaques). Donjons : un filtre d'ensembles avec un menu de paliers (T0, T0.5, T1, T2, T3) - les pièces d'ensemble en tête et brillantes, résultats comptés par donjon et boss.",
+            "Quêtes ou Donjons : le bouton de boost.",
+        },
+        esES = {
+            "Mejora de equipo: tipo de armadura y conjuntos",
+            "La mejora de equipo de Misiones y Mazmorras filtra por tipo de armadura (tela, cuero, malla, placas). Mazmorras: un filtro de conjuntos con menú de niveles (T0, T0.5, T1, T2, T3) - las piezas de conjunto delante y brillando, resultados por mazmorra y jefe.",
+            "Misiones o Mazmorras: el botón de mejora.",
+        },
+        ruRU = {
+            "Подбор снаряжения: тип брони и комплекты",
+            "Подбор снаряжения в Заданиях и Подземельях фильтрует по типу брони (ткань, кожа, кольчуга, латы). Подземелья: фильтр комплектов с меню уровней (T0, T0.5, T1, T2, T3) - части комплектов впереди и светятся, совпадения по подземельям и боссам.",
+            "Задания или Подземелья: кнопка подбора.",
+        },
+    },
+    {
         version = "1.11.0", icon = "Interface\\Icons\\INV_Scroll_03",
         enUS = {
             "Debug mode",

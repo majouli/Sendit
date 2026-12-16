@@ -7,7 +7,8 @@
   map options (MapOptions: quests and dungeon entrances in caves), the flag where to go in it (CavePanel.Popup: a
   click shows the way) and the exit sign the way to the nearest exit (again: off); after dragging the map to look
   around the arrow brings you back to the middle. A cave of several floors has small numbered tiles top left
-  inside: the floor shown lit, a click shows another. A shift-click sets a goal
+  inside: the floor shown lit, a click shows another. Under the map the instance's bosses (BossBar): a click shows
+  the way there, again: off. A shift-click sets a goal
   (Nav.SetOnMap), the wheel zooms, the corner bottom right sizes it, a click opens the map window.
   Account: overlay = { point, zoom, size = { w, h } }.
   Overlay.Refresh() / Overlay.Shown()  (the map itself: LiveMap)
@@ -30,7 +31,13 @@ local EXIT_ICON = "Interface\\AddOns\\Sendit_Maps\\Media\\Exit"  -- our own pict
 local GEAR_ICON = "Interface\\AddOns\\Sendit_Maps\\Media\\Gear"
 local FLAG_ICON = "Interface\\AddOns\\Sendit_Maps\\Media\\Flag"
 
-local frame, live
+local frame, live, bar
+
+-- the boss bar under the map (an instance's bosses; none in caves); the knobs and the bar stay on the screen
+local function Bar(id)
+    local h = bar:ShowFor(id)
+    frame:SetClampRectInsets(-(KNOB + GAP), 0, 0, -h)
+end
 
 local function Store()
     local db = ns.module.db
@@ -135,7 +142,6 @@ local function Create()
 
     frame.move = Knob(MOVE_ICON, function() return L.overlayMove end)
     W.Movable(frame, frame.move, { store = db, key = "point", default = CORNER })
-    frame:SetClampRectInsets(-(KNOB + GAP), 0, 0, 0)  -- the knobs stay on the screen too
     frame.gear = Knob(GEAR_ICON, function() return L.mapOptions end, "text")
     frame.gear:SetScript("OnClick", function(self) ns.MapOptions.Show(self) end)
     frame.gear:Hide()
@@ -185,7 +191,19 @@ local function Create()
         local point, _, rel, x, y = frame:GetPoint(1)  -- sizing may re-anchor it: keep where it is now
         if point then db.point = { point, rel, x, y } end
     end)
-    frame:SetScript("OnSizeChanged", function() live:Center() end)
+    bar = ns.BossBar.Create(frame)
+    frame.bar = bar
+    frame:SetScript("OnSizeChanged", function()
+        live:Center()
+        Bar(bar.id)
+    end)
+    local function Repaint() if frame:IsShown() then bar:Paint() end end
+    local function Rebuild(id) if frame:IsShown() and (id == nil or id == bar.id) then Bar(bar.id) end end
+    ns.Nav.OnChange(Repaint)
+    ns.Kills.OnChange(Repaint)
+    ns.TourBar.OnPick(Rebuild)
+    ns.RunPlan.OnChange(Rebuild)
+    ns.BossOrder.OnChange(Rebuild)
 end
 
 function Overlay.Refresh()
@@ -199,6 +217,7 @@ function Overlay.Refresh()
         frame.gear:SetShown(want and ns.Caves.Is(here))
         frame.targets:SetShown(want and #ns.CaveTargets.Of(here) > 0)
         if want then live:ShowMarks() end  -- the options may have changed what it marks
+        Bar(want and here or nil)
         Stack()
         Floors()
     end

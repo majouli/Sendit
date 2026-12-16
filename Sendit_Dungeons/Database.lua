@@ -9,6 +9,7 @@
   Database.Drops(d) -> a boss-like card of what drops anywhere in the instance (d.drops) | nil
   Database.Fit(d, level) -> "fits" (min .. max + 2) | "above" | "below" | "unknown"
   Database.Enterable(d, level);  Database.Search(text, filter, level)
+  Database.SetItem(itemID) -> its client item set ID | nil
 ]]
 local _, ns = ...
 local DB = {}
@@ -85,6 +86,8 @@ local function Matches(d, needle)
     end
     return false
 end
+
+function DB.SetItem(itemID) return ns.setItems[itemID] end
 
 local FILTERS = {
     all = function() return true end,

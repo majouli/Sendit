@@ -9,6 +9,7 @@
   Boost.Ahead() / SetAhead(n)     account: boostAhead;   Boost.NeedsLevel(q) -> level | nil
   Boost.Locked() / SetLocked(on)  account: boostLocked (also locked chain steps)
   Boost.Slot(key) / SetSlot(key, on)   account: boostSlots (Sendit.GearSlots groups, a filter)
+  Boost.Armor(sub) / SetArmor(sub, on) account: boostArmor (Sendit.GearSlots.ARMOR, a filter)
   Boost.Get(id) -> { pct, slotPct, secondaryPct, secondaryLabel, itemID, label, equipLoc } | nil
   Boost.Progress() -> rated, total, running, missing;  Boost.Report() -> lines (/sq boost)
 ]]
@@ -144,7 +145,14 @@ function Boost.SetSlot(key, on)
     Boost.Invalidate()
 end
 
-local function Wanted(equipLoc) return Sendit.GearSlots.Wanted(ns.module.db, equipLoc) end
+function Boost.Armor(sub) return Sendit.GearSlots.ArmorOn(ns.module.db, sub) end
+
+function Boost.SetArmor(sub, on)
+    Sendit.GearSlots.SetArmor(ns.module.db, sub, on)
+    Boost.Invalidate()
+end
+
+local function Wanted(equipLoc, itemID) return Sendit.GearSlots.Wanted(ns.module.db, equipLoc, itemID) end
 
 -- answers are kept until an input changes: the list sorts thousands of quests
 local memo = {}
@@ -161,7 +169,7 @@ local function Compute(id)
             local g = Ratings.Gated(itemID)
             if g and g.gate and g.gate <= level + ahead then r = g end
         end
-        if r and r.pct >= min and Wanted(r.equipLoc) and (not best or r.pct > best.pct) then
+        if r and r.pct >= min and Wanted(r.equipLoc, itemID) and (not best or r.pct > best.pct) then
             best = { pct = r.pct, slotPct = r.slotPct, itemID = itemID, label = r.label, equipLoc = r.equipLoc,
                 secondaryPct = r.secondaryPct, secondaryLabel = r.secondaryLabel }
         end
@@ -220,7 +228,7 @@ function Boost.Report()
     for itemID, id in pairs(questOf) do
         local r = Ratings.Get(itemID)
         if r then
-            if not Wanted(r.equipLoc) then slotOff[#slotOff + 1] = itemID
+            if not Wanted(r.equipLoc, itemID) then slotOff[#slotOff + 1] = itemID
             elseif r.pct < min then below[#below + 1] = { itemID, r.pct }
             else shown[#shown + 1] = { itemID, r.pct } end
         else

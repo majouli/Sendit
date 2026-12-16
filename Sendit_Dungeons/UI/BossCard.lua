@@ -1,6 +1,7 @@
 --[[
   BossCard: one boss of the picked dungeon - round portrait (hover: 3D model), order number, name,
-  its drops as a loot grid; upgrades lead the grid and pulse gold, the best gain shows by the name. "Loot unknown" /
+  its drops as a loot grid; upgrades (set filter: its set pieces) lead the grid and pulse gold, the best gain
+  (the set pieces' count) shows by the name. "Loot unknown" /
   "world drops only" instead of an empty card; a rare spawn says so by its number.
   BossCard.Create(parent) -> card;  card:Set(index, boss, width) -> height
 ]]
@@ -57,11 +58,18 @@ function Card.Create(parent)
         local loot = DB.Loot(boss)
         -- boost rated: upgrades first, the biggest gain leading; the rest keeps its order (not while
         -- items are still rated: icons would jump with every batch)
-        local sort = ns.Boost.Active() and not select(3, ns.Boost.Progress())
-        local gain = {}
+        -- set filter: its hits lead
+        local sets = ns.Sets.On()
+        local sort = sets or ns.Boost.Active() and not select(3, ns.Boost.Progress())
+        local gain, hits = {}, 0
         for i, drop in ipairs(loot) do
             local r = ns.Boost.Item(drop[1])
             gain[drop] = r and r.pct or -1
+            if sets then
+                local hit = ns.Sets.Hit(drop[1])
+                if hit then hits = hits + 1 end
+                gain[drop] = hit and 1000 + gain[drop] or -1
+            end
             drop.order = i
         end
         if sort then table.sort(loot, function(a, b)
@@ -85,11 +93,13 @@ function Card.Create(parent)
         self.none:SetShown(#loot == 0)
         self.none:SetWidth(width - 2 * S.space.card)
         self.none:SetText(boss.known and ns.L.worldOnly or ns.L.lootUnknown)
-        self.best:SetShown(best ~= nil)
-        if best then self.best:SetText(S.Upgrade(best)) end
-        self.name:SetWidth(width - 90 - PORTRAIT - (best and self.best:GetStringWidth() + 12 or 0))
-        self.edge:SetShown(best ~= nil)
-        for _, e in ipairs(self.edges) do T.Paint(e, best and "accent" or "border", best and 0.5 or nil) end
+        local lit = best ~= nil or hits > 0
+        self.best:SetShown(lit)
+        if hits > 0 then self.best:SetText(ns.L.setCount:format(hits))
+        elseif best then self.best:SetText(S.Upgrade(best)) end
+        self.name:SetWidth(width - 90 - PORTRAIT - (lit and self.best:GetStringWidth() + 12 or 0))
+        self.edge:SetShown(lit)
+        for _, e in ipairs(self.edges) do T.Paint(e, lit and "accent" or "border", lit and 0.5 or nil) end
         local lines = #loot > 0 and math.ceil(#loot / perRow) or 0
         local h = HEAD + (lines > 0 and lines * (ns.LootIcon.HEIGHT + 6) or (self.none:GetStringHeight() + 8)) + 6
         self:SetHeight(h)

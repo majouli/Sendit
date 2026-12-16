@@ -4,6 +4,7 @@
                         secondaryLabel, gate }   status "ok" | "loading" | "unusable" | ...
   Spec() -> the rated specialization's name;  Specs() -> { { key, name } } of the class
   RateFor(item, specKey) -> r like Rate, for another spec (a second spec)
+  Read(itemID | link) -> the item's canonical stats (Stats.Read: stats, weapon, effects, unrated, ...) | nil
   WeaponScore(item, specKey) -> gain with both hands empty (weapons, shields, off-hands of a second spec) |
     nil, status
   OnChange(fn)   gear, level, spec or enemy level changed: ratings are stale (gear and level once the
@@ -33,6 +34,10 @@ function api.RateFor(item, specKey)
     if not r then return { status = "noCompare" } end
     if r.status ~= "ok" then return { status = r.status } end
     return { status = "ok", pct = r.primary.pct, label = r.primary.label, gate = r.levelGate }
+end
+
+function api.Read(item)
+    return ns.Stats.Read(type(item) == "string" and item or "item:" .. tostring(item))
 end
 
 function api.WeaponScore(item, specKey)

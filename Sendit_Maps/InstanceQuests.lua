@@ -2,12 +2,13 @@
   InstanceQuests: this character's quests inside an instance, at their places on its map (Data/QuestSpots.lua, the
   classic server's spawns): a quest it can take ("open") at its giver, one done ("ready") at its turn-in, one in the
   log ("active") at the places of each objective not done yet (a creature or object to kill or use, who drops an
-  item). The log's objectives match by kind and number: its n-th "monster" objective is the quest's n-th creature.
+  item) - only a quest the character follows (QuestTrack), while the profile's questGoals is on. The log's objectives match by kind and number: its n-th "monster" objective is the quest's n-th creature.
   States from the "quests" service (ForInstance). Each place on the level of the walk floor at its height (nil while
   the walk data is not there: every level).
   InstanceQuests.Of(id) -> { { quest, name, state, kind = "give" | "turn" | "goal", x, y (map pixels), z, level | nil,
-    text (the log's objective line) | nil, count (spawns there), npc (the creature there) }, ... }
-    (kept until the quest log changes)
+    text (the log's objective line) | nil, count (spawns there), npc (the creature there); a goal also: target ("monster" |
+    "object" | "item"), item | nil, chance (% its dropper gives it) | nil, colour (the quest's number among the followed) }, ... }
+    (kept until the quest log changes);  InstanceQuests.Changed() drops what is kept
 ]]
 local _, ns = ...
 local InstanceQuests = {}
@@ -44,6 +45,7 @@ function InstanceQuests.Of(id)
     local spots, map = ns.questSpots and ns.questSpots[id], ns.maps[id]
     local svc = Sendit.Service("quests")
     local list = spots and map and map.w2p and svc and svc.ForInstance and svc.ForInstance(id)
+    local goals, followed = ns.module.profile == nil or ns.module.profile.questGoals ~= false, 0
     for _, q in ipairs(list or {}) do
         local s = spots[q.id]
         local function Add(kind, p, extra)
@@ -54,12 +56,15 @@ function InstanceQuests.Of(id)
         end
         if s and q.state == "open" then for _, p in ipairs(s.g) do Add("give", p) end end
         if s and q.state == "ready" then for _, p in ipairs(s.f) do Add("turn", p) end end
-        if s and q.state == "active" then
+        if s and q.state == "active" and goals and ns.QuestTrack.Is(q.id) then
             local log = Objectives(q.id)
+            followed = followed + 1
             for _, o in ipairs(s.o) do
                 local line = log[o[1]] and log[o[1]][o[2]]
                 if not (line and line.finished) then
-                    Add("goal", { o[4], o[5], o[6] }, { text = line and line.text, count = o[7], npc = o[8] ~= 0 and o[8] or nil })
+                    Add("goal", { o[4], o[5], o[6] }, { text = line and line.text, count = o[7], npc = o[8] ~= 0 and o[8] or nil,
+                        item = o[1] == "item" and o[3] or nil, chance = (o[9] or 0) > 0 and o[9] or nil,
+                        target = o[1], colour = followed })
                 end
             end
         end
@@ -73,3 +78,5 @@ for _, e in ipairs({ "QUEST_ACCEPTED", "QUEST_TURNED_IN", "QUEST_REMOVED", "QUES
     events:RegisterEvent(e)
 end
 events:SetScript("OnEvent", function() cache = {} end)
+
+function InstanceQuests.Changed() cache = {} end

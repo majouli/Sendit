@@ -2,7 +2,7 @@
   Init: registers the Maps module (dungeon and raid maps), its launcher and /maps.
   Profile: mapKey (inside an instance the world map key opens this map), others (other levels shown faint),
     overlay (the compact map inside instances), caves (cave maps on), caveQuests (quests on them), caveDoors (dungeon
-    entrances in them), worldDoors (entrance pins on the world map), mapStyle ("drawn": the rooms in the drawn look |
+    entrances in them), questGoals (the goals of followed quests on instance maps), worldDoors (entrance pins on the world map), mapStyle ("drawn": the rooms in the drawn look |
     "blizzard": the client's drawn maps where they exist | "rooms": the room pictures).
   Account: window = { point }, overlay = { point, zoom, size }.
   Service "maps": Has(instanceMapID), Open(instanceMapID).
@@ -13,13 +13,15 @@ ns.ICON = "Interface\\AddOns\\Sendit_Maps\\Media\\Icon"
 
 ns.module = Sendit:RegisterModule({
     key = "maps", title = "Maps", addon = "Sendit_Maps", icon = ns.ICON,
-    defaults = { mapKey = true, others = true, overlay = false, caves = true, caveQuests = true, caveDoors = true,
+    defaults = { mapKey = true, others = true, overlay = false, caves = true, caveQuests = true, caveDoors = true, questGoals = true,
         worldDoors = true, mapStyle = "drawn", upgrades = true },
     accountDefaults = { window = {} },
-    version = 2,
+    version = 3,
     migrate = function(section, from)
         -- 2: the compact map starts in the top right corner (its old spot sat under the minimap)
         if from < 2 and type(section.overlay) == "table" then section.overlay.point = nil end
+        -- 3: no run stays picked from an earlier visit (the player picks one each time)
+        if from < 3 then section.tour = nil end
     end,
 })
 

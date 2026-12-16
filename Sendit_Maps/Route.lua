@@ -16,7 +16,8 @@
     (map pixels, straightened, z the floor's height: a drawn map's floor by it; hints: where it jumps down), yards,
     layers walked | nil
     a point's level changes only where the way stays HOLD yards on the new level (rooms of two levels
-    meet along walked borders), so the way shows unbroken on each level
+    meet along walked borders), so the way shows unbroken on each level; the stretch before the first change is
+    shown on the given level (level 0: its floor's), where the player is shown even when the floor's level differs
   Route.Near(grid, level, x, y[, z, want]) -> layer | nil  the floor nearest a spot (level 0: any level)
   Route.Centre(grid, layer) -> x, y (map pixels)  the middle of the layer's cell; grid.z[layer] its height (yards)
   Route.Moves(grid, layer, fn(other, jump, walled))  every layer a walker on that layer reaches with one step by its
@@ -540,6 +541,13 @@ function Route.Way(search, level, x, y, z)
     end
     -- straighten: from each kept layer on to the farthest one in clear sight on the same shown level
     local shown = Levels(search, nodes)
+    local first = shown[1]
+    if level ~= 0 and first ~= level then  -- the start's stretch on the level the caller shows the player on
+        for k = 1, #nodes do
+            if shown[k] ~= first then break end
+            shown[k] = level
+        end
+    end
     local way, i = {}, 1
     while i <= #nodes do
         local px, py = Centre(g, nodes[i])

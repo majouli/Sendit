@@ -1,6 +1,7 @@
 --[[
   LootIcon: one boss drop - icon in a quality frame, drop chance below, item tooltip; counts glow
-  gold and breathe slowly while the boost runs. Uncached items show a placeholder and are requested.
+  gold and breathe slowly while the boost runs (set filter: the set pieces it wants). Uncached items show a placeholder and are requested;
+  items the server does not have (ns.Missing) stay a grey placeholder with a note.
   LootIcon.Create(parent) -> button;  button:Set(itemID, chance);  LootIcon.WIDTH / HEIGHT
 ]]
 local _, ns = ...
@@ -66,6 +67,12 @@ function Icon.Create(parent)
     b.chance:SetPoint("TOP", box, "BOTTOM", 0, -2)
     b:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        if ns.Missing.Is(self.itemID) then
+            GameTooltip:SetText(ns.L.notOnServer, 0.7, 0.7, 0.7)
+            GameTooltip:AddLine("ID " .. self.itemID, 0.5, 0.5, 0.5)
+            GameTooltip:Show()
+            return
+        end
         GameTooltip:SetHyperlink("item:" .. self.itemID)
         if self.dropChance > 0 then GameTooltip:AddLine(ns.L.chance:format(S.Pct(self.dropChance)), 0.7, 0.7, 0.7) end
         local r = ns.Boost.Item(self.itemID)
@@ -83,12 +90,13 @@ function Icon.Create(parent)
         local _, icon, quality = Info(itemID)
         self.icon:SetTexture(icon or "Interface\\Icons\\INV_Misc_QuestionMark")
         self.icon:SetVertexColor(1, 1, 1, icon and 1 or 0.35)
+        self.icon:SetDesaturated(ns.Missing.Is(itemID))
         local colors = _G["ITEM_QUALITY_COLORS"]
         local c = quality and colors and colors[quality]
         for _, edge in ipairs(self.edges) do
             if c then edge:SetVertexColor(c.r, c.g, c.b, 0.9) else T.Paint(edge, "border") end
         end
-        local upgrade = ns.Boost.Item(itemID) ~= nil
+        local upgrade = ns.Boost.Item(itemID) ~= nil or ns.Sets.On() and ns.Sets.Hit(itemID)
         self.glow:SetShown(upgrade)
         if upgrade and not self.pulse:IsPlaying() then self.pulse:Play()
         elseif not upgrade then self.pulse:Stop() end

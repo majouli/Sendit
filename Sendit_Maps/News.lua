@@ -3,6 +3,34 @@
 ]]
 Sendit:AddNews({
     {
+        version = "1.13.0", icon = "Interface\\Icons\\INV_Misc_Map_01",
+        enUS = {
+            "Boss bar, quest goals, boss secrets",
+            "Under the compact map: your next boss with the distance - click and the way is drawn, open the bar to pick any boss. Click the spyglass on a quest and the map shows which mobs drop your item and how often. A key or a star marks bosses that need a quest, an event or luck - the tooltip tells you how. Every visit starts without a route.",
+            "Compact map: the bar under it. Map (M): the quests in the run panel.",
+        },
+        deDE = {
+            "Boss-Leiste, Questziele, Boss-Geheimnisse",
+            "Unter der Kompaktkarte: dein nächster Boss mit der Entfernung - Klick und der Weg wird gezeichnet, Leiste aufklappen und jeden Boss wählen. Klick aufs Fernglas einer Quest und die Karte zeigt, welche Mobs deinen Gegenstand droppen und wie oft. Ein Schlüssel oder Stern markiert Bosse, die eine Quest, ein Ereignis oder Glück brauchen - der Tooltip sagt wie. Jeder Besuch startet ohne Route.",
+            "Kompaktkarte: die Leiste darunter. Karte (M): die Quests im Run-Panel.",
+        },
+        frFR = {
+            "Barre des boss, objectifs de quête, secrets des boss",
+            "Sous la carte compacte : votre prochain boss avec la distance - un clic et le chemin est tracé, ouvrez la barre pour choisir un boss. Cliquez sur la longue-vue d'une quête et la carte montre quels monstres lâchent votre objet et à quelle fréquence. Une clé ou une étoile marque les boss qui demandent une quête, un événement ou de la chance - l'infobulle dit comment. Chaque visite commence sans parcours.",
+            "Carte compacte : la barre dessous. Carte (M) : les quêtes du panneau.",
+        },
+        esES = {
+            "Barra de jefes, objetivos de misión, secretos de jefes",
+            "Bajo el mapa compacto: tu siguiente jefe con la distancia - un clic y se dibuja el camino, abre la barra para elegir cualquier jefe. Pulsa el catalejo de una misión y el mapa muestra qué enemigos sueltan tu objeto y con qué frecuencia. Una llave o una estrella marca a los jefes que necesitan una misión, un evento o suerte - la descripción dice cómo. Cada visita empieza sin ruta.",
+            "Mapa compacto: la barra debajo. Mapa (M): las misiones del panel.",
+        },
+        ruRU = {
+            "Панель боссов, цели заданий, секреты боссов",
+            "Под компактной картой: ваш следующий босс и расстояние до него - клик, и путь проложен; раскройте панель, чтобы выбрать любого босса. Нажмите на подзорную трубу задания, и карта покажет, кто роняет ваш предмет и как часто. Ключ или звезда отмечают боссов, которым нужно задание, событие или удача - подсказка скажет как. Каждый визит начинается без маршрута.",
+            "Компактная карта: панель под ней. Карта (M): задания на панели.",
+        },
+    },
+    {
         version = "1.12.0", icon = "Interface\\Icons\\INV_Misc_Map_01",
         enUS = {
             "The Sendit Route and routes of your own",

@@ -12,11 +12,13 @@
     overlapping on screen stand side by side; a level change on a pin moves beside it. A click shows the
     boss and its loot beside the map (ns.Window.ShowBoss), a shift-click makes it the goal (ns.Nav); a boss
     the service does not know gets no pin.
-  A boss killed in this run (Kills) is greyed and crossed out.
-  - the quests: a small disc marked like the run panel's quest rows ("?" turn in, "!" in the log or to take) - in a
+  A boss killed in this run (Kills) is greyed and crossed out; one not simply there (BossAppear: a quest, an event, a rare
+  spawn) has a key or a star at its top and the way it comes in its tooltip.
+  - the quests: the game's quest sign on a dark disc, as the run panel's rows (QuestLook) - in a
     cave (CaveQuests) on the floor whose ground holds it (every floor when unsure), in an instance (InstanceQuests)
-    at its giver, its turn-in, or each place of an objective not done (a boss's beside its pin); the tooltip has the
-    log's objective line; a click opens the quest, a shift-click the way there.
+    at its giver, its turn-in, or each place of a followed quest's objective not done (a boss's beside its pin): there
+    the item's icon (a skull to kill) in a ring of the quest's colour; the tooltip has the log's objective line and
+    the drop chance; a click opens the quest, a shift-click the way there.
   - an instance's closed doors (LockMarks: key, boss or event that opens each);
   - in a cave its dungeon entrances (map.doors, profile caveDoors): a portal emblem with the dungeon's name on
     its floor; a click shows the way there (ns.Nav), a right click opens the dungeon's map.
@@ -35,14 +37,14 @@ local L = ns.L
 local Marks = {}
 ns.Marks = Marks
 
-local LINK, PORTAL, PIN, QUEST = 22, 26, 30, 18
+local LINK, PORTAL, PIN, QUEST = 22, 26, 30, 22
 local QUEST_BESIDE, QUEST_NEAR = 14, 6  -- screen pixels a quest mark sits off a boss's pin; map pixels counting as at it
 local SPOT_INNER, SPOT_OUTER, SPOT_TIME, HOP, RAISE = 6, 22, 0.55, 6, 40  -- the spotlight: glow discs past the pin, seconds a breath; hop pixels
 local RARE = 20  -- a rare's pin: smaller, its name in the tooltip only
 local EXIT, DOOR = 18, 24  -- a cave's exits, its dungeon entrances
-local QUEST_STATE = {  -- role of the disc, its sign, the label (as the run panel's quest rows)
-    ready = { "success", "?", "questReady" }, active = { "warning", "!", "questActive" }, open = { "accent", "!", "questOpen" } }
+local QUEST_LABEL = { ready = "questReady", active = "questActive", open = "questOpen" }  -- a quest mark's state
 local BADGE = 15
+local APPEAR = 13        -- the badge of a boss not simply there (BossAppear)
 local COMPACT = 0.7      -- the compact map's emblems: their share of the full size
 local QUEST_MERGE = 20   -- map pixels: on the compact map quests this close share one mark (their count on it)
 local NAME_ROOM = 96  -- screen pixels to the next pin: room for the name
@@ -176,8 +178,12 @@ local function Pin(parent)
     pin.number:SetPoint("CENTER", pin.badge, "CENTER", 0, 0)
     pin.name = T.Text(pin, "small", "text", "OVERLAY")
     pin.name:SetPoint("TOP", pin, "BOTTOM", 0, -3)
+    pin.appear = pin:CreateTexture(nil, "OVERLAY")  -- not simply there (BossAppear): a key, a star for a rare one
+    pin.appear:SetSize(APPEAR, APPEAR)
+    pin.appear:SetPoint("CENTER", pin, "TOPRIGHT", -2, -2)
+    pcall(pin.appear.SetMask, pin.appear, MASK)
     pin:SetScript("OnEnter", function(self)
-        Tip(self, self.title, self.killed and L.killed or (self.rare and L.rare or L.boss), L.bossTip,
+        Tip(self, self.title, self.killed and L.killed or (self.rare and L.rare or L.boss), self.appearText, L.bossTip,
             ns.maps[self.mapId] and L.routeTip or nil, self.killed and L.killUndoTip or L.killTip)
     end)
     pin:RegisterForClicks("LeftButtonUp", "RightButtonUp")
@@ -190,14 +196,21 @@ local function Pin(parent)
 end
 
 local function QuestMark(parent)
-    local m = Round(parent, QUEST, "onAccent")
-    m.disc = T.Circle(m, "accent", QUEST, "ARTWORK")
+    local m = Round(parent, QUEST, "accent")
+    m.disc = T.Circle(m, "bg", QUEST, "BORDER")  -- a dark disc: the sign stands out on any floor
     m.disc:SetPoint("CENTER")
-    m.sign = T.Text(m, "small", "onAccent", "OVERLAY")
-    T.NoShadow(m.sign)
-    m.sign:SetPoint("CENTER", 0, 0)
+    m.icon = m:CreateTexture(nil, "ARTWORK")  -- the game's quest sign (QuestLook)
+    m.icon:SetSize(QUEST, QUEST)
+    m.icon:SetPoint("CENTER")
+    m.goalIcon = m:CreateTexture(nil, "ARTWORK")  -- a followed quest's goal: the item's icon, a skull to kill
+    m.goalIcon:SetSize(QUEST - 2, QUEST - 2)
+    m.goalIcon:SetPoint("CENTER")
+    pcall(m.goalIcon.SetMask, m.goalIcon, MASK)
+    m.sign = T.Text(m, "caption", "text", "OVERLAY")  -- how many quests share the mark (compact map)
+    m.sign:SetPoint("CENTER", m, "BOTTOMRIGHT", -2, 3)
     m:SetScript("OnEnter", function(self)
-        Tip(self, self.title, L[QUEST_STATE[self.state][3]], self.goal and self.text or nil,
+        Tip(self, self.title, L[QUEST_LABEL[self.state]], self.goal and self.text or nil,
+            self.goal and self.chance and L.questChance:format(self.chance) or nil,
             self.goal and (self.count or 0) > 1 and L.questSpawns:format(self.count) or nil, L.questTip,
             self.px and ns.maps[self.mapId] and L.routeTip or nil)
         local r, g, b = T.Color("text")
@@ -246,6 +259,10 @@ local function Fill(pin, id, npc, info, x, y)
     T.Paint(pin.name, pin.killed and "textMuted" or "text")
     pin.badge:SetShown(pin.order ~= nil)
     pin.number:SetText(pin.order or "")
+    local appear = ns.BossAppear.Of(id, npc, info)
+    pin.appearText = appear and appear.text
+    pin.appear:SetShown(appear ~= nil)
+    if appear then pin.appear:SetTexture(ns.BossAppear.BADGE[appear.badge]) end
     pin:Show()
 end
 
@@ -553,12 +570,13 @@ function Methods:ShowQuests(id, level, place, art)
                 if (o.mapX - x) ^ 2 + (o.mapY - y) ^ 2 < QUEST_MERGE ^ 2 then
                     o.more[#o.more + 1] = q.name
                     o.sign:SetText(#o.more + 1)
+                    o.sign:Show()
                     return
                 end
             end
         end
         shown = shown + 1
-        local m, look = self:Pool("quests", QuestMark, shown, 625), QUEST_STATE[q.state]
+        local m = self:Pool("quests", QuestMark, shown, 625)
         m.mapX, m.mapY, m.quest, m.state, m.title, m.mapId = x, y, q.id or q.quest, q.state, q.name, id
         m.goal, m.text, m.count = q.kind == "goal", q.text, q.count
         m.level, m.px, m.py, m.z, m.more = q.level, q.x, q.y, q.z, {}
@@ -569,8 +587,20 @@ function Methods:ShowQuests(id, level, place, art)
         end
         m.dx, m.dy = 0, 0
         if near then m.dx, m.dy = QUEST_BESIDE, -QUEST_BESIDE end
-        T.Paint(m.disc, look[1])
-        m.sign:SetText(look[2])
+        m.chance = q.chance
+        local goal = q.kind == "goal"
+        if goal then  -- a followed quest's goal: what to get there, the ring in the quest's colour
+            local icon = q.item and (C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(q.item))
+            m.goalIcon:SetTexture(icon or (q.target == "monster" and SKULL) or "Interface\\GossipFrame\\ActiveQuestIcon")
+            T.Own(m.ring)
+            m.ring:SetVertexColor(ns.TourBar.Color(q.colour or 1))
+            m.icon:Hide()
+        else
+            T.Paint(m.ring, "accent")
+            ns.QuestLook.Paint(m.icon, q.state)
+        end
+        m.goalIcon:SetShown(goal)
+        m.sign:Hide()
         m:Show()
     end
     if ns.Caves.Is(id) then

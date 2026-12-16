@@ -9,7 +9,7 @@ local T, W = Sendit.Theme, Sendit.Widgets
 local Window = {}
 ns.Window = Window
 local frame, picked, query
-local results, rowPool, cards, cardTop = {}, {}, {}, {}
+local results, rowPool, cards, cardTop, cardAt = {}, {}, {}, {}, {}
 local boosted = 0
 local ROW = S.size.row + S.size.rowGap
 local BANNER = 150
@@ -40,6 +40,7 @@ local function ResultTitle()
     if not ns.Boost.Active() then return "" end
     local done, total, running, missing = ns.Boost.Progress()
     if running then return L.boostRating:format(done + (missing or 0), total) end
+    if ns.Sets.On() then return "" end
     return (boosted == 1 and L.boostCountOne or L.boostCount):format(boosted, S.Threshold())
 end
 
@@ -50,8 +51,21 @@ local function Detail()
     frame.detailTitle:SetText(d and DB.Name(d) or "")
     -- only cards beyond this dungeon's bosses hide: hiding a shown one reloads its model
     local list = {}
-    for i, boss in ipairs(d and d.bosses or {}) do list[i] = boss end
-    if d and DB.Drops(d) then list[#list + 1] = DB.Drops(d) end  -- the instance's own drops close the list
+    for i, boss in ipairs(d and d.bosses or {}) do list[i] = { boss = boss, index = i } end
+    if d and DB.Drops(d) then list[#list + 1] = { boss = DB.Drops(d), index = #list + 1 } end  -- the instance's own drops close the list
+    if ns.Sets.On() then  -- bosses with set pieces first, each keeps its number
+        local function Hits(e)
+            local n = 0
+            for _, drop in ipairs(DB.Loot(e.boss)) do if ns.Sets.Hit(drop[1]) then n = n + 1 end end
+            return n
+        end
+        local hits = {}
+        for _, e in ipairs(list) do hits[e] = Hits(e) end
+        table.sort(list, function(a, b)
+            if (hits[a] > 0) ~= (hits[b] > 0) then return hits[a] > 0 end
+            return a.index < b.index
+        end)
+    end
     for i, c in ipairs(cards) do if i > #list then c:Hide() end end
     local art = ns.Art.Screen(frame.banner, d, frame.metrics.right, BANNER)
     frame.bannerFade:SetShown(art)
@@ -78,13 +92,14 @@ local function Detail()
         L.bosses:format(#d.bosses) }
     frame.detailMeta:SetText(table.concat(parts, "   ·   "))
     local width, y = frame.metrics.right - 2 * S.space.inner, 0
-    for i, boss in ipairs(list) do
+    cardAt = {}
+    for i, e in ipairs(list) do
         local card = cards[i] or ns.BossCard.Create(frame.detailScroll.content)
         cards[i] = card
         card:ClearAllPoints()
         card:SetPoint("TOPLEFT", S.space.inner, -y)
-        cardTop[i] = y
-        y = y + card:Set(i, boss, width) + 8
+        cardTop[e.index], cardAt[e.index] = y, card
+        y = y + card:Set(e.index, e.boss, width) + 8
     end
     frame.detailScroll.content:SetHeight(math.max(1, y))
 end
@@ -97,7 +112,7 @@ function Window:Refresh()
     frame.resultTitle:SetText(ResultTitle())
     frame.resultScroll.content:SetHeight(math.max(1, #results * ROW))
     frame.listEmpty:SetShown(#results == 0)
-    frame.listEmpty:SetText(boosting and not select(3, ns.Boost.Progress()) and L.boostEmpty:format(S.Threshold())
+    frame.listEmpty:SetText(boosting and not ns.Sets.On() and not select(3, ns.Boost.Progress()) and L.boostEmpty:format(S.Threshold())
         or (boosting and "" or L.empty))
     self:RenderResults()
     Detail()
@@ -107,7 +122,16 @@ function Window:Search(text, keep)
     query = text or ""
     local level = DB.Level()
     results, boosted = DB.Search(query, ns.Toolbar.Filter(), level), 0
-    if ns.Boost.Active() then
+    if ns.Sets.On() then
+        local out = {}
+        for _, d in ipairs(results) do if ns.Sets.Count(d) > 0 then out[#out + 1] = d end end
+        table.sort(out, function(a, b)
+            local x, y = ns.Sets.Count(a), ns.Sets.Count(b)
+            if x ~= y then return x > y end
+            return a.min < b.min
+        end)
+        results = out
+    elseif ns.Boost.Active() then
         local out, rest = {}, {}
         for _, d in ipairs(results) do
             if ns.Boost.Get(d.id) then
@@ -270,7 +294,7 @@ function Window:OpenAt(id, bossIndex)
     if not y then return end
     local max = math.max(0, frame.detailScroll.content:GetHeight() - frame.detailScroll:GetHeight())
     frame.detailScroll:SetVerticalScroll(math.min(y, max))
-    if cards[bossIndex] then T.FadeIn(cards[bossIndex], 0.4, 6) end
+    if cardAt[bossIndex] then T.FadeIn(cardAt[bossIndex], 0.4, 6) end
 end
 
 function Window:Hide() if frame then frame:Hide() end end

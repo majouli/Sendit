@@ -7,7 +7,8 @@
   A corpse without loot opens no window: kills count lootable corpses only (assumption: bosses always
   carry loot). A drop chance only from MIN_KILLS kills on, before that "unknown" (0).
   SenditDungeonsSeen (account) = { version, npcs = { [npcID] = { map, name, kills, items = { [itemID] =
-                                   drops }, encs = { [encounterID] = kills }, seen } } }
+                                   drops }, encs = { [encounterID] = kills }, seen } },
+                                   missing = { [itemID] = true } (Missing.lua) }
   Recorder.Loot()  read the open loot window;  Recorder.Encounter(id, success);  Recorder.Apply(only)
   Recorder.Chance(rec, itemID) -> percent | 0
 ]]

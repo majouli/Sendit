@@ -3,6 +3,34 @@
 ]]
 Sendit:AddNews({
     {
+        version = "1.13.0", icon = "Interface\\Icons\\INV_Misc_Coin_02",
+        enUS = {
+            "Best-in-slot places",
+            "The item tooltip shows an item's best-in-slot place at level 60 for each spec, also for Forever's raids (Onyxia, Hyjal Summit, The Barrow Deeps).",
+            "Hover over an item.",
+        },
+        deDE = {
+            "Best-in-Slot-Plätze",
+            "Der Gegenstands-Tooltip zeigt den Best-in-Slot-Platz eines Gegenstands auf Stufe 60 für jede Spezialisierung, auch für die Forever-Schlachtzüge (Onyxia, Hyjalgipfel, The Barrow Deeps).",
+            "Mit der Maus über einen Gegenstand fahren.",
+        },
+        frFR = {
+            "Places de meilleur objet",
+            "L'infobulle d'un objet montre sa place de meilleur objet au niveau 60 pour chaque spécialisation, aussi pour les raids Forever (Onyxia, Sommet d'Hyjal, The Barrow Deeps).",
+            "Survolez un objet.",
+        },
+        esES = {
+            "Puestos de mejor objeto",
+            "La descripción de un objeto muestra su puesto de mejor objeto a nivel 60 para cada especialización, también en las bandas de Forever (Onyxia, Cima Hyjal, The Barrow Deeps).",
+            "Pasa el ratón sobre un objeto.",
+        },
+        ruRU = {
+            "Места лучших предметов",
+            "Подсказка предмета показывает его место среди лучших на 60-м уровне для каждой специализации, также для рейдов Forever (Ониксия, Вершина Хиджала, The Barrow Deeps).",
+            "Наведите курсор на предмет.",
+        },
+    },
+    {
         version = "1.11.0", icon = "Interface\\Icons\\INV_Misc_Coin_02",
         enUS = {
             "Hit counting in groups",

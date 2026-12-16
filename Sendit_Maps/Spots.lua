@@ -6,7 +6,8 @@
   are the given ones, else those of the smallest room holding the spot at its height (none in the open).
   Spots learned in game (account wide, SavedVariables SenditMapsSpots = { version, [instance map ID] =
   { [kind] = { [npc] = { x, y, z, n } } } }, n = visits averaged) replace a data spot more than OFF yards from
-  them (the data is wrong there) and add the ones the data lacks (after the data's, src "learned").
+  them (the data is wrong there) and add the ones the data lacks (after the data's, src "learned"). A boss only a
+  drawn floor's pin knows (ns.Art: one who appears by transforming) comes last, from the pin (src "drawn").
   Spots.Of(id, kind) -> { { npc, x, y (map pixels), z (world height | nil), levels, src }, ... } in data order, cached;
   Spots.Learn(id, kind, npc, wx, wy, wz) one visit of the spot;  Spots.Changed(id) drops the map's cache
 ]]
@@ -83,6 +84,19 @@ function Spots.Of(id, kind)
         end
         table.sort(extra)
         for _, npc in ipairs(extra) do list[#list + 1] = Place(map, AsSpot(npc, learned[npc])) end
+        if kind == "boss" then  -- bosses only Blizzard's drawn floors pin (one who appears by transforming)
+            for f, floor in ipairs(ns.Art.Floors(id) or {}) do
+                for _, pin in ipairs(floor.pins or {}) do
+                    local npc = pin[1]
+                    local drawn = ns.Art.Floor(id, f) or floor
+                    local wx, wy = ns.Art.WorldAt(id, f, pin[2] * drawn.w, pin[3] * drawn.h)
+                    if not used[npc] and not learned[npc] and wx then
+                        used[npc] = true
+                        list[#list + 1] = Place(map, { npc = npc, x = wx, y = wy, src = "drawn" }, heights[npc])
+                    end
+                end
+            end
+        end
     end
     cache[key] = list
     return list

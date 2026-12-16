@@ -107,9 +107,30 @@ local dialog = {
         "Предпросмотр: также подземелья и предметы до стольких уровней выше вас", "Ячейки", "Все", "Ни одной",
         "Запуск", "Завершить", "Отмена", "Оружие", "Левая рука / щит", "Дальний бой" },
 }
+local armorTexts = { enUS = "Armour type", deDE = "Rüstungsart", frFR = "Type d'armure", esES = "Tipo de armadura",
+    ruRU = "Тип брони" }
+local setTexts = {  -- filterSets, setCount, setsAll, setsHalf, setsOther, setsHelp
+    enUS = { "Set items", "%d set items", "All sets", "T0.5 - the T0 pieces its quests take", "Other sets",
+        "Dungeons and bosses dropping pieces of the picked set, the most first. Click the picked entry again to switch it off." },
+    deDE = { "Set-Teile", "%d Set-Teile", "Alle Sets", "T0.5 - die T0-Teile für seine Quests", "Andere Sets",
+        "Dungeons und Bosse, die Teile des gewählten Sets droppen, die meisten zuerst. Den gewählten Eintrag nochmal klicken schaltet ab." },
+    frFR = { "Pièces d'ensemble", "%d pièces d'ensemble", "Tous les ensembles", "T0.5 - les pièces T0 de ses quêtes",
+        "Autres ensembles",
+        "Donjons et boss qui donnent des pièces de l'ensemble choisi, les plus nombreux d'abord. Recliquez l'entrée choisie pour désactiver." },
+    esES = { "Piezas de conjunto", "%d piezas de conjunto", "Todos los conjuntos", "T0.5 - las piezas T0 de sus misiones",
+        "Otros conjuntos",
+        "Mazmorras y jefes que sueltan piezas del conjunto elegido, los que más primero. Pulsa otra vez la entrada elegida para quitarlo." },
+    ruRU = { "Предметы комплектов", "Предметов комплектов: %d", "Все комплекты", "T0.5 - вещи T0 для его заданий",
+        "Другие комплекты",
+        "Подземелья и боссы, с которых падают вещи выбранного комплекта, сначала больше всего. Повторный щелчок по выбранному пункту выключает фильтр." },
+}
+local serverTexts = { enUS = "Not on Forever's server", deDE = "Nicht auf dem Forever-Server",
+    frFR = "Absent du serveur Forever", esES = "No está en el servidor de Forever", ruRU = "Нет на сервере Forever" }
+local setKeys = { "filterSets", "setCount", "setsAll", "setsHalf", "setsOther", "setsHelp" }
 local tables = {}
 for code, values in pairs(rows) do
-    tables[code] = {}
+    tables[code] = { boostArmor = armorTexts[code], notOnServer = serverTexts[code] }
+    for i, key in ipairs(setKeys) do tables[code][key] = setTexts[code][i] end
     for i, key in ipairs(keys) do tables[code][key] = values[i] end
     for i, key in ipairs(dialogKeys) do tables[code][key] = dialog[code][i] end
 end

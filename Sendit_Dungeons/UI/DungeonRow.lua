@@ -1,7 +1,7 @@
 --[[
   DungeonRow: one dungeon in the list - loading-screen thumbnail, name, level pill (green when it
   fits), kind / size / bosses, and while the boost runs its best upgrade with a gold edge - or,
-  without one, dimmed with "no upgrade".
+  without one, dimmed with "no upgrade"; the set filter shows its set pieces' count instead.
   DungeonRow.Create(parent, onPick) -> row;  DungeonRow.Paint(row, d, width, selected)
 ]]
 local _, ns = ...
@@ -42,8 +42,9 @@ function Row.Paint(r, d, width, selected)
     r:SetWidth(width)
     T.Paint(r.bg, selected and S.surface.rowSelected or S.surface.row)
     ns.Art.Thumb(r.thumb, d)
-    local b = ns.Boost.Get(d.id)
-    local dim = ns.Boost.Active() and not b
+    local sets = ns.Sets.On() and ns.Sets.Count(d) or 0
+    local b = sets == 0 and ns.Boost.Get(d.id) or nil
+    local dim = ns.Boost.Active() and not b and sets == 0
     r.thumb:SetDesaturated(dim)
     r.name:SetWidth(width - 110 - S.size.row)
     r.name:SetText(DB.Name(d))
@@ -56,16 +57,19 @@ function Row.Paint(r, d, width, selected)
     parts[#parts + 1] = ns.L.bosses:format(#d.bosses)
     r.meta:SetText(table.concat(parts, "  ·  "))
     r.meta:SetWidth(width - 28 - S.size.row)
-    r.boost:SetShown(b ~= nil or dim)
-    r.edge:SetShown(b ~= nil or selected)
-    T.Paint(r.edge, "accent", b and 1 or 0.45)
-    if b then
+    local lit = b ~= nil or sets > 0
+    r.boost:SetShown(lit or dim)
+    r.edge:SetShown(lit or selected)
+    T.Paint(r.edge, "accent", lit and 1 or 0.45)
+    if sets > 0 then
+        r.boost:SetText(ns.L.setCount:format(sets))
+    elseif b then
         local extra = b.count > 1 and ("  ·  " .. ns.L.upgrades:format(b.count)) or ""
         r.boost:SetText(S.Upgrade(b) .. extra)
     elseif dim then
         r.boost:SetText(ns.L.noUpgrade)
     end
-    T.Paint(r.boost, b and "accent" or "textMuted")
+    T.Paint(r.boost, lit and "accent" or "textMuted")
     r.boost:SetWidth(width - 28 - S.size.row)
     r:Show()
 end

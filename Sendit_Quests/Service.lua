@@ -8,9 +8,12 @@
                        state "ready" (in the log, done: turn it in), "active" (in the log), "open" (can be taken),
                        "later" (why = "level" | "quest": an earlier quest is missing), "done" (turned in; a chain:
                        all of it); in that order, then by level. progress = the log's objective texts ("3/8 ...").
+                       goal = what to do in short (open / later). A quest only an item from inside makes part of
+                       (a turn-in, a craft) only while in the log, extra = true, after the others; one name once.
   Points() -> { { id, name, state, ui, x, y (0..1) }, ... }: this character's quests with a place - one it can take
              ("open") at its giver, one in the log ("active") at its first objective (else its turn-in), one done
              ("ready") at its turn-in
+  Name(id) -> the quest's name in the suite's language | nil (unknown quest)
   Open(id)   the browser at that quest
   PinGiver(id) -> notice text: our map pin on the quest giver (or that it has no known place)
 ]]
@@ -103,6 +106,24 @@ local function QuestsIn(key)
     return ids
 end
 
+-- what to do, in short: the first sentence of the objective text's last paragraph (its summary)
+local GOAL_MAX = 140
+local function Goal(id)
+    local texts, q = ns.objectives[Sendit.Locale.Code()], ns.quests[id]
+    local text = texts and texts[id] or (q and table.concat(q.objectivesText or {}, "\n")) or ""
+    local last
+    for part in (text:gsub("%$[Bb]", "\n")):gmatch("[^\n]+") do
+        if part:find("%S") then last = part end
+    end
+    if not last then return nil end
+    last = last:match("^%s*(.-)%s*$")
+    local sentence = last:match("^(.-[%.!%?])%s") or last
+    if #sentence > GOAL_MAX then  -- cut before the word the limit falls in (never inside a letter)
+        sentence = (sentence:sub(1, GOAL_MAX):gsub("%s+%S*$", "")) .. " ..."
+    end
+    return sentence
+end
+
 local function Entry(id, q, level)
     local state, minLevel, why = ns.Progress.State(id), q.requiredLevel or 1, nil
     if state == "active" then
@@ -167,21 +188,35 @@ local function ForInstance(mapID)
     table.sort(ids)
     local out = {}
     for _, chain in ipairs(Chains(ids)) do
-        local shown, step = nil, nil
+        local shown, step, here = nil, nil, false
+        for _, id in ipairs(chain) do here = here or DB.GroupKey(id) == key end  -- the instance's own (its area)
         for k, id in ipairs(chain) do  -- the step to do now: the first not turned in, else the last
-            local e = Entry(id, ns.quests[id], level)
-            shown, step = e, k
-            if e.state ~= "done" then break end
+            shown, step = Entry(id, ns.quests[id], level), k
+            if shown.state ~= "done" then break end
         end
         if #chain > 1 then shown.step, shown.steps = step, #chain end
-        out[#out + 1] = shown
+        local inLog = shown.state == "active" or shown.state == "ready"
+        -- one only an item from inside makes part of (a turn-in, a craft): only while it is in the log
+        if here or inLog then
+            shown.extra = not here or nil
+            if not inLog and shown.state ~= "done" then shown.goal = Goal(shown.id) end
+            out[#out + 1] = shown
+        end
     end
     table.sort(out, function(a, b)
+        if (a.extra or false) ~= (b.extra or false) then return not a.extra end
         if a.state ~= b.state then return ORDER[a.state] < ORDER[b.state] end
         if a.level ~= b.level then return a.level < b.level end
         return a.id < b.id
     end)
-    return out
+    local kept, names = {}, {}
+    for _, e in ipairs(out) do  -- one quest given by several (same name, same task): once, its best state
+        if not names[e.name] then
+            names[e.name] = true
+            kept[#kept + 1] = e
+        end
+    end
+    return kept
 end
 
 local function Points()
@@ -204,6 +239,7 @@ end
 Sendit.Provide("quests", {
     Rewarding = Rewarding,
     ForInstance = ForInstance,
+    Name = function(id) return ns.quests[id] and DB.Name(id) or nil end,
     Points = Points,
     Open = function(id) ns.Window:OpenQuest(id) end,
     PinGiver = function(id) return ns.Track.Pin(id, "g") end,

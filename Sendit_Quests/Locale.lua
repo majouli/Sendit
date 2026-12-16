@@ -306,8 +306,10 @@ local instanceKinds = {  -- instance places in the place filter
     enUS = { "Dungeon", "Raid" }, deDE = { "Dungeon", "Raid" }, frFR = { "Donjon", "Raid" },
     esES = { "Mazmorra", "Banda" }, ruRU = { "Подземелье", "Рейд" },
 }
+local armorTexts = { enUS = "Armour type", deDE = "Rüstungsart", frFR = "Type d'armure", esES = "Tipo de armadura",
+    ruRU = "Тип брони" }
 for code, values in pairs(rows) do
-    tables[code] = {}
+    tables[code] = { boostArmor = armorTexts[code] }
     tables[code].dungeon, tables[code].raid = instanceKinds[code][1], instanceKinds[code][2]
     local f = factionTexts[code]
     tables[code].alliance, tables[code].horde, tables[code].bothFactions = f[1], f[2], f[3]

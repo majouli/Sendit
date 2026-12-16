@@ -523,11 +523,7 @@ local function TrackArt(s)
         Status(s and L.outside or (ns.Tracker.Locating() and L.locating or L.subtitle))
         return
     end
-    local kept = steadyFloor:Take(floor)  -- a floor flipping at a boundary is no new floor (each one redraws)
-    if kept ~= floor then
-        floor = kept
-        if s and s.wx then px, py = ns.Art.At(current, floor, s.wx, s.wy) end
-    end
+    floor, px, py = ns.Art.Hold(steadyFloor, current, floor, px, py, s)
     local moved = floor ~= lastLevel
     lastLevel = floor
     if Back(s) then follow = true end

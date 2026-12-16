@@ -2,7 +2,8 @@
   RunPanel: the panel beside the map window for the instance shown - this run (time, gold, experience,
   bosses down; RunStats), below it parts that fold (account: db.runOpen) in one scrolling list: the run picked
   as boss cards (RunRoute; only where runs exist), the instance's quests from the "quests" service - to turn in, in
-  the log (with their objectives), can be taken, not yet (level or an earlier quest); a row opens the quest in Sendit
+  the log (with their objectives), can be taken (with what to do in short), not yet (level or an earlier quest), each
+  with the game's quest sign, one in the log with a spyglass that follows its goals on the map (QuestTrack); under a heading the log's quests only an item from here makes part of; a row opens the quest in Sendit
   Quests, a right click pins its giver - and its loot (RunLoot). The boss panel lies over it while a boss is shown. A tab on its outer edge folds the
   whole panel away and back (account: db.runShown).
   RunPanel.Create(window) -> panel;  panel:ShowFor(id);  panel:Place();  panel:OnlyBosses(keep(npc) | nil) the
@@ -16,10 +17,12 @@ ns.RunPanel = RunPanel
 
 local WIDTH, PAD, ROW, LINE, HEAD, GUTTER = 290, 14, 22, 15, 26, 12  -- GUTTER: room for the scroll bar
 local CHECK = "Interface\\RaidFrame\\ReadyCheck-Ready"
-local STATE = {  -- role of the mark, its sign, the label
-    ready = { "success", "?", "questReady" }, active = { "warning", "!", "questActive" },
-    open = { "accent", "!", "questOpen" }, later = { "textMuted", "!", "questLater" },
-    done = { "success", "", "questDone" },
+local SIGN, EXTRA_HEAD, FOLLOW = 18, 20, 16  -- a quest row's sign (QuestLook); the heading over the log's other quests; the spyglass
+local SPYGLASS = "Interface\\Icons\\INV_Misc_Spyglass_03"
+local STATE = {  -- the label's colour role, the label
+    ready = { "success", "questReady" }, active = { "warning", "questActive" },
+    open = { "accent", "questOpen" }, later = { "textMuted", "questLater" },
+    done = { "success", "questDone" },
 }
 
 local function Clock(seconds)
@@ -63,11 +66,9 @@ local function QuestRow(parent)
     r.hover = T.Fill(r, "hover", "BACKGROUND")
     r.hover:SetAllPoints()
     r.hover:Hide()
-    r.mark = T.Circle(r, "accent", 16, "ARTWORK")
-    r.mark:SetPoint("TOPLEFT", 2, -3)
-    r.sign = T.Text(r, "caption", "onAccent", "OVERLAY")
-    r.sign:SetPoint("CENTER", r.mark)
-    T.NoShadow(r.sign)
+    r.mark = r:CreateTexture(nil, "ARTWORK")  -- the game's quest sign (QuestLook)
+    r.mark:SetSize(SIGN, SIGN)
+    r.mark:SetPoint("TOPLEFT", 1, -1)
     r.check = r:CreateTexture(nil, "OVERLAY")  -- turned in
     r.check:SetSize(14, 14)
     r.check:SetPoint("CENTER", r.mark)
@@ -81,6 +82,27 @@ local function QuestRow(parent)
     r.sub:SetJustifyH("LEFT")
     r.level = T.Text(r, "small", "textMuted")
     r.level:SetPoint("TOPRIGHT", -4, -3)
+    r.follow = CreateFrame("Button", nil, r)  -- a quest in the log: follow its goals on the map (QuestTrack)
+    r.follow:SetSize(FOLLOW, FOLLOW)
+    r.follow:SetPoint("TOPRIGHT", -26, -1)
+    r.follow.icon = r.follow:CreateTexture(nil, "ARTWORK")
+    r.follow.icon:SetAllPoints()
+    r.follow.icon:SetTexture(SPYGLASS)
+    r.follow:SetScript("OnClick", function(self)
+        ns.QuestTrack.Toggle(self:GetParent().quest.id)
+        self:GetParent():PaintFollow()
+    end)
+    r.follow:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(ns.QuestTrack.Is(self:GetParent().quest.id) and L.questUnfollow or L.questFollow, T.Color("text"))
+        GameTooltip:Show()
+    end)
+    r.follow:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    function r:PaintFollow()
+        local on = ns.QuestTrack.Is(self.quest.id)
+        self.follow.icon:SetDesaturated(not on)
+        self.follow:SetAlpha(on and 1 or 0.45)
+    end
     r.lines = {}
     r:SetScript("OnEnter", function(self)
         self.hover:Show()
@@ -88,11 +110,13 @@ local function QuestRow(parent)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:SetText(q.name, T.Color("text"))
         local cr, cg, cb = T.Color("textDim")
-        GameTooltip:AddLine(L[STATE[q.state][3]], T.Color(STATE[q.state][1]))
+        GameTooltip:AddLine(L[STATE[q.state][2]], T.Color(STATE[q.state][1]))
         GameTooltip:AddLine(L.questLevel:format(q.level), cr, cg, cb)
         if q.steps then GameTooltip:AddLine(L.questStep:format(q.step, q.steps), cr, cg, cb) end
         if q.why == "level" then GameTooltip:AddLine(L.questFrom:format(q.minLevel), T.Color("warning")) end
         if q.why == "quest" then GameTooltip:AddLine(L.questNeedsQuest, T.Color("warning")) end
+        if q.goal then GameTooltip:AddLine(q.goal, 1, 1, 1, true) end
+        if q.extra then GameTooltip:AddLine(L.questExtraTip, cr, cg, cb, true) end
         GameTooltip:AddLine(L.questTip, cr, cg, cb)
         if q.state == "open" or q.state == "later" then GameTooltip:AddLine(L.questPinTip, cr, cg, cb) end
         GameTooltip:Show()
@@ -212,9 +236,11 @@ function Methods:PaintQuests()
         local r = self.rows[i] or QuestRow(content)
         self.rows[i] = r
         r.quest = q
-        local look, done = STATE[q.state], q.state == "done"
-        T.Paint(r.mark, look[1], done and 0.25 or nil)
-        r.sign:SetText(look[2])
+        local done = q.state == "done"
+        ns.QuestLook.Paint(r.mark, q.state)
+        r.follow:SetShown(q.state == "active")
+        if q.state == "active" then r:PaintFollow() end
+        r.name:SetPoint("RIGHT", q.state == "active" and -(30 + FOLLOW + 4) or -30, 0)
         r.check:SetShown(done)
         r.name:SetText(q.name)
         T.Paint(r.name, (q.state == "later" or done) and "textMuted" or "text")
@@ -225,7 +251,7 @@ function Methods:PaintQuests()
         r.sub:SetText(table.concat(parts, "  ·  "))
         r.sub:SetShown(#parts > 0)
         local below = #parts > 0 and LINE or 0
-        local lines = q.progress or {}
+        local lines = q.progress or (q.goal and { q.goal }) or {}
         for j, text in ipairs(lines) do
             local fs = r.lines[j] or T.Text(r, "small", "textDim")
             r.lines[j] = fs
@@ -281,9 +307,16 @@ function Methods:Layout()
         self.route:Hide()
     end
     Head(self.questHead)
+    local extra = false
     for i = 1, #self.rows do
         local r = self.rows[i]
         if open.quests and i <= (self.questCount or 0) then
+            if r.quest.extra and not extra then  -- the log's quests only an item from here makes part of
+                extra = true
+                self.extraHead:SetPoint("TOPLEFT", 4, -(y + 4))
+                self.extraHead:SetPoint("RIGHT", -GUTTER, 0)
+                y = y + EXTRA_HEAD
+            end
             r:SetPoint("TOPLEFT", 0, -y)
             r:SetPoint("RIGHT", -GUTTER, 0)
             r:Show()
@@ -292,6 +325,7 @@ function Methods:Layout()
             r:Hide()
         end
     end
+    self.extraHead:SetShown(extra)
     self.empty:SetPoint("TOPLEFT", 4, -y)
     self.empty:SetPoint("RIGHT", -GUTTER, 0)
     self.empty:SetShown(open.quests and (self.questCount or 0) == 0)
@@ -406,6 +440,8 @@ function RunPanel.Create(window)
     panel.lootHead = Section(panel, "loot")
     panel.routeHead = Section(panel, "route")
     panel.route = ns.RunRoute.Create(panel.list, function() panel:Layout() end)
+    panel.extraHead = T.Text(panel.list.content, "caption", "accent")
+    panel.extraHead:SetJustifyH("LEFT")
     panel.empty = T.Text(panel.list.content, "note", "textMuted")
     panel.empty:SetWordWrap(true)
     panel.empty:SetJustifyH("LEFT")
@@ -427,6 +463,7 @@ function RunPanel.Create(window)
     function panel:Texts()
         title:SetText(L.runTitle)
         panel.questHead.title:SetText(L.quests)
+        panel.extraHead:SetText(L.questsExtra:upper())
         panel.lootHead.title:SetText(L.loot)
         panel.routeHead.title:SetText(L.route)
         panel.route:Texts()

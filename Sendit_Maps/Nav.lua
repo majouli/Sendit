@@ -9,7 +9,8 @@
   Nav.ToggleExit(id) the way to the nearest exit, or off when it is the way shown
   Nav.SetOnMap(id, art, level, x, y[, prefer]) a spot of a view's canvas (art: a cave's drawn floor) as the goal / Nav.Goal() -> { id, level, x, y, npc } | nil
   Nav.Way(id) -> { { level, x, y }, ... }, yards | nil  (nil: no goal there, or still searching)
-  Nav.LevelAt(id, x, y, prefer) -> the level whose floor holds a spot (prefer first)
+  Nav.LevelAt(id, x, y, prefer) -> the level whose floor holds a spot (prefer first);  Nav.Here() -> the player's
+  last spot { id, level, x, y, wz } | nil
   Nav.OnChange(fn)  after the goal or the way changed
   Shut doors (Doors) stop the way; when no way goes round them it walks through them: Nav.Locked(id) -> { door, ... }
   the shut doors the way shown walks through (a key the bags lack, a boss alive). A kill or the bags changing plans
@@ -163,6 +164,9 @@ function Nav.Clear()
 end
 
 function Nav.Goal() return goal end
+
+-- the player's last spot inside an instance: { id, level, x, y, wz } | nil
+function Nav.Here() return here end
 
 function Nav.Way(id)
     if not goal or goal.id ~= id or not way then return nil end
