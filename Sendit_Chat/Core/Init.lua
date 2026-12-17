@@ -11,6 +11,7 @@ local addonName, ns = ...
 local Sendit = Sendit
 
 ns.VERSION = C_AddOns and C_AddOns.GetAddOnMetadata(addonName, "Version") or "?"
+ns.Perf = Sendit.Perf.New({ name = "chat" })  -- slow frames of the chat's work: SenditLogDB.slow.chat
 
 ns.defaults = {  -- profile section
     fontSize = 13,

@@ -3,7 +3,35 @@
 ]]
 Sendit:AddNews({
     {
-        version = "1.13.0", icon = "Interface\\Icons\\INV_Misc_Map_01",
+        version = "1.14.0", icon = "Interface\\AddOns\\Sendit_Maps\\Media\\Icon",
+        enUS = {
+            "Boss cards, search, your own map icons",
+            "Click a boss and its card opens: the model, level and type, how it shows up, its abilities with the game's own text and its loot with the upgrade for you. 356 bosses know their abilities, Forever's own ones too. Search the run panel for an item, a boss or a quest - the map jumps to the level where it is. And choose which icons the map shows: bosses, quests by state, ways, entrances, doors.",
+            "Map (M): click a boss, the search field in the run panel, the cog for the icons.",
+        },
+        deDE = {
+            "Bosskarten, Suche, deine eigenen Kartensymbole",
+            "Klick auf einen Boss und seine Karte öffnet sich: Modell, Stufe und Art, wie er erscheint, seine Fähigkeiten mit dem Text des Spiels und seine Beute mit deinem Upgrade. 356 Bosse kennen ihre Fähigkeiten, auch die eigenen von Forever. Durchsuche das Run-Panel nach Item, Boss oder Quest - die Karte springt auf die Ebene, wo es ist. Und wähle, welche Symbole die Karte zeigt: Bosse, Quests nach Stand, Wege, Eingänge, Türen.",
+            "Karte (M): Boss anklicken, das Suchfeld im Run-Panel, das Zahnrad für die Symbole.",
+        },
+        frFR = {
+            "Fiches de boss, recherche, vos icônes de carte",
+            "Cliquez sur un boss et sa fiche s'ouvre : le modèle, le niveau et le type, comment il apparaît, ses techniques avec le texte du jeu et son butin avec votre amélioration. 356 boss connaissent leurs techniques, ceux de Forever aussi. Cherchez un objet, un boss ou une quête dans le panneau - la carte passe au niveau où il se trouve. Et choisissez les icônes de la carte : boss, quêtes selon leur état, chemins, entrées, portes.",
+            "Carte (M) : cliquez sur un boss, le champ de recherche du panneau, la roue dentée pour les icônes.",
+        },
+        esES = {
+            "Fichas de jefe, búsqueda, tus iconos del mapa",
+            "Pulsa un jefe y se abre su ficha: el modelo, nivel y tipo, cómo aparece, sus habilidades con el texto del juego y su botín con tu mejora. 356 jefes conocen sus habilidades, también los propios de Forever. Busca un objeto, un jefe o una misión en el panel - el mapa salta al nivel donde está. Y elige qué iconos muestra el mapa: jefes, misiones según su estado, caminos, entradas, puertas.",
+            "Mapa (M): pulsa un jefe, el campo de búsqueda del panel, el engranaje para los iconos.",
+        },
+        ruRU = {
+            "Карточки боссов, поиск, свои значки на карте",
+            "Нажмите на босса - откроется его карточка: модель, уровень и тип, как он появляется, его способности с описанием из игры и добыча с вашим улучшением. 356 боссов знают свои способности, включая собственных боссов Forever. Ищите на панели предмет, босса или задание - карта переключится на нужный уровень. И выберите, какие значки показывать: боссы, задания по состоянию, пути, входы, двери.",
+            "Карта (M): нажмите на босса, поле поиска на панели, шестерёнка для значков.",
+        },
+    },
+    {
+        version = "1.13.0", icon = "Interface\\AddOns\\Sendit_Maps\\Media\\Icon",
         enUS = {
             "Boss bar, quest goals, boss secrets",
             "Under the compact map: your next boss with the distance - click and the way is drawn, open the bar to pick any boss. Click the spyglass on a quest and the map shows which mobs drop your item and how often. A key or a star marks bosses that need a quest, an event or luck - the tooltip tells you how. Every visit starts without a route.",
@@ -31,7 +59,7 @@ Sendit:AddNews({
         },
     },
     {
-        version = "1.12.0", icon = "Interface\\Icons\\INV_Misc_Map_01",
+        version = "1.12.0", icon = "Interface\\AddOns\\Sendit_Maps\\Media\\Icon",
         enUS = {
             "The Sendit Route and routes of your own",
             "Each dungeon wing of level 50 and up and every new Forever dungeon has a Sendit Route: the order groups run it in, what it needs in your bags (green: there, red: missing) and on the boss cards what to know there - an event to start, a door to open, who dies first. Moved the cards or skipped a boss? Save it as a route under your own name and pick it next time. The arrow turns with your camera without delay and holds its place better, ways take the stairs instead of long drops, and stacked floors draw in the right order.",
@@ -59,7 +87,7 @@ Sendit:AddNews({
         },
     },
     {
-        version = "1.11.0", icon = "Interface\\Icons\\INV_Misc_Map_01",
+        version = "1.11.0", icon = "Interface\\AddOns\\Sendit_Maps\\Media\\Icon",
         enUS = {
             "Your run as boss cards",
             "The run panel lists the run you picked as boss cards: the next boss on top with the yards left, drag any card to the place you want, click to take a boss next, right-click to skip. A trail leads from you to the next living boss and moves on with each kill. Ways now run on the dungeons' real floors including ramps, bridges and stairs (Blackmaw Hold: every reachable boss), each floor of a drawn map shows its own stretch, closed doors show what opens them, the dungeon's quests sit on its map, and dungeon entrances appear on the zone maps. The arrow keeps to the walkable ground and follows you better.",
@@ -87,7 +115,7 @@ Sendit:AddNews({
         },
     },
     {
-        version = "1.10.1", icon = "Interface\\Icons\\INV_Misc_Map_01",
+        version = "1.10.1", icon = "Interface\\AddOns\\Sendit_Maps\\Media\\Icon",
         enUS = {
             "A steadier arrow and tidier dungeon maps",
             "Your position in dungeons is about a third more accurate, follows you without lag and no longer jumps back and forth. Drawn dungeon maps show each floor's own bosses only (Blackrock Spire, Blackrock Depths and more), Blackrock Spire's lower and upper wing are numbered apart, rares are smaller, and ways reach bosses across gaps (Wailing Caverns).",
@@ -115,7 +143,7 @@ Sendit:AddNews({
         },
     },
     {
-        version = "1.10.0", icon = "Interface\\Icons\\INV_Misc_Map_01",
+        version = "1.10.0", icon = "Interface\\AddOns\\Sendit_Maps\\Media\\Icon",
         enUS = {
             "The cursor is back - and it knows where you are",
             "The current game client no longer tells addons where you are inside an instance - Maps finds you anyway, with its own new method. The arrow follows the mouse and the turn keys, keeps still while you stand and stays off walls. Boss numbers follow the way from the entrance, and caves drawn from the minimap show their exits.",
@@ -143,7 +171,7 @@ Sendit:AddNews({
         },
     },
     {
-        version = "1.9.0", icon = "Interface\\Icons\\INV_Misc_Map_01",
+        version = "1.9.0", icon = "Interface\\AddOns\\Sendit_Maps\\Media\\Icon",
         enUS = {
             "Dungeon entrances and where to go in caves",
             "Caves show the dungeon entrances inside them (Blackrock Mountain, Scarlet Monastery, Uldaman, Maraudon and more): a click shows the way, a right click opens the dungeon's map. The flag beside the compact map and a list beside the window show every dungeon, exit and quest of the cave.",
@@ -171,7 +199,7 @@ Sendit:AddNews({
         },
     },
     {
-        version = "1.9.0", icon = "Interface\\Icons\\INV_Misc_Map_01",
+        version = "1.9.0", icon = "Interface\\AddOns\\Sendit_Maps\\Media\\Icon",
         enUS = {
             "Your floor, always",
             "In caves the map follows the floor you walk on - down the stairs and back up, also where floors lie above each other - and the way starts there. Browse another level and walk on: after three seconds the map is back on yours. Blackrock Mountain now has rooms, floors and ways.",
@@ -199,7 +227,7 @@ Sendit:AddNews({
         },
     },
     {
-        version = "1.8.0", icon = "Interface\\Icons\\INV_Misc_Map_01",
+        version = "1.8.0", icon = "Interface\\AddOns\\Sendit_Maps\\Media\\Icon",
         enUS = {
             "Maps for caves and mines",
             "Over 250 caves and mines get a map that finds your floor by where you stand. Your quests show inside, a shift-click shows the way to any spot, and Exit leads you to the nearest way out (click it again to stop).",
@@ -227,7 +255,7 @@ Sendit:AddNews({
         },
     },
     {
-        version = "1.8.0", icon = "Interface\\Icons\\INV_Misc_Map_01",
+        version = "1.8.0", icon = "Interface\\AddOns\\Sendit_Maps\\Media\\Icon",
         enUS = {
             "A new compact map",
             "Framed and solid, drag the map to look around and a button brings you back. Buttons beside its bottom left corner move it and lead out of a cave; floor tiles switch a cave's floor. The loot list shows the bosses of the level you look at, the boss you head for in gold.",
@@ -255,7 +283,7 @@ Sendit:AddNews({
         },
     },
     {
-        version = "1.6.0", icon = "Interface\\Icons\\INV_Misc_Map_01",
+        version = "1.6.0", icon = "Interface\\AddOns\\Sendit_Maps\\Media\\Icon",
         enUS = {
             "The compact map takes the minimap's corner",
             "The dungeon map no longer lies over your minimap. The compact map now starts in the top right corner, in front of the minimap - move and size it as you like.",
@@ -283,7 +311,7 @@ Sendit:AddNews({
         },
     },
     {
-        version = "1.5.0", icon = "Interface\\Icons\\INV_Misc_Map_01",
+        version = "1.5.0", icon = "Interface\\AddOns\\Sendit_Maps\\Media\\Icon",
         enUS = {
             "Maps of the new Forever dungeons",
             "The dungeons Blizzard drew no map of now have hand-drawn maps by Santiago Reyes - you, the bosses and the way on the right floor.",
@@ -311,7 +339,7 @@ Sendit:AddNews({
         },
     },
     {
-        version = "1.5.0", icon = "Interface\\Icons\\INV_Misc_Bag_10",
+        version = "1.5.0", icon = "Interface\\AddOns\\Sendit_Maps\\Media\\Icon",
         enUS = {
             "The best upgrade beside each boss",
             "A boss that drops an upgrade for you shows its best gain beside its name with a green arrow (+4.3%). One you can only wear later is grey with its level. The gains on the loot icons show again.",

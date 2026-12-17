@@ -34,7 +34,7 @@ end
 local function Place(id, map, wx, wy, z)
     local a = map.w2p
     local x, y = a[1] * wx + a[2] * wy + a[3], a[4] * wx + a[5] * wy + a[6]
-    local g = ns.Route.Grid(id)
+    local g = ns.Route.Ready(id)  -- never a decode while the map paints: every level until it is ready
     local n = g and ns.Route.Near(g, 0, x, y, z)
     return x, y, n and g.level[n] or nil
 end

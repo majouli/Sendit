@@ -4,16 +4,17 @@
   again: Rank.Groups() filters and sorts the rated upgrades (Filter.Sort: best gain, cheapest, gain per
   gold), so a ticked slot shows at once. Rated first: what the filters show and the client already knows,
   then what they show, then the rest (known first) - items the client must load wait for REQUESTS a second.
-  Background rules: each step works at most BUDGET ms (less while the window is closed), pauses in
-  combat, and asks the server for at most REQUESTS unloaded items per second (a request flood crashes
-  the client). Ratings are cached per variant until gear, level or spec change; then all are rated again.
+  Background rules: with the window open a step works FAST ms every STEP seconds; closed SLOW ms every SLOW_STEP
+  seconds (about 4 ms a second: unnoticed - every 0.03 s it cost 6 % of each frame for as long as it took); it pauses in
+  combat and inside dungeons and raids, and asks the server for at most REQUESTS unloaded items per second (a request
+  flood crashes the client). Ratings are cached per variant until gear, level or spec change; then all are rated again.
   Every candidate is rated whatever the filters show. Ratings are kept in Sendit_UpgradeDB.auctionRatings with a fingerprint of
   the character (spec, level, enemy level, worn links): after a reload the list is there at once.
   Rank.Start(candidates) / Stop() / Progress() -> rated, total, running, missing (never loaded)
   Rank.Groups() -> { { key, group, list = { candidate + pct, unit (metric text key), gate } } } in Sendit.GearSlots order
   Rank.Count() -> upgrades shown;  Rank.Dirty() after a filter or sort change;  Rank.OnChange(fn)
   Rank.All() -> every candidate (rated ones: c.rated);  Rank.Shown(c) -> whether the filters show it
-  Rank.SetFast(on): the larger budget while the window is open
+  Rank.SetFast(on): the larger budget while the window is open;  Rank.Pace() -> seconds between steps now
   Rank.Stats() -> { total, rated, missing, queued, kept, loads, throttled, limit, seconds,
     perSecond, eta } (/gc ah stats)
 ]]
@@ -22,7 +23,7 @@ local Filter, Slots = ns.AuctionFilter, Sendit.GearSlots
 local Rank = {}
 ns.AuctionRank = Rank
 
-local FAST, SLOW, STEP, COMBAT_WAIT = 6, 2, 0.03, 1  -- ms per step open / closed; s between steps; s in combat
+local FAST, SLOW, STEP, SLOW_STEP, COMBAT_WAIT = 6, 1, 0.03, 0.25, 1  -- ms a step open / closed; s between steps open / closed; s waiting in combat or an instance
 local RETRIES, RETRY_AFTER, REQUESTS = 8, 1.5, 20
 local Clock = debugprofilestop or function() return 0 end
 local listeners = {}
@@ -45,6 +46,7 @@ local SAVE_VERSION = 5                  -- 5: spell hit model; 4: unit is the me
 local function Changed() for _, fn in ipairs(listeners) do fn() end end
 function Rank.OnChange(fn) listeners[#listeners + 1] = fn end
 function Rank.SetFast(on) budget = on and FAST or SLOW end
+function Rank.Pace() return budget == FAST and STEP or SLOW_STEP end  -- seconds between steps now
 
 local ORDER = {
     gain = function(a, b)
@@ -164,7 +166,8 @@ end
 
 local function Tick(gen)
     if gen ~= generation then return end
-    if InCombatLockdown() then
+    local inInstance, kind = IsInInstance()
+    if InCombatLockdown() or (inInstance and (kind == "party" or kind == "raid")) then
         C_Timer.After(COMBAT_WAIT, function() Tick(gen) end)
         return
     end
@@ -194,7 +197,7 @@ local function Tick(gen)
     end
     running = head <= tail
     if rated ~= before or not running then Changed() end
-    if running then C_Timer.After(STEP, function() Tick(gen) end) end
+    if running then C_Timer.After(Rank.Pace(), function() Tick(gen) end) end
 end
 
 function Rank.Start(candidates)

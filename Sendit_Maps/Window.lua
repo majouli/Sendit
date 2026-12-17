@@ -3,7 +3,9 @@
   Window.Open([id]) the instance or cave you are in, else the last instance shown / Toggle() / Hide() / Shown()
   A cave (Caves) shows like an instance (its rooms when it has them, else only Blizzard's map), outside the list
   and with its list of where to go (CavePanel) instead of the run panel; the level column picks its floor.
-  Window.ShowBoss(npc) the boss and its loot beside the map;  Window.Spotlight(npc | nil) its pin lit on the map
+  Window.ShowBoss(npc) the boss and its loot beside the map;  Window.Spotlight(npc | nil) its pin lit on the map;  Window.Highlight(found | nil) the run panel's search (no boss found on the level shown: the first one's level shows)
+  what the run panel's search found (Marks:Highlight);  Window.Current() -> the instance shown;  Window.ShowQuest(quest) a quest just followed: the level of
+  its goal and its goals flashing
   Looks (Catalog.Look, profile mapStyle, also switched in the header): the rooms in the drawn look (default)
   or as pictures (levels, level changes, the portal, the player's room tinted), or the client's own drawn map
   (its floors in the level column; raids without room data always).
@@ -20,7 +22,7 @@ local Window = {}
 ns.Window = Window
 
 local WIDTH, HEIGHT = 1040, 680
-local HEADER, PAD, SIDE, ROW = 64, 16, 230, 26
+local HEADER, PAD, SIDE, ROW = ns.WindowHeader.HEIGHT, 16, 230, 26
 
 local frame, canvas, rooms, drawn, view, marks, levels, boss, run, cave, player, route, tours
 local mode  -- "art" | "rooms" for the map shown
@@ -151,6 +153,7 @@ local function Show(id)
     frame.exit:SetShown(ns.Caves.Is(id) and ns.maps[id] ~= nil and #ns.Entrances.Of(id) > 0)
     frame.style:SetShown(ns.Catalog.HasRooms(id))  -- a cave without rooms has Blizzard's map only
     ns.Perf.Time("open run panel", run.ShowFor, run, id)
+    ns.BossRows.Prepare(id)  -- the bosses' ability texts asked for now: a boss card opens whole
     cave:ShowFor(ns.Caves.Is(id) and id or nil)
     follow, lastLevel, room, browsed = true, nil, nil, nil
     if player then player:Hide() end
@@ -263,124 +266,7 @@ local function Create()
             if cave:IsShown() then cave:Place() end
         end })
 
-    frame.banner = frame:CreateTexture(nil, "BACKGROUND", nil, 2)
-    frame.banner:SetPoint("TOPLEFT", 1, -1)
-    frame.banner:SetPoint("TOPRIGHT", -1, -1)
-    frame.banner:SetHeight(HEADER - 1)
-    frame.banner:SetAlpha(0.55)
-    local fade = frame:CreateTexture(nil, "BACKGROUND", nil, 3)
-    fade:SetTexture(T.WHITE)
-    fade:SetPoint("TOPLEFT", frame.banner)
-    fade:SetPoint("BOTTOMRIGHT", frame.banner)
-    local function FadeColor()
-        local r, g, b = T.Color("bg")
-        pcall(fade.SetGradient, fade, "HORIZONTAL", CreateColor(r, g, b, 0.95), CreateColor(r, g, b, 0.2))
-    end
-    FadeColor()
-    frame.fadeColor = FadeColor
-    local icon = frame:CreateTexture(nil, "ARTWORK")
-    icon:SetSize(30, 30)
-    icon:SetPoint("TOPLEFT", PAD, -17)
-    icon:SetTexture(ns.ICON)
-    icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-    frame.title = T.Text(frame, "title", "text")
-    frame.title:SetPoint("TOPLEFT", icon, "TOPRIGHT", 10, 1)
-    frame.sub = T.Text(frame, "small", "textMuted")
-    frame.sub:SetPoint("BOTTOMLEFT", icon, "BOTTOMRIGHT", 10, 0)
-    local close = W.Close(frame, Window.Hide)
-    close:SetPoint("TOPRIGHT", -10, -12)
-    -- the compact map on / off (it shows inside an instance with a map)
-    frame.compact = W.Button(frame, Sendit.Locale.Text(L, "compact"), function()
-        local p = ns.module.profile
-        p.overlay = not p.overlay
-        Sendit.SettingsChanged()
-        local here = ns.Catalog.Spot()
-        -- outside an instance nothing appears yet: say where it will
-        if p.overlay and not ns.Catalog.Has(here) then frame.sub:SetText(L.compactLater) end
-    end)
-    frame.compact:SetPoint("RIGHT", close, "LEFT", -12, 0)
-    frame.compact:SetFrameLevel(drag:GetFrameLevel() + 5)  -- above the drag area, or it never gets the click
-    -- cave maps on / off
-    frame.caves = W.Button(frame, Sendit.Locale.Text(L, "caves"), function()
-        local p = ns.module.profile
-        p.caves = p.caves == false
-        Sendit.SettingsChanged()
-    end)
-    frame.caves:SetPoint("RIGHT", frame.compact, "LEFT", -8, 0)
-    frame.caves:SetFrameLevel(drag:GetFrameLevel() + 5)
-    -- the cog: what the map marks (MapOptions)
-    frame.options = CreateFrame("Button", nil, frame)
-    frame.options:SetSize(22, 22)
-    frame.options:SetPoint("RIGHT", frame.caves, "LEFT", -6, 0)
-    frame.options:SetFrameLevel(drag:GetFrameLevel() + 5)
-    frame.options.icon = frame.options:CreateTexture(nil, "ARTWORK")
-    frame.options.icon:SetTexture("Interface\\AddOns\\Sendit_Maps\\Media\\Gear")
-    frame.options.icon:SetSize(16, 16)
-    frame.options.icon:SetPoint("CENTER")
-    T.Paint(frame.options.icon, "textDim")
-    frame.options:SetScript("OnEnter", function(self)
-        T.Paint(self.icon, "accent")
-        GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
-        GameTooltip:SetText(L.mapOptions, T.Color("text"))
-        GameTooltip:Show()
-    end)
-    frame.options:SetScript("OnLeave", function(self)
-        T.Paint(self.icon, "textDim")
-        GameTooltip:Hide()
-    end)
-    frame.options:SetScript("OnClick", function(self) ns.MapOptions.Show(self) end)
-    -- the client's own world map (inside an instance the map key opens this window instead)
-    frame.world = W.Button(frame, Sendit.Locale.Text(L, "worldMap"), function()
-        if InCombatLockdown() then return frame.sub:SetText(L.worldMapCombat) end
-        Window.Hide()
-        local toggle = _G["ToggleWorldMap"]
-        if toggle then pcall(toggle) end
-    end)
-    frame.world:SetPoint("RIGHT", frame.options, "LEFT", -6, 0)
-    frame.world:SetFrameLevel(drag:GetFrameLevel() + 5)
-    -- the map style, switched right here (the same setting as on the Maps page)
-    frame.style = W.Segmented(frame, { { "drawn", Sendit.Locale.Text(L, "styleDrawn") },
-        { "blizzard", Sendit.Locale.Text(L, "styleBlizzard") }, { "rooms", Sendit.Locale.Text(L, "styleRooms") } },
-        function() return ns.Catalog.Style() end,
-        function(v)
-            ns.module.profile.mapStyle = v
-            Sendit.SettingsChanged()
-        end)
-    frame.style:SetPoint("RIGHT", frame.world, "LEFT", -12, 0)
-    frame.style:SetFrameLevel(drag:GetFrameLevel() + 5)
-    -- Blizzard drew no map of this instance: a small gold "!" on its style button says so
-    local blizzard = frame.style.buttons[2]
-    frame.noArt = CreateFrame("Frame", nil, blizzard)
-    frame.noArt:SetSize(14, 14)
-    frame.noArt:SetPoint("CENTER", blizzard, "TOPRIGHT", -3, -3)
-    frame.noArt:SetFrameLevel(blizzard:GetFrameLevel() + 3)
-    T.Circle(frame.noArt, "warning", 14, "ARTWORK"):SetPoint("CENTER")
-    local mark = T.Text(frame.noArt, "caption", "onAccent", "OVERLAY")
-    T.NoShadow(mark)
-    mark:SetPoint("CENTER", 0, 0)
-    mark:SetText("!")
-    frame.noArt:Hide()
-    blizzard:HookScript("OnEnter", function(self)
-        if not frame.noArt:IsShown() then return end
-        GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
-        GameTooltip:SetText(L.noBlizzard, T.Color("warning"))
-        GameTooltip:AddLine(L.noBlizzardTip, 1, 1, 1, true)
-        GameTooltip:Show()
-    end)
-    blizzard:HookScript("OnLeave", function() GameTooltip:Hide() end)
-    close:SetFrameLevel(drag:GetFrameLevel() + 5)
-    frame.compact.on = T.Fill(frame.compact, "accent", "ARTWORK")
-    frame.compact.on:SetPoint("BOTTOMLEFT", 1, 1)
-    frame.compact.on:SetPoint("BOTTOMRIGHT", -1, 1)
-    frame.compact.on:SetHeight(2)
-    frame.caves.on = T.Fill(frame.caves, "accent", "ARTWORK")
-    frame.caves.on:SetPoint("BOTTOMLEFT", 1, 1)
-    frame.caves.on:SetPoint("BOTTOMRIGHT", -1, 1)
-    frame.caves.on:SetHeight(2)
-    local rule = T.Fill(frame, "divider", "ARTWORK")
-    rule:SetHeight(1)
-    rule:SetPoint("TOPLEFT", 0, -HEADER)
-    rule:SetPoint("TOPRIGHT", 0, -HEADER)
+    ns.WindowHeader.Build(frame, drag, Window.Hide)
 
     frame.list = W.ScrollArea(frame)
     frame.list:SetPoint("TOPLEFT", 0, -HEADER - 4)
@@ -397,7 +283,7 @@ local function Create()
     run = ns.RunPanel.Create(frame)
     cave = ns.CavePanel.Create(frame)
     boss = ns.BossPanel.Create(frame)
-    boss:SetFrameLevel(run:GetFrameLevel() + 20)  -- a boss lies over the run
+    boss:SetFrameLevel(math.max(run:GetFrameLevel(), run.tab:GetFrameLevel()) + 20)  -- a boss lies over the run and its tab
     frame.mapBg = T.Fill(frame.mapArea, "panel", "BACKGROUND")
     frame.mapBg:SetAllPoints()
     frame.viewport = CreateFrame("Frame", nil, frame.mapArea)
@@ -454,7 +340,7 @@ local function Create()
         GameTooltip:SetOwner(frame.viewport, "ANCHOR_CURSOR")
         GameTooltip:SetText(L.legTo:format(k, info and info.name or "?"), ns.TourBar.Color(k))
         local r, g, b = T.Color("textDim")
-        if leg.yards then GameTooltip:AddLine(L.tourYards:format(math.floor(leg.yards + 0.5)), r, g, b) end
+        if leg.yards then GameTooltip:AddLine(ns.BossLook.Yards(leg.yards), r, g, b) end
         GameTooltip:AddLine(L.legTip, r, g, b, true)
         GameTooltip:Show()
         Window.Spotlight(leg.npc)
@@ -567,10 +453,57 @@ function Window.ShowBoss(npc)
     boss:ShowBoss(npc)
 end
 function Window.Spotlight(npc) if marks then marks:Spotlight(npc) end end
+
+-- the level or floor a boss shows on in the look shown (nil: every level, or no spot here)
+local function LevelOf(npc)
+    if mode == "art" then
+        for f, floor in ipairs(ns.Art.Floors(current) or {}) do
+            for _, p in ipairs(floor.pins or {}) do if p[1] == npc then return f end end
+        end
+    end
+    for _, b in ipairs(ns.Spots.Of(current, "boss")) do
+        if b.npc == npc then
+            local at = b.levels and b.levels[1]
+            if mode == "art" then return (ns.Art.FromRooms(current, b.x, b.y, at, b.z)) end
+            return at
+        end
+    end
+end
+
+-- the run panel's search: the rest fades; no boss found on the level shown - the level of the first one found
+function Window.Highlight(found)
+    if not marks then return end
+    marks:Highlight(found)
+    if not (found and found.first and current) then return end
+    for npc in pairs(found.bosses) do
+        if marks.pinned[npc] then return end
+    end
+    local want = LevelOf(found.first)
+    if want and want ~= level then Browse(want) end
+end
+
+-- a quest just followed: the level of its goal nearest the player (else its first) shown, its goals flashing
+function Window.ShowQuest(quest)
+    if not (frame and frame:IsShown() and current) then return end
+    local here, best, bestD = ns.Nav.Here(), nil, nil
+    for _, q in ipairs(ns.InstanceQuests.Of(current)) do
+        if q.quest == quest and q.kind == "goal" then
+            local d = here and here.id == current and (q.x - here.x) ^ 2 + (q.y - here.y) ^ 2 or 0
+            if not bestD or d < bestD then best, bestD = q, d end
+        end
+    end
+    if best then
+        local want = best.level
+        if mode == "art" then want = ns.Art.FromRooms(current, best.x, best.y, best.level or 1, best.z) end
+        if want and want ~= level then Browse(want) end
+    end
+    marks:Flash(quest)
+end
 function Window.Hide() if frame then frame:Hide() end end
 function Window.Toggle() if frame and frame:IsShown() then Window.Hide() else Window.Open() end end
 function Window.Shown() return frame ~= nil and frame:IsShown() end
 function Window.Level() return level end
+function Window.Current() return current end
 
 function Window.Refresh()
     if frame then
@@ -599,6 +532,12 @@ function Window.Refresh()
 end
 
 Sendit.OnSettingsChanged(function() Window.Refresh() end)
+
+-- the map's ways decoded: its marks on the level of their floors (they stood on every level until then)
+ns.Route.OnWarm(function(id)
+    ns.InstanceQuests.Changed()
+    if frame and frame:IsShown() and current == id and level then SetLevel(level) end
+end)
 ns.Nav.OnChange(function() if Window.Shown() then DrawRoute() end end)
 ns.Kills.OnChange(function() if Window.Shown() and current then SetLevel(level) end end)  -- cross out the dead
 ns.BossOrder.OnChange(function(id) if Window.Shown() and current == id then SetLevel(level) end end)

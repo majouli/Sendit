@@ -100,7 +100,7 @@ local function QuestsIn(key)
     if ids then return ids end
     ids = {}
     for id in pairs(ns.quests) do
-        if DB.GroupKey(id) == key or (ns.questInstances and ns.questInstances[id] == key) then ids[#ids + 1] = id end
+        if DB.GroupKey(id) == key or DB.InInstance(id, key) then ids[#ids + 1] = id end
     end
     inInstance[key] = ids
     return ids

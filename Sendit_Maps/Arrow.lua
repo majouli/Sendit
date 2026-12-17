@@ -3,7 +3,7 @@
   yards between readings); it shows the located facing as given (Camera, every frame, eased by the Locator), turns
   at once with the turn keys and smoothly to a facing given with Target; the client's own facing, when it gives
   one, is taken every frame. A jump farther than SNAP is taken at once.
-  Arrow.Create(view[, onMove(x, y)]) -> arrow;  arrow:Target(x, y, facing) / arrow:Hide()
+  Arrow.Create(view[, onMove(x, y)]) -> arrow;  arrow:Target(x, y, facing) (hidden without x, y) / arrow:Hide()
 ]]
 local _, ns = ...
 local Arrow = {}
@@ -15,9 +15,10 @@ local SNAP = 40   -- map pixels
 local TURN = 10   -- per second: the share of the remaining turn covered
 local PI2 = math.pi * 2
 
-local function Plain(v) return v ~= nil and not (issecretvalue and issecretvalue(v)) end
+local Plain = Sendit.Safe.IsPlain
 
 local function Target(self, x, y, facing)
+    if not (x and y) then return self:Hide() end  -- a floor known without a spot on it
     if not self:IsShown() or not self.mapX or math.abs(x - self.mapX) + math.abs(y - self.mapY) > SNAP then
         self.mapX, self.mapY = x, y
     end

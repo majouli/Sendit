@@ -2,7 +2,8 @@
   Init: registers the Maps module (dungeon and raid maps), its launcher and /maps.
   Profile: mapKey (inside an instance the world map key opens this map), others (other levels shown faint),
     overlay (the compact map inside instances), caves (cave maps on), caveQuests (quests on them), caveDoors (dungeon
-    entrances in them), questGoals (the goals of followed quests on instance maps), worldDoors (entrance pins on the world map), mapStyle ("drawn": the rooms in the drawn look |
+    entrances in them), questGoals (the goals of followed quests on instance maps), mark<Kind> (each kind of mark on the
+    maps: bosses, their names, quests to take / in the log / to turn in, level changes, entrance and exits, closed doors), worldDoors (entrance pins on the world map), mapStyle ("drawn": the rooms in the drawn look |
     "blizzard": the client's drawn maps where they exist | "rooms": the room pictures).
   Account: window = { point }, overlay = { point, zoom, size }.
   Service "maps": Has(instanceMapID), Open(instanceMapID).
@@ -14,6 +15,8 @@ ns.ICON = "Interface\\AddOns\\Sendit_Maps\\Media\\Icon"
 ns.module = Sendit:RegisterModule({
     key = "maps", title = "Maps", addon = "Sendit_Maps", icon = ns.ICON,
     defaults = { mapKey = true, others = true, overlay = false, caves = true, caveQuests = true, caveDoors = true, questGoals = true,
+        markBosses = true, markBossNames = true, markQuestOpen = true, markQuestActive = true, markQuestReady = true,
+        markLinks = true, markEntrances = true, markLocks = true,
         worldDoors = true, mapStyle = "drawn", upgrades = true },
     accountDefaults = { window = {} },
     version = 3,

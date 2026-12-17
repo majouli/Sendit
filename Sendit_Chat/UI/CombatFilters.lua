@@ -29,7 +29,7 @@ local function Filters()
         if not b then break end
         local id = Safe.Num(Safe.Call(b.GetID, b))
         local name = Safe.Str(Safe.Call(b.GetText, b))
-        if Safe.Call(b.IsShown, b) == true and id and name then out[#out + 1] = { b, id, name } end
+        if Safe.Bool(Safe.Call(b.IsShown, b)) == true and id and name then out[#out + 1] = { b, id, name } end
     end
     return out
 end
@@ -186,5 +186,5 @@ driver:SetScript("OnUpdate", function(_, dt)
     elapsed = elapsed + (dt or 0)
     if elapsed < 0.2 then return end
     elapsed = 0
-    CombatFilters.Tick()
+    ns.Perf.Time("combat filters", CombatFilters.Tick)
 end)

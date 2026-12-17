@@ -38,7 +38,7 @@ local function UpdateDown(win)
     if not win or not win.down then return end
     local smf = smfs[win.selected]
     local atBottom = true
-    if smf and smf.AtBottom then atBottom = Safe.Call(smf.AtBottom, smf) ~= false end
+    if smf and smf.AtBottom then atBottom = Safe.Bool(Safe.Call(smf.AtBottom, smf)) ~= false end
     win.down:SetShown(not atBottom and not Saved(win.id).minimized)
 end
 

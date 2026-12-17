@@ -11,7 +11,7 @@
   the way there, again: off. A shift-click sets a goal
   (Nav.SetOnMap), the wheel zooms, the corner bottom right sizes it, a click opens the map window.
   Account: overlay = { point, zoom, size = { w, h } }.
-  Overlay.Refresh() / Overlay.Shown()  (the map itself: LiveMap)
+  Overlay.Refresh() / Overlay.Shown();  Overlay.Flash(quest) its goals flash (a quest just followed)  (the map itself: LiveMap)
 ]]
 local _, ns = ...
 local T, W = Sendit.Theme, Sendit.Widgets
@@ -226,9 +226,18 @@ end
 
 function Overlay.Shown() return frame ~= nil and frame:IsShown() end
 
+-- a quest just followed: its goals flash on the compact map (the level stays the player's)
+function Overlay.Flash(quest) if live and frame and frame:IsShown() then live.marks:Flash(quest) end end
+
 local events = CreateFrame("Frame")
 events:RegisterEvent("PLAYER_ENTERING_WORLD")
 events:RegisterEvent("ZONE_CHANGED_NEW_AREA")
 events:SetScript("OnEvent", Overlay.Refresh)
 Sendit.OnSettingsChanged(Overlay.Refresh)
+
+-- the instance's ways decoded: the marks on the level of their floors
+ns.Route.OnWarm(function(id)
+    ns.InstanceQuests.Changed()
+    if live and live.shown == id and frame and frame:IsShown() then ns.Perf.Time("compact marks", live.ShowMarks, live) end
+end)
 ns.Caves.OnChange(Overlay.Refresh)

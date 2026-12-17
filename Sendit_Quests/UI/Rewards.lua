@@ -39,11 +39,10 @@ end
 
 local function Paint(name, itemID)
     local _, _, quality = ns.RewardIcon.Info(itemID)
-    local colors = _G["ITEM_QUALITY_COLORS"]
-    local c = quality and colors and colors[quality]
-    if c then
+    if quality then
         T.Own(name)
-        name:SetTextColor(c.r, c.g, c.b, 1)
+        local r, g, b = Sendit.ItemQuality.Color(quality)
+        name:SetTextColor(r, g, b, 1)
     else
         T.Paint(name, "text")
     end

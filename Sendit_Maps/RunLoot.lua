@@ -10,7 +10,8 @@
   An instance's loot is rated once (the window opened again, a setting changed: the ratings stay) until another
   instance is filled or Upgrade says the ratings are stale; while rating it repaints at most every PAINT seconds.
   RunLoot.Create(content) -> loot;  loot:Fill(id) (a slice a frame; loot.onGrow() after each);  loot:Only(keep(npc) | nil) the bosses listed (what drops
-  anywhere always);  loot:Count() -> items listed;  loot:Place(y, width) -> height;  loot:Hide()
+  anywhere always);  loot:Match(match | nil) the run panel's search (RunSearch): a boss whose name matches keeps all its
+  drops, else only the matching ones, a boss without any is left out;  loot:Hits() -> { [npc] = true } found;  loot:Count() -> items listed;  loot:Place(y, width) -> height;  loot:Hide()
 ]]
 local _, ns = ...
 local T = Sendit.Theme
@@ -181,14 +182,46 @@ function Methods:Fill(id)
     FillSlice(self, job)
 end
 
-local function Listed(self, group) return group.anywhere or not self.keep or self.keep(group.npc) end
+-- a search looks at every level's bosses; else only the level's
+local function Listed(self, group) return group.anywhere or self.match ~= nil or not self.keep or self.keep(group.npc) end
 
 function Methods:Only(keep) self.keep = keep end
 
+function Methods:Match(match) self.match = match end
+
+-- the cells of a group the search leaves: all (no search, or the boss's name matches), else the matching items
+local function Cells(self, group, first)
+    local out, match = {}, self.match
+    local all = not match or (not group.anywhere and match(group.name))
+    for k = 1, #group.loot do
+        local cell = self.cells[first + k]
+        if cell and (all or ns.RunSearch.Item(match, cell.itemID)) then out[#out + 1] = cell end
+    end
+    return out
+end
+
+-- each group's first cell index (its cells: first + 1 ...)
+local function Firsts(self)
+    local first, at = {}, 0
+    for g, group in ipairs(self.groups or {}) do first[g], at = at, at + #group.loot end
+    return first
+end
+
 function Methods:Count()
-    local n = 0
-    for _, group in ipairs(self.groups or {}) do if Listed(self, group) then n = n + #group.loot end end
+    local n, first = 0, Firsts(self)
+    for g, group in ipairs(self.groups or {}) do
+        if Listed(self, group) then n = n + #Cells(self, group, first[g]) end
+    end
     return n
+end
+
+-- the bosses the search finds (their name or one of their items): { [npc] = true }
+function Methods:Hits()
+    local hits, first = {}, Firsts(self)
+    for g, group in ipairs(self.groups or {}) do
+        if not group.anywhere and #Cells(self, group, first[g]) > 0 then hits[group.npc] = true end
+    end
+    return hits
 end
 
 -- the best upgrade among a boss's drops beside its name: { pct, gate } | nil (an upgrade now beats a later one)
@@ -196,7 +229,7 @@ local function Best(cap, best)
     cap.up:SetShown(best ~= nil)
     if not best then return cap.gain:SetText("") end
     local text = best.pct >= 10 and ("+%d%%"):format(math.floor(best.pct + 0.5)) or ("+%.1f%%"):format(best.pct)
-    cap.gain:SetText(best.gate and (text .. " · " .. best.gate) or text)
+    cap.gain:SetText(best.gate and (text .. ", " .. best.gate) or text)
     T.Paint(cap.gain, best.gate and "textMuted" or "success")
     cap.up:SetDesaturated(best.gate ~= nil)
     cap.up:SetAlpha(best.gate and 0.6 or 1)
@@ -291,21 +324,17 @@ end
 function Methods:Place(y, width)
     local perRow = math.max(1, math.floor((width + GAP) / (CELL + GAP)))
     local top, listed = y, 0
-    local first, at = {}, 0  -- each group's cells: first[g] + 1 ...
-    for g, group in ipairs(self.groups or {}) do first[g], at = at, at + #group.loot end
+    local first = Firsts(self)
     local order = self:Order()
     self:PaintSteps()
     for _, g in ipairs(order) do
         local group = self.groups[g]
-        local n = first[g]
         local cap, rule = self.captions[g], self.rules[g]
-        if not Listed(self, group) then
+        local shown = Listed(self, group) and Cells(self, group, first[g]) or {}
+        for k = 1, #group.loot do self.cells[first[g] + k]:Hide() end
+        if #shown == 0 then
             cap:Hide()
             if rule then rule:Hide() end
-            for _ = 1, #group.loot do
-                n = n + 1
-                self.cells[n]:Hide()
-            end
         else
             if listed > 0 then  -- a hairline from the portrait's edge, fading out to the right
                 rule = rule or T.Fill(self.content, "divider", "ARTWORK")
@@ -323,14 +352,12 @@ function Methods:Place(y, width)
             cap:SetPoint("RIGHT")
             cap:Show()
             y = y + CAPTION
-            for k = 1, #group.loot do
-                n = n + 1
-                local cell = self.cells[n]
+            for k, cell in ipairs(shown) do
                 local col, row = (k - 1) % perRow, math.floor((k - 1) / perRow)
                 cell:SetPoint("TOPLEFT", col * (CELL + GAP), -(y + row * (CELL + GAP)))
                 cell:Show()
             end
-            y = y + math.ceil(#group.loot / perRow) * (CELL + GAP) - GAP
+            y = y + math.ceil(#shown / perRow) * (CELL + GAP) - GAP
         end
     end
     return y - top

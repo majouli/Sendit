@@ -3,7 +3,7 @@
 ]]
 Sendit:AddNews({
     {
-        version = "1.6.0", icon = "Interface\\Icons\\INV_Misc_Note_01",
+        version = "1.6.0", icon = "Interface\\AddOns\\Sendit_Macros\\Media\\Icon",
         enUS = {
             "Macros: fixes",
             "The list shows the full spell names, and a macro dropped beside the bars no longer stays in your macro list.",

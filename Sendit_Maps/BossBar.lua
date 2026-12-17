@@ -57,7 +57,7 @@ function Methods:PaintCard(line)
     if left then parts[#parts + 1] = Look.Yards(left) end
     if e and e.leg then parts[#parts + 1] = L.bossBarLeg:format(e.leg) end
     if #parts == 0 then parts[1] = e and L.bossBarGo or L.exitTip end
-    c.sub:SetText(table.concat(parts, " · "))
+    c.sub:SetText(table.concat(parts, ", "))
     T.Paint(c.sub, leads and "text" or "textDim")
     c.halo:SetShown(leads)
     if leads then

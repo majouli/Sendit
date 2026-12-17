@@ -43,7 +43,7 @@ local shownState = {}  -- eb -> last applied shown state
 local function UpdateGround(eb)
     local skin = ours[eb]
     if not skin then return end
-    local on = Safe.Call(eb.HasFocus, eb) == true
+    local on = Safe.Bool(Safe.Call(eb.HasFocus, eb)) == true
     if shownState[eb] == on then return end
     shownState[eb] = on
     skin.bg:SetShown(on)
@@ -57,7 +57,7 @@ function Input.OnWhisperMode(fn) whisperFns[#whisperFns + 1] = fn end
 local WHISPERS = { WHISPER = true, BN_WHISPER = true }
 local modeState = {}  -- eb -> { focus, chatType }
 local function WatchMode(eb)
-    local focus = Safe.Call(eb.HasFocus, eb) == true
+    local focus = Safe.Bool(Safe.Call(eb.HasFocus, eb)) == true
     local chatType = focus and Safe.Str(Safe.Call(eb.GetAttribute, eb, "chatType")) or nil
     local last = modeState[eb]
     modeState[eb] = { focus = focus, chatType = chatType }
@@ -77,8 +77,10 @@ poll:SetScript("OnUpdate", function(_, elapsed)
     acc = acc + elapsed
     if acc < 0.05 or not ns.active then return end
     acc = 0
-    for eb in pairs(ours) do WatchMode(eb) end
-    for eb in pairs(ours) do UpdateGround(eb) end
+    ns.Perf.Time("input poll", function()
+        for eb in pairs(ours) do WatchMode(eb) end
+        for eb in pairs(ours) do UpdateGround(eb) end
+    end)
 end)
 
 local function Font(eb)

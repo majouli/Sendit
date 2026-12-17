@@ -18,7 +18,8 @@ O:Register({
     module = ns.module,
     title = Tx("title"),
     subtitle = Tx("subtitle"),
-    resetKeys = { "mapKey", "others", "overlay", "caves", "caveQuests", "caveDoors", "questGoals", "worldDoors", "mapStyle", "upgrades" },
+    resetKeys = { "mapKey", "others", "overlay", "caves", "caveQuests", "caveDoors", "questGoals", "worldDoors", "mapStyle", "upgrades",
+        "markBosses", "markBossNames", "markQuestOpen", "markQuestActive", "markQuestReady", "markLinks", "markEntrances", "markLocks" },
     build = O.SettingsPage(function(Lay, c)
         Lay:Section(Tx("title"))
         Lay:Row(Tx("style"), Tx("styleDesc"), W.Segmented(c, { { "drawn", Tx("styleDrawn") }, { "blizzard", Tx("styleBlizzard") },
@@ -40,11 +41,13 @@ O:Register({
                 Sendit.SettingsChanged()
             end))
         Lay:Row(Tx("caves"), Tx("cavesDesc"), W.Switch(c, Bind("caves")))
-        Lay:Row(Tx("caveQuests"), Tx("caveQuestsDesc"), W.Switch(c, Bind("caveQuests")))
-        Lay:Row(Tx("caveDoors"), Tx("caveDoorsDesc"), W.Switch(c, Bind("caveDoors")))
-        Lay:Row(Tx("questGoals"), Tx("questGoalsDesc"), W.Switch(c, Bind("questGoals")))
         Lay:Row(Tx("worldDoors"), Tx("worldDoorsDesc"), W.Switch(c, Bind("worldDoors")))
         Lay:Row(Tx("upgrades"), Tx("upgradesDesc"), W.Switch(c, Bind("upgrades")))
         Lay:EndSection()
+        for _, group in ipairs(ns.MapOptions.GROUPS) do  -- what the maps mark, by group (the cog's menu)
+            Lay:Section(Tx(group[1]))
+            for i = 2, #group do Lay:Row(Tx(group[i]), Tx(group[i] .. "Desc"), W.Switch(c, Bind(group[i]))) end
+            Lay:EndSection()
+        end
     end),
 })

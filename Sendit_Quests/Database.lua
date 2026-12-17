@@ -6,7 +6,8 @@
   Chains: edges from prerequisite to dependent (Kahn order, cycles flagged, missing quests kept);
   exclusive / group siblings are no edges. Only the suite language's texts stay loaded.
   Groups: the filter's places, categories and instances (dungeon / raid: Data/Groups.lua groupKinds);
-  an instance also lists the quests whose objectives are inside it (questInstances).
+  an instance also lists the quests whose objectives are inside it (questInstances: every instance one of its
+  particular objectives is in; DB.InInstance(id, key)).
   DB.Faction(id) -> "alliance" | "horde" | nil (both): from the race mask's low word.
 ]]
 local _, ns = ...
@@ -53,10 +54,20 @@ function DB.GroupName(key)
     return labels[key] or ns.groups.enUS[key] or key
 end
 
+-- the quest's objectives are in that instance (its group key "area:<ID>"), not only in its own place
+function DB.InInstance(id, key)
+    for _, k in ipairs(ns.questInstances and ns.questInstances[id] or {}) do
+        if k == key then return true end
+    end
+    return false
+end
+
 function DB.Groups()
     local seen, list = {}, {}
     for id in pairs(ns.quests) do seen[DB.GroupKey(id)] = true end
-    for _, key in pairs(ns.questInstances or {}) do seen[key] = true end
+    for _, keys in pairs(ns.questInstances or {}) do
+        for _, key in ipairs(keys) do seen[key] = true end
+    end
     for key in pairs(seen) do
         local instance = ns.groupKinds and ns.groupKinds[key]
         local kind = instance and ns.L[instance] or key:match("^area:") and ns.L.place or ns.L.category
@@ -149,7 +160,7 @@ function DB.Search(query, group, status, faction)
     for key, quest in pairs(ns.quests) do
         local groupKey = DB.GroupKey(key)
         local inGroup = not group or group == "all" or groupKey == group
-            or (ns.questInstances and ns.questInstances[key] == group)
+            or DB.InInstance(key, group)
         local state = status and status ~= "all" and ns.Progress.State(key)
         local inState = not state or state == status or
             (status == "unfinished" and (state == "pending" or state == "active"))

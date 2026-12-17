@@ -20,7 +20,7 @@ ns.Position = Position
 local CLIENT_DOUBT = 0.5  -- yards: the client's own position (exact but for rounding)
 local FIX_HEIGHT = 3      -- yards: a located height is this much less sure than the ground position (anchors lie nearly in one plane)
 
-local function Plain(v) return type(v) == "number" and not (issecretvalue and issecretvalue(v)) end
+local Plain = Sendit.Safe.IsNumber
 
 local function ClientFacing()
     if type(GetPlayerFacing) ~= "function" then return nil end

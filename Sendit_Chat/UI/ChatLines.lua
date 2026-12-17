@@ -128,7 +128,10 @@ function ChatLines.Uncensor(marker, text)
 end
 
 ns.OnReady(function()
-    ChatLines.Replay()  -- earlier session first (the windows exist already)
-    Mirror.SetSink(ChatLines.OnLine)
+    ns.Perf.Time("replay", ChatLines.Replay)  -- earlier session first (the windows exist already)
+    -- every mirrored line timed, the combat log's apart (a raid's log writes hundreds a second)
+    Mirror.SetSink(function(index, ...)
+        return ns.Perf.Time(Mirror.IsCombatLog(index) and "combat log line" or "chat line", ChatLines.OnLine, index, ...)
+    end)
     Mirror.SetCombatReset(ChatLines.CombatReset)
 end)

@@ -3,6 +3,7 @@
   badge on its pin. Hand data (the kind of each: classic dungeon knowledge, the boss's spawn from the server's
   instance scripts); a boss only the scripts bring in (Spots src "script") or only a drawn floor pins (src "drawn") without an
   entry gets the plain "an event brings it in"; a rare spawn (dungeons service: rare) its own line.
+  The text: the boss's own (Locale appear_<npc>: what exactly to do, %s its quest's name), else its kind's.
   BossAppear.Of(id, npc, info) -> { text, badge = "key" | "rare" } | nil
 ]]
 local _, ns = ...
@@ -63,10 +64,14 @@ end
 function BossAppear.Of(id, npc, info)
     if info and info.rare then return { text = L.appearRare, badge = "rare" } end
     local known = KNOWN[npc]
+    local key = "appear_" .. npc  -- how exactly, where it is written down (Locale)
+    local exact = L[key] ~= key and L[key] or nil
     if type(known) == "table" then
         local name = QuestName(known[2])
+        if exact then return { text = exact:format(name or "?"), badge = "key" } end
         return { text = name and L.appearQuest:format(name) or L.appearQuestAny, badge = "key" }
     end
+    if exact then return { text = exact, badge = "key" } end
     if known then return { text = L["appear" .. known], badge = "key" } end
     for _, b in ipairs(id and ns.Spots.Of(id, "boss") or {}) do
         if b.npc == npc and (b.src == "script" or b.src == "drawn") then return { text = L.appearEvent, badge = "key" } end

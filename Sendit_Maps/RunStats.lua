@@ -14,7 +14,7 @@ local listeners = {}
 local money, xp, xpMax, level  -- the last readings while inside
 local active  -- the instance whose run.since this session set
 
-local function Plain(v) return v ~= nil and not (issecretvalue and issecretvalue(v)) and type(v) == "number" end
+local Plain = Sendit.Safe.IsNumber
 
 local function Changed() for _, fn in ipairs(listeners) do pcall(fn) end end
 

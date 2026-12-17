@@ -4,7 +4,8 @@
   a page opens its window; switched-off modules; the suite's own pages; at its foot the version and What's new), header
   (title, profile picker), body (the page), footer (Defaults, status, Reload UI, Close).
   Sendit.Options:Register{ key, module, title, subtitle, resetKeys, onReset, build(frame) -> page,
-                           core, hidden }   page:Refresh() is required
+                           core, hidden, group, groupTitle }   page:Refresh() is required; core pages of one
+                           group share a sidebar row that unfolds them (the first page opens on its click)
   Options.SettingsPage(fn) / OnLeave(fn) / OnPage(fn) / Pages() / BuildPage(def) / Reveal(def, row)
 ]]
 local _, ns = ...
@@ -92,9 +93,21 @@ local function Groups()
         end
         return g
     end
+    local coreGroups = {}
     for _, def in ipairs(pages) do
         if def.core then
-            if not def.hidden then core[#core + 1] = def end  -- hidden: the search results
+            if def.hidden then  -- the search results
+            elseif def.group then  -- a group of core pages: one row, its pages under it
+                local cg = coreGroups[def.group]
+                if not cg then
+                    cg = { group = def.group, title = def.groupTitle, pages = {} }
+                    coreGroups[def.group] = cg
+                    core[#core + 1] = cg
+                end
+                cg.pages[#cg.pages + 1] = def
+            else
+                core[#core + 1] = def
+            end
         else
             local g = Group(def.module)
             g.pages[#g.pages + 1] = def
@@ -195,10 +208,29 @@ local function LayoutNav()
     end
     entries[#entries + 1] = Entry(win.caps.suite, Nav.CAPTION)
     for _, def in ipairs(win.core) do
-        local b = win.nav[def.key]
-        b:SetSelected(def == current)
-        if def == current then focus = b end
-        entries[#entries + 1] = Entry(b, Nav.ROW)
+        if def.group then
+            local here = current ~= nil and current.group == def.group
+            local open = here and not def.folded
+            def.button:SetSelected(here, false)
+            def.button:SetOpen(open, true)
+            entries[#entries + 1] = Entry(def.button, Nav.ROW)
+            if here then focus = def.button end
+            for _, p in ipairs(def.pages) do
+                local b = win.nav[p.key]
+                b:SetShown(open)
+                if open then
+                    b:SetSelected(p == current)
+                    if p == current then focus = b end
+                    entries[#entries + 1] = Entry(b, Nav.SUB)
+                end
+            end
+            if open then entries[#entries + 1] = Entry(win.gap, 6) end
+        else
+            local b = win.nav[def.key]
+            b:SetSelected(def == current)
+            if def == current then focus = b end
+            entries[#entries + 1] = Entry(b, Nav.ROW)
+        end
     end
     win.list:Place(entries, focus)
     Options.SectionsMoved()
@@ -235,7 +267,24 @@ local function BuildNav()
         end
     end
     for _, def in ipairs(win.core) do
-        win.nav[def.key] = Nav.Row(parent, def.title, nil, false, function() Options:ShowPage(def) end)
+        if def.group then
+            def.button = Nav.Row(parent, def.title, nil, false, function()
+                if current and current.group == def.group then
+                    def.folded = not def.folded
+                    return LayoutNav()
+                end
+                def.folded = nil
+                Options:ShowPage(def.pages[1])
+            end)
+            win.nav["group:" .. def.group] = def.button
+            for _, p in ipairs(def.pages) do
+                local b = Nav.Row(parent, p.title, nil, true, function() Options:ShowPage(p) end)
+                b.page = p
+                win.nav[p.key] = b
+            end
+        else
+            win.nav[def.key] = Nav.Row(parent, def.title, nil, false, function() Options:ShowPage(def) end)
+        end
     end
     win.off = {}
     for _, a in ipairs(ns.Suite.Addons()) do
@@ -439,7 +488,8 @@ function Options:Refresh()
     if current then
         local mt = m and Resolve(m.title)
         local title = Resolve(current.title)
-        win.eyebrow:SetText(not current.core and mt and mt ~= title and mt:upper() or "")
+        local over = current.core and Resolve(current.groupTitle) or (not current.core and mt and mt ~= title and mt)
+        win.eyebrow:SetText(over and over:upper() or "")
         win.title:SetText(title or "")
         win.subtitle:SetText(Resolve(current.subtitle) or "")
     end

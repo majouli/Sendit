@@ -11,14 +11,7 @@ local _, ns = ...
 local Recorder = {}
 ns.Recorder = Recorder
 
-local function Plain(v) return v ~= nil and not (issecretvalue and issecretvalue(v)) end
-
-local function Call(fn, ...)
-    if type(fn) ~= "function" then return nil end
-    local ok, a, b, c, d, e, f = pcall(fn, ...)
-    if not ok then return nil end
-    return a, b, c, d, e, f
-end
+local Plain, Call = Sendit.Safe.IsPlain, Sendit.Safe.Call
 
 local function Store()
     SenditQuestsSeen = type(SenditQuestsSeen) == "table" and SenditQuestsSeen or {}

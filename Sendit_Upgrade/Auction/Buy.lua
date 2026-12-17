@@ -15,8 +15,7 @@ ns.AuctionBuy = Buy
 
 local AH = C_AuctionHouse
 local SETTLE, TIMEOUT, MORE = 0.3, 5, 4  -- MORE: result pages read further per key
-local isSecret = issecretvalue or function() return false end
-local function Plain(v) return v ~= nil and not isSecret(v) end
+local Plain = Sendit.Safe.IsPlain
 local listeners, pending, buying, open = {}, nil, nil, {}
 local atHouse = false
 

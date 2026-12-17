@@ -46,7 +46,7 @@ function BossLook.About(id, e)
     if e.yards then parts[#parts + 1] = BossLook.Yards(e.yards) end
     if e.leg then parts[#parts + 1] = L.bossBarLeg:format(e.leg) end
     local lines = {}
-    if #parts > 0 then lines[1] = table.concat(parts, " · ") end
+    if #parts > 0 then lines[1] = table.concat(parts, ", ") end
     local appear = ns.BossAppear.Of(id, e.npc, e.info)
     if appear then lines[#lines + 1] = appear.text end
     return #lines > 0 and table.concat(lines, "\n") or nil

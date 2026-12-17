@@ -18,18 +18,8 @@ function ns.Print(...)
     print(PREFIX .. strjoin(" ", tostringall(...)))
 end
 
-local isSecret = issecretvalue or function() return false end
-function ns.Safe(v)
-    if v == nil or isSecret(v) then return nil end
-    return v
-end
-
-function ns.Call(fn, ...)
-    if type(fn) ~= "function" then return nil end
-    local ok, v = pcall(fn, ...)
-    if not ok then return nil end
-    return ns.Safe(v)
-end
+ns.Safe = Sendit.Safe.Plain
+function ns.Call(fn, ...) return ns.Safe((Sendit.Safe.Call(fn, ...))) end  -- one plain value
 
 function ns.GUID(unit)
     return ns.Call(UnitGUID, unit)

@@ -4,7 +4,8 @@
   Art.Has(id) / Art.Floors(id) -> floors | nil
   Art.Locate(id, wx, wy[, wz][, rooms]) -> floor index, x, y (art pixels) | nil  (the floor whose rooms hold the point,
     as the client assigns floors by room (Data/ArtGroups.lua); else the floor whose box holds it - with a
-    height the box must hold that too, the smallest box wins; a cave: the floor picked, Caves - a spot beyond its
+    height the box must hold that too; of several (floors drawn one above the other) the one whose pinned boss is
+    nearest (its server spot, height counted), else the smallest box; a cave: the floor picked, Caves - a spot beyond its
     drawn part sits on the drawing's edge towards it)
   Art.Pins(id, floor) -> { { npc, x, y (art pixels) }, ... }  Blizzard's hand-set boss spots
   Art.At(id, floor, wx, wy) -> x, y (art pixels) | nil  a world spot on that floor (inside its boxes);
@@ -50,28 +51,76 @@ local function Framed(floor, wx, wy)
     return (t[1] * wx + t[2] * wy + t[3]) * floor.w, (t[4] * wx + t[5] * wy + t[6]) * floor.h
 end
 
--- the floor whose rooms (Data/ArtGroups.lua: the client's own floor assignment by room) hold the point, the
--- smallest room winning (one hall on several floors: the floor its part from the highest height up belongs to);
--- its first region maps it
-local function ByRoom(floors, wx, wy, wz)
-    local bestArea, bestLow, bestFloor
+-- the server spots of the bosses Blizzard pins: { floor, x, y, z } per instance (built once)
+local pinned = {}
+local function Pinned(id, floors)
+    if pinned[id] then return pinned[id] end
+    local at = {}
+    for _, s in ipairs(ns.spots and ns.spots[id] or {}) do
+        if s.kind == "boss" and s.z then at[s.npc] = s end
+    end
+    local out = {}
+    for f, floor in ipairs(floors) do
+        for _, pin in ipairs(floor.pins or {}) do
+            local s = at[pin[1]]
+            if s then out[#out + 1] = { f, s.x, s.y, s.z } end
+        end
+    end
+    pinned[id] = out
+    return out
+end
+
+-- of the floors whose boxes hold a point, the one with the nearest pinned boss (nil: none pinned on them)
+local function NearestPinned(id, floors, held, wx, wy, wz)
+    local best, bestD
+    for _, p in ipairs(Pinned(id, floors)) do
+        if held[p[1]] then
+            local d = (p[2] - wx) ^ 2 + (p[3] - wy) ^ 2 + (wz and (p[4] - wz) ^ 2 or 0)
+            if not bestD or d < bestD then best, bestD = p[1], d end
+        end
+    end
+    return best
+end
+
+-- the floor whose rooms (Data/ArtGroups.lua: the client's own floor assignment by room) hold the point: with a
+-- height the room whose bottom lies nearest under it (the one stood in; one hall on several floors: the part from
+-- the highest height up), the smaller room on a level bottom, Blizzard's nearest pinned boss between floors whose
+-- rooms are the same; without a height the smallest room. Its first region maps it
+local LEVEL = 1  -- yards: two room bottoms this close are one level
+local function ByRoom(id, floors, wx, wy, wz)
+    local best, tied = nil, {}
     for f, floor in ipairs(floors) do
         for _, g in ipairs(floor.groups or {}) do
             if wx >= g[1] and wx <= g[4] and wy >= g[2] and wy <= g[5] and (wz == nil or (wz >= g[3] and wz <= g[6])) then
-                local area = (g[4] - g[1]) * (g[5] - g[2])
-                if not bestArea or area < bestArea or area == bestArea and g[3] > bestLow then  -- a hall by height
-                    bestArea, bestLow, bestFloor = area, g[3], f
+                local c = { f = f, above = wz and (wz - g[3]) or 0, area = (g[4] - g[1]) * (g[5] - g[2]), low = g[3] }
+                if not best then
+                    best = c
+                else
+                    local d = c.above - best.above
+                    local level = math.abs(d) <= LEVEL
+                    if d < -LEVEL or level and (c.area < best.area or c.area == best.area and c.low > best.low) then
+                        if level and c.area == best.area then tied[best.f] = true else tied = {} end
+                        best = c
+                    elseif level and c.area == best.area and c.f ~= best.f then
+                        tied[c.f] = true
+                    end
                 end
             end
         end
     end
-    return bestFloor
+    if not best then return nil end
+    if next(tied) then
+        tied[best.f] = true
+        return NearestPinned(id, floors, tied, wx, wy, wz) or best.f
+    end
+    return best.f
 end
 
--- the floor and box that hold a world point: by room, else by box (with a height: in its height range too;
--- the smallest box); rooms: a map whose every floor knows its rooms shows a point in none of them on no floor
-local function Find(floors, wx, wy, wz, rooms)
-    local byRoom = ByRoom(floors, wx, wy, wz)
+-- the floor and box that hold a world point: by room, else by box (with a height: in its height range too; of
+-- floors drawn one above the other the nearest pinned boss's, else the smallest box); rooms: a map whose every floor
+-- knows its rooms shows a point in none of them on no floor
+local function Find(id, floors, wx, wy, wz, rooms)
+    local byRoom = ByRoom(id, floors, wx, wy, wz)
     if byRoom then return byRoom, floors[byRoom].regions[1] end
     if rooms then
         local all = true
@@ -79,13 +128,19 @@ local function Find(floors, wx, wy, wz, rooms)
         if all then return nil end
     end
     local best, bestArea, bestFloor
+    local held, count = {}, 0
     for f, floor in ipairs(floors) do
         for _, r in ipairs(floor.regions) do
             if Inside(r, wx, wy, wz) then
+                if not held[f] then held[f], count = r, count + 1 end
                 local area = (r[8] - r[5]) * (r[9] - r[6])
                 if not bestArea or area < bestArea then best, bestArea, bestFloor = r, area, f end
             end
         end
+    end
+    if count > 1 then
+        local f = NearestPinned(id, floors, held, wx, wy, wz)
+        if f then return f, held[f] end
     end
     return bestFloor, best
 end
@@ -144,7 +199,7 @@ function Art.Locate(id, wx, wy, wz, rooms)
         end
         if not r and floors[pick].regions[1] then f, r, edge = pick, floors[pick].regions[1], true end
     else
-        f, r = Find(floors, wx, wy, wz, rooms)
+        f, r = Find(id, floors, wx, wy, wz, rooms)
     end
     if not f then return nil end
     if floors[f].frame then return f, Framed(floors[f], wx, wy) end
@@ -158,10 +213,7 @@ function Art.Locate(id, wx, wy, wz, rooms)
     return f, x, y
 end
 
-local function Number(v)
-    if type(v) ~= "number" or (issecretvalue and issecretvalue(v)) then return nil end
-    return v
-end
+local function Number(v) return Sendit.Safe.Plain(v, "number") end
 
 -- the client's art for a floor: { w, h, tw, th, cols, tiles } | nil
 local function ClientArt(ui)

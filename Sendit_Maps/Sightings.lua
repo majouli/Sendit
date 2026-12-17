@@ -43,13 +43,7 @@ local refused = {}            -- [node id] = switches the client did not take
 local builtX, builtY, waitUntil
 local edge, edgeSeen = MARKER, {}  -- the edge row: where the client holds markers (not the frame's half width)
 
-local function Call(fn, ...)
-    if type(fn) ~= "function" then return nil end
-    local ok, a, b, c = pcall(fn, ...)
-    if ok then return a, b, c end
-end
-
-local function Plain(v) return type(v) == "number" and not (issecretvalue and issecretvalue(v)) end
+local Call, Plain = Sendit.Safe.Call, Sendit.Safe.IsNumber
 
 local function Coprime(a, b)
     while b ~= 0 do a, b = b, a % b end

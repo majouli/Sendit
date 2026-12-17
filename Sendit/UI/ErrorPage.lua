@@ -1,10 +1,13 @@
 --[[
-  ErrorPage: the Errors page (/sendit errors) - debug switch, one row per error (count, time, addon,
+  ErrorPage: the error log for the System page's Errors tab - the debug switch, one row per error (count, time, addon,
   message), the picked one in full (selectable) with Copy and Clear; follows new errors live.
+  ErrorPage.Build(Lay, c) -> the log block (its Refresh follows the log)
 ]]
 local _, ns = ...
 
 local Options, T, W, L, ErrorLog = ns.Options, ns.Theme, ns.Widgets, ns.L, ns.ErrorLog
+local ErrorPage = {}
+ns.ErrorPage = ErrorPage
 local function Tx(key) return ns.Locale.Text(L, key) end
 
 local LIST_ROWS, ROW_H = 6, 26
@@ -127,24 +130,17 @@ local function BuildLog(parent)
     return block
 end
 
-Options:Register({
-    key = "errors",
-    core = true,
-    title = Tx("ERRORS"),
-    subtitle = Tx("ERRORS_SUB"),
-    build = Options.SettingsPage(function(Lay, c)
-        Lay:Section(Tx("DIAGNOSTICS"))
-        Lay:Row(Tx("DEBUG_MODE"), Tx("DEBUG_MODE_DESC"), W.Switch(c,
-            function() return ErrorLog.Enabled() end,
-            function(on)
-                ErrorLog.SetEnabled(on)
-                Options.Changed()
-            end))
-        Lay:EndSection()
-        local log = BuildLog(c)
-        Lay:Place(log, log:GetHeight())
-        ErrorLog.OnChange(function()
-            if Options:Current() and Options:Current().key == "errors" then log:Refresh() end
-        end)
-    end),
-})
+function ErrorPage.Build(Lay, c)
+    Lay:Section(Tx("DIAGNOSTICS"))
+    Lay:Row(Tx("DEBUG_MODE"), Tx("DEBUG_MODE_DESC"), W.Switch(c,
+        function() return ErrorLog.Enabled() end,
+        function(on)
+            ErrorLog.SetEnabled(on)
+            Options.Changed()
+        end))
+    Lay:EndSection()
+    local log = BuildLog(c)
+    Lay:Place(log, log:GetHeight())
+    ErrorLog.OnChange(function() if log:IsVisible() then log:Refresh() end end)
+    return log
+end

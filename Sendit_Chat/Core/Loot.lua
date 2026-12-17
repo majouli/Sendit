@@ -96,18 +96,7 @@ function Loot.Parse(text)
     return nil
 end
 
-local QUALITY_RGB = {
-    [0] = { 0.62, 0.62, 0.62 }, { 1, 1, 1 }, { 0.12, 1, 0 }, { 0, 0.44, 0.87 },
-    { 0.64, 0.21, 0.93 }, { 1, 0.5, 0 }, { 0.9, 0.8, 0.5 }, { 0, 0.8, 1 },
-}
-
-local function QualityRGB(q)
-    local colors = _G["ITEM_QUALITY_COLORS"]
-    local c = colors and colors[q]
-    if c and c.r then return c.r, c.g, c.b end
-    c = QUALITY_RGB[q] or QUALITY_RGB[1]
-    return c[1], c[2], c[3]
-end
+local QualityRGB = Sendit.ItemQuality.Color
 Loot.QualityRGB = QualityRGB
 
 local function Instant(link)

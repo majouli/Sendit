@@ -22,10 +22,7 @@ local LOCK_DELAY = 2  -- seconds after entering or a kill before the client's lo
 local RECHECK = 1.5   -- seconds after combat until unit values are readable
 local PLATES = 40
 
-local function Plain(v, kind)
-    if v == nil or (issecretvalue and issecretvalue(v)) or type(v) ~= kind then return nil end
-    return v
-end
+local Plain = Sendit.Safe.Plain
 
 local function Call(fn, ...)
     if type(fn) ~= "function" then return false end

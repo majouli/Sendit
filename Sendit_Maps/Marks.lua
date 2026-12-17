@@ -1,5 +1,5 @@
 --[[
-  Marks: what sits on the map at screen size.
+  Marks: what sits on the map at screen size, and where (the marks themselves: MarkPins).
   - level changes (Data/LevelLinks.lua: where the measured ways change level; else the map's own links): a
     gold-rimmed disc in the target level's colour with its number (click: that level); one
     closer than CROWD screen pixels to another stays hidden until zoomed in (doorways of open ruins);
@@ -12,6 +12,8 @@
     overlapping on screen stand side by side; a level change on a pin moves beside it. A click shows the
     boss and its loot beside the map (ns.Window.ShowBoss), a shift-click makes it the goal (ns.Nav); a boss
     the service does not know gets no pin.
+  marks:Flash(quest) its goals' marks glow and hop a moment (a quest just followed);
+  marks:Highlight({ bosses = { [npc] = true }, quests = { [quest] = true } } | nil): the run panel's search - the rest fade.
   A boss killed in this run (Kills) is greyed and crossed out; one not simply there (BossAppear: a quest, an event, a rare
   spawn) has a key or a star at its top and the way it comes in its tooltip.
   - the quests: the game's quest sign on a dark disc, as the run panel's rows (QuestLook) - in a
@@ -36,255 +38,24 @@ local T = Sendit.Theme
 local L = ns.L
 local Marks = {}
 ns.Marks = Marks
+local function On(key) return ns.MapOptions.On(key) end  -- the kinds of mark switched on (MapOptions)
+local QUEST_SWITCH = { open = "markQuestOpen", active = "markQuestActive", ready = "markQuestReady" }
 
-local LINK, PORTAL, PIN, QUEST = 22, 26, 30, 22
+local P = ns.MarkPins
+local LINK, PORTAL, PIN = P.LINK, P.PORTAL, P.PIN
 local QUEST_BESIDE, QUEST_NEAR = 14, 6  -- screen pixels a quest mark sits off a boss's pin; map pixels counting as at it
-local SPOT_INNER, SPOT_OUTER, SPOT_TIME, HOP, RAISE = 6, 22, 0.55, 6, 40  -- the spotlight: glow discs past the pin, seconds a breath; hop pixels
-local RARE = 20  -- a rare's pin: smaller, its name in the tooltip only
-local EXIT, DOOR = 18, 24  -- a cave's exits, its dungeon entrances
-local QUEST_LABEL = { ready = "questReady", active = "questActive", open = "questOpen" }  -- a quest mark's state
-local BADGE = 15
-local APPEAR = 13        -- the badge of a boss not simply there (BossAppear)
+local RAISE = 40         -- frame levels a lit or flashing mark rises
+local FADED = 0.25       -- alpha of a boss or quest the run panel's search did not find
+local FLASH = 2          -- seconds a quest just followed flashes its goals
 local COMPACT = 0.7      -- the compact map's emblems: their share of the full size
 local QUEST_MERGE = 20   -- map pixels: on the compact map quests this close share one mark (their count on it)
 local NAME_ROOM = 96  -- screen pixels to the next pin: room for the name
 local CROWD = 56  -- screen pixels: level changes closer than this to a shown one wait for more zoom
 local NEAR = 12  -- map pixels: a level change this close pushes the portal emblem aside
-local SKULL = "Interface\\TargetingFrame\\UI-TargetingFrame-Skull"
-local PORTAL_ICON = "Interface\\Icons\\Spell_Arcane_PortalDarnassus"
-local DOOR_ICON = "Interface\\Icons\\Spell_Arcane_PortalIronForge"
-local MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
 
 local function Has(list, value)
     for _, v in ipairs(list or {}) do if v == value then return true end end
     return false
-end
-
-local function Tip(owner, title, ...)
-    GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
-    GameTooltip:SetText(title, T.Color("text"))
-    local r, g, b = T.Color("textDim")
-    for i = 1, select("#", ...) do
-        local line = select(i, ...)
-        if line then GameTooltip:AddLine(line, r, g, b, true) end
-    end
-    GameTooltip:Show()
-end
-
-local function Round(parent, size, ringRole)
-    local f = CreateFrame("Button", nil, parent)
-    f:SetSize(size, size)
-    f.ring = T.Circle(f, ringRole, size + 3, "BACKGROUND")
-    f.ring:SetPoint("CENTER")
-    f:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    return f
-end
-
-local function LinkMark(parent)
-    local m = Round(parent, LINK, "accent")
-    m.disc = T.Circle(m, "text", LINK - 3, "ARTWORK")
-    m.disc:SetPoint("CENTER")
-    T.Own(m.disc)
-    m.text = T.Text(m, "small", "text", "OVERLAY")
-    m.text:SetPoint("CENTER", 0, 0)
-    m:SetScript("OnEnter", function(self) Tip(self, self.title, L.goTip) end)
-    return m
-end
-
-local function PortalMark(parent, size, icon)
-    size = size or PORTAL
-    local m = Round(parent, size, "accent")
-    m.icon = m:CreateTexture(nil, "ARTWORK")
-    m.icon:SetSize(size - 2, size - 2)
-    m.icon:SetPoint("CENTER")
-    m.icon:SetTexture(icon or PORTAL_ICON)
-    pcall(m.icon.SetMask, m.icon, MASK)
-    m:SetScript("OnEnter", function(self) Tip(self, L.portal, L.portalTip) end)
-    m.label = T.Text(m, "label", "text", "OVERLAY")
-    T.Own(m.label)
-    m.label:SetTextColor(1, 0.85, 0.3)
-    m.label:SetPoint("LEFT", m, "RIGHT", 6, 0)
-    m.label:SetText(L.entrance)
-    return m
-end
-
-local function ExitMark(parent)
-    local m = PortalMark(parent, EXIT)
-    m:SetScript("OnEnter", function(self) Tip(self, L.exit, L.wayTip) end)
-    m:SetScript("OnClick", function(self)
-        local s = self.spot
-        if s then ns.Nav.Set(s[1], s[2], s[3], s[4], nil, s[5]) end
-    end)
-    return m
-end
-
-local function DoorMark(parent)
-    local m = PortalMark(parent, DOOR, DOOR_ICON)
-    m:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-    m:SetScript("OnEnter", function(self) Tip(self, self.title, L.doorTip) end)
-    m:SetScript("OnClick", function(self, button)
-        if button ~= "RightButton" then return ns.Nav.Set(self.cave, self.level, self.x, self.y) end
-        if ns.Catalog.Has(self.target) then ns.Window.Open(self.target) end
-    end)
-    return m
-end
-
-local function Pin(parent)
-    local pin = Round(parent, PIN, "accent")
-    pin.face = pin:CreateTexture(nil, "ARTWORK")
-    pin.face:SetSize(PIN, PIN)
-    pin.face:SetPoint("CENTER")
-    pin.dead = pin:CreateTexture(nil, "OVERLAY")
-    pin.dead:SetSize(PIN - 6, PIN - 6)
-    pin.dead:SetPoint("CENTER")
-    pin.dead:SetTexture("Interface\\RaidFrame\\ReadyCheck-NotReady")
-    pin.dead:Hide()
-    -- the spotlight: a glow behind the pin, its inner and outer disc breathing in turn (alpha only: a scaled masked
-    -- texture may lose its mask); the pin hops once
-    pin.spot = CreateFrame("Frame", nil, pin)
-    pin.spot:SetSize(PIN + SPOT_OUTER, PIN + SPOT_OUTER)
-    pin.spot:SetPoint("CENTER")
-    pin.spot:SetFrameLevel(math.max(0, pin:GetFrameLevel() - 1))
-    pin.spot.outer = T.Circle(pin.spot, "accent", PIN + SPOT_OUTER, "BACKGROUND")
-    pin.spot.outer:SetPoint("CENTER")
-    pin.spot.inner = T.Circle(pin.spot, "accent", PIN + SPOT_INNER, "BORDER")
-    pin.spot.inner:SetPoint("CENTER")
-    T.Paint(pin.spot.outer, "accent", 0.35)
-    pin.spot:Hide()
-    local pulse = pin.spot:CreateAnimationGroup()
-    pulse:SetLooping("BOUNCE")
-    local breathe = pulse:CreateAnimation("Alpha")
-    breathe:SetFromAlpha(1)
-    breathe:SetToAlpha(0.35)
-    breathe:SetDuration(SPOT_TIME)
-    breathe:SetSmoothing("IN_OUT")
-    pin.spot.pulse = pulse
-    local hop = pin:CreateAnimationGroup()
-    local up = hop:CreateAnimation("Translation")
-    up:SetOffset(0, HOP)
-    up:SetDuration(0.14)
-    up:SetSmoothing("OUT")
-    up:SetOrder(1)
-    local down = hop:CreateAnimation("Translation")
-    down:SetOffset(0, -HOP)
-    down:SetDuration(0.22)
-    down:SetSmoothing("IN")
-    down:SetOrder(2)
-    pin.hop = hop
-    pin.badge = T.Circle(pin, "onAccent", BADGE, "OVERLAY")
-    pin.badge:SetPoint("CENTER", pin, "BOTTOMRIGHT", -2, 2)
-    pin.number = T.Text(pin, "caption", "text", "OVERLAY")
-    pin.number:SetDrawLayer("OVERLAY", 7)
-    pin.number:SetPoint("CENTER", pin.badge, "CENTER", 0, 0)
-    pin.name = T.Text(pin, "small", "text", "OVERLAY")
-    pin.name:SetPoint("TOP", pin, "BOTTOM", 0, -3)
-    pin.appear = pin:CreateTexture(nil, "OVERLAY")  -- not simply there (BossAppear): a key, a star for a rare one
-    pin.appear:SetSize(APPEAR, APPEAR)
-    pin.appear:SetPoint("CENTER", pin, "TOPRIGHT", -2, -2)
-    pcall(pin.appear.SetMask, pin.appear, MASK)
-    pin:SetScript("OnEnter", function(self)
-        Tip(self, self.title, self.killed and L.killed or (self.rare and L.rare or L.boss), self.appearText, L.bossTip,
-            ns.maps[self.mapId] and L.routeTip or nil, self.killed and L.killUndoTip or L.killTip)
-    end)
-    pin:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-    pin:SetScript("OnClick", function(self, button)
-        if button == "RightButton" then return ns.Kills.ByHand(self.mapId, self.npc, not self.killed) end
-        if IsShiftKeyDown() then return ns.Nav.ToBoss(self.mapId, self.npc) end
-        ns.Window.ShowBoss(self.npc)
-    end)
-    return pin
-end
-
-local function QuestMark(parent)
-    local m = Round(parent, QUEST, "accent")
-    m.disc = T.Circle(m, "bg", QUEST, "BORDER")  -- a dark disc: the sign stands out on any floor
-    m.disc:SetPoint("CENTER")
-    m.icon = m:CreateTexture(nil, "ARTWORK")  -- the game's quest sign (QuestLook)
-    m.icon:SetSize(QUEST, QUEST)
-    m.icon:SetPoint("CENTER")
-    m.goalIcon = m:CreateTexture(nil, "ARTWORK")  -- a followed quest's goal: the item's icon, a skull to kill
-    m.goalIcon:SetSize(QUEST - 2, QUEST - 2)
-    m.goalIcon:SetPoint("CENTER")
-    pcall(m.goalIcon.SetMask, m.goalIcon, MASK)
-    m.sign = T.Text(m, "caption", "text", "OVERLAY")  -- how many quests share the mark (compact map)
-    m.sign:SetPoint("CENTER", m, "BOTTOMRIGHT", -2, 3)
-    m:SetScript("OnEnter", function(self)
-        Tip(self, self.title, L[QUEST_LABEL[self.state]], self.goal and self.text or nil,
-            self.goal and self.chance and L.questChance:format(self.chance) or nil,
-            self.goal and (self.count or 0) > 1 and L.questSpawns:format(self.count) or nil, L.questTip,
-            self.px and ns.maps[self.mapId] and L.routeTip or nil)
-        local r, g, b = T.Color("text")
-        for _, name in ipairs(self.more or {}) do GameTooltip:AddLine(name, r, g, b, true) end
-        if self.more and #self.more > 0 then GameTooltip:Show() end
-    end)
-    m:SetScript("OnClick", function(self)
-        if IsShiftKeyDown() and self.px and ns.maps[self.mapId] then
-            return ns.Nav.Set(self.mapId, self.level or ns.Nav.LevelAt(self.mapId, self.px, self.py), self.px, self.py, nil, self.z)
-        end
-        local svc = Sendit.Service("quests")
-        if svc and svc.Open then svc.Open(self.quest) end
-    end)
-    return m
-end
-
-local function Face(tex, display)
-    local fn = _G["SetPortraitTextureFromCreatureDisplayID"]
-    if fn and display and display > 0 and pcall(fn, tex, display) then return end
-    tex:SetTexture(SKULL)
-end
-
--- a boss killed in this run: the portrait greyed, a red cross over it
-local function Dead(pin, id, info)
-    pin.killed = ns.Kills.Killed(id, info.enc, pin.npc)
-    pin.face:SetDesaturated(pin.killed == true)
-    pin.dead:SetShown(pin.killed == true)
-    pin:SetAlpha(pin.killed and 0.75 or 1)
-end
-
-local function Fill(pin, id, npc, info, x, y)
-    pin.mapX, pin.mapY = x, y
-    pin.title, pin.npc, pin.rare, pin.mapId, pin.wing = info.name, npc, info.rare, id, info.id
-    local tour = ns.TourBar.Order(id)
-    pin.order = not info.rare and (tour or ns.BossOrder.Of(id))[npc] or nil
-    pin.leg = tour and pin.order
-    local size = info.rare and RARE or PIN
-    pin:SetSize(size, size)
-    pin.ring:SetSize(size + 3, size + 3)
-    pin.face:SetSize(size, size)
-    pin.dead:SetSize(size - 6, size - 6)
-    Face(pin.face, info.display)
-    Dead(pin, id, info)
-    T.Paint(pin.ring, info.rare and "textDim" or "accent")
-    pin.name:SetText(info.name)
-    T.Paint(pin.name, pin.killed and "textMuted" or "text")
-    pin.badge:SetShown(pin.order ~= nil)
-    pin.number:SetText(pin.order or "")
-    local appear = ns.BossAppear.Of(id, npc, info)
-    pin.appearText = appear and appear.text
-    pin.appear:SetShown(appear ~= nil)
-    if appear then pin.appear:SetTexture(ns.BossAppear.BADGE[appear.badge]) end
-    pin:Show()
-end
-
--- each wing's next living boss in the kill order: its number in gold
-local function Next(pins, shown)
-    local first = {}
-    for i = 1, shown do
-        local p = pins[i]
-        local w = p.wing or 0
-        if p.order and not p.killed and (not first[w] or p.order < first[w]) then first[w] = p.order end
-    end
-    for i = 1, shown do
-        local p = pins[i]
-        local next = p.order ~= nil and p.order == first[p.wing or 0]
-        T.Paint(p.badge, next and "accent" or "onAccent")
-        if p.leg and not next then  -- a run shown: the number on its leg's colour
-            T.Own(p.badge)
-            local r, g, b = ns.TourBar.Color(p.leg)
-            p.badge:SetVertexColor(r, g, b, 1)
-        end
-        T.Paint(p.number, next and "onAccent" or "text")
-    end
 end
 
 local Methods = {}
@@ -305,11 +76,11 @@ end
 
 function Methods:Show(id, map, level, onLevel)
     local used, links = 0, {}
-    if level > 0 then
+    if level > 0 and On("markLinks") then
         for _, link in ipairs(ns.levelLinks and ns.levelLinks[id] or map.links or {}) do  -- where the measured ways change level
             if link[1] == level then
                 used = used + 1
-                local m, target = self:Pool("links", LinkMark, used, 600), link[2]
+                local m, target = self:Pool("links", P.Link, used, 600), link[2]
                 local c = map.levels[target] or { 1, 1, 1 }
                 m.mapX, m.mapY = link[3], link[4]
                 m.disc:SetVertexColor(c[1], c[2], c[3], 1)
@@ -328,7 +99,7 @@ function Methods:Show(id, map, level, onLevel)
     end
 
     used = 0
-    for _, portal in ipairs(ns.Entrances.Of(id)) do
+    for _, portal in ipairs(On("markEntrances") and ns.Entrances.Of(id) or {}) do
         if level == 0 or portal[1] == level or portal[1] == 0 then
             used = used + 1
             local m = self:Portal(id, used)
@@ -345,7 +116,8 @@ function Methods:Show(id, map, level, onLevel)
     self:EndPortals(id, used)
     self:ShowDoors(id, function(d) if level == 0 or d[2] == level then return d[3], d[4] end end)
     ns.LockMarks.Show(self, id, function(d)
-        if level == 0 or ns.Doors.Level(id, d) == level then return d.x, d.y end
+        local at = ns.Doors.Level(id, d)
+        if On("markLocks") and (level == 0 or not at or at == level) then return d.x, d.y end
     end)
 
     local shown = 0
@@ -357,12 +129,10 @@ function Methods:Show(id, map, level, onLevel)
         if info and (level == 0 or not b.levels or #b.levels == 0 or Has(b.levels, level)) then
             shown = shown + 1
             self.pinned[b.npc] = true
-            Fill(self:Pool("pins", Pin, shown, 620), id, b.npc, info, b.x, b.y)
+            P.Fill(self:Pool("pins", P.Pin, shown, 620), id, b.npc, info, b.x, b.y)
         end
     end
-    for i = shown + 1, #self.pins do self.pins[i]:Hide() end
-    Next(self.pins, shown)
-    self:Spotlight(self.spotNpc)
+    self:EndPins(shown)
     self:ShowQuests(id, level, function(wx, wy)
         local a = map.w2p
         return a[1] * wx + a[2] * wy + a[3], a[4] * wx + a[5] * wy + a[6]
@@ -379,7 +149,7 @@ function Methods:ShowArt(id, floor)
         m:Hide()
     end
     local used = 0  -- the entrance, on the floor that draws its room (also where Blizzard drew none)
-    for _, p in ipairs(ns.Entrances.Of(id)) do
+    for _, p in ipairs(On("markEntrances") and ns.Entrances.Of(id) or {}) do
         local f, px, py = ns.Art.FromRooms(id, p[2], p[3], math.max(1, p[1]), p[4])
         if f == floor then
             used = used + 1
@@ -397,7 +167,8 @@ function Methods:ShowArt(id, floor)
         if f == floor then return x, y end
     end)
     ns.LockMarks.Show(self, id, function(d)
-        local f, x, y = ns.Art.FromRooms(id, d.x, d.y, ns.Doors.Level(id, d), d.z)
+        if not On("markLocks") then return nil end
+        local f, x, y = ns.Art.FromRooms(id, d.x, d.y, ns.Doors.Level(id, d) or 1, d.z)
         if f == floor then return x, y end
     end)
     local svc = Sendit.Service("dungeons")
@@ -408,7 +179,7 @@ function Methods:ShowArt(id, floor)
         if not info or placed[npc] then return end
         placed[npc] = true
         shown = shown + 1
-        Fill(self:Pool("pins", Pin, shown, 620), id, npc, info, px, py)
+        P.Fill(self:Pool("pins", P.Pin, shown, 620), id, npc, info, px, py)
     end
     for _, p in ipairs(ns.Art.Pins(id, floor)) do Put(p[1], p[2], p[3]) end
     local setElsewhere, drawn = {}, {}  -- a boss set onto another floor shows only there; the wings Blizzard drew
@@ -429,9 +200,7 @@ function Methods:ShowArt(id, floor)
             if f == floor then Put(b.npc, px, py) end
         end
     end
-    for i = shown + 1, #self.pins do self.pins[i]:Hide() end
-    Next(self.pins, shown)
-    self:Spotlight(self.spotNpc)
+    self:EndPins(shown)
     self:ShowQuests(id, floor, function(wx, wy) return ns.Art.At(id, floor, wx, wy) end, true)
     self.stale = true
     self.view:Apply()
@@ -482,7 +251,8 @@ function Methods:Layout()
             view:Place(p)
         end
     end
-    for _, p in ipairs(pins) do p.name:SetShown(not p.rare and not Near(pins, p.sx, p.sy, NAME_ROOM, p)) end
+    local names = On("markBossNames")
+    for _, p in ipairs(pins) do p.name:SetShown(names and not p.rare and not Near(pins, p.sx, p.sy, NAME_ROOM, p)) end
     local kept = {}
     for _, m in ipairs(self.links) do
         local show = m.wanted or false
@@ -503,7 +273,7 @@ end
 -- the entrance emblem i: an instance's, or a cave's exit (smaller, its own pool)
 function Methods:Portal(id, i)
     local cave = ns.Caves.Is(id)
-    return self:Pool(cave and "exits" or "portals", cave and ExitMark or PortalMark, i, 610)
+    return self:Pool(cave and "exits" or "portals", cave and P.Exit or P.Portal, i, 610)
 end
 
 function Methods:EndPortals(id, used)
@@ -521,7 +291,7 @@ function Methods:ShowDoors(id, place)
         local x, y = place(d)
         if x then
             shown = shown + 1
-            local m = self:Pool("doors", DoorMark, shown, 612)
+            local m = self:Pool("doors", P.Door, shown, 612)
             m.mapX, m.mapY = x, y
             m.cave, m.target, m.level, m.x, m.y = id, d[1], d[2], d[3], d[4]
             m.title = ns.Catalog.Name(d[1])
@@ -559,11 +329,22 @@ end
 
 function Methods:OnLevel(npc) return self.pinned[npc] or not self.mapped[npc] end
 
+-- the pins placed: the rest hidden, numbered; switched off (markBosses) all hidden - still counted as on the level
+function Methods:EndPins(shown)
+    for i = shown + 1, #self.pins do self.pins[i]:Hide() end
+    P.Number(self.pins, shown)
+    if not On("markBosses") then
+        for i = 1, shown do self.pins[i]:Hide() end
+    end
+    self:Spotlight(self.spotNpc)
+end
+
 -- the quests on the level / floor shown (0: all): a cave's (CaveQuests; place(wx, wy) -> x, y on this map | nil),
 -- an instance's (InstanceQuests: on the room map at their map pixels, on a drawn floor through Art.FromRooms)
 function Methods:ShowQuests(id, level, place, art)
     local shown = 0
     local function Put(q, x, y)
+        if q.kind ~= "goal" and QUEST_SWITCH[q.state] and not On(QUEST_SWITCH[q.state]) then return end
         if self.compact then  -- one mark for the quests at a spot: the first's look, the others in its tooltip
             for i = 1, shown do
                 local o = self.quests[i]
@@ -576,7 +357,7 @@ function Methods:ShowQuests(id, level, place, art)
             end
         end
         shown = shown + 1
-        local m = self:Pool("quests", QuestMark, shown, 625)
+        local m = self:Pool("quests", P.Quest, shown, 625)
         m.mapX, m.mapY, m.quest, m.state, m.title, m.mapId = x, y, q.id or q.quest, q.state, q.name, id
         m.goal, m.text, m.count = q.kind == "goal", q.text, q.count
         m.level, m.px, m.py, m.z, m.more = q.level, q.x, q.y, q.z, {}
@@ -591,7 +372,7 @@ function Methods:ShowQuests(id, level, place, art)
         local goal = q.kind == "goal"
         if goal then  -- a followed quest's goal: what to get there, the ring in the quest's colour
             local icon = q.item and (C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(q.item))
-            m.goalIcon:SetTexture(icon or (q.target == "monster" and SKULL) or "Interface\\GossipFrame\\ActiveQuestIcon")
+            m.goalIcon:SetTexture(icon or (q.target == "monster" and P.SKULL) or "Interface\\GossipFrame\\ActiveQuestIcon")
             T.Own(m.ring)
             m.ring:SetVertexColor(ns.TourBar.Color(q.colour or 1))
             m.icon:Hide()
@@ -620,6 +401,43 @@ function Methods:ShowQuests(id, level, place, art)
         end
     end
     for i = shown + 1, #self.quests do self.quests[i]:Hide() end
+    self:ApplyFound()
+end
+
+-- a quest just followed: its goals' marks glow and hop for FLASH seconds
+function Methods:Flash(quest)
+    for _, m in ipairs(self.quests) do
+        if m:IsShown() and m.quest == quest and m.goal then
+            m.flashBase = m.flashBase or m:GetFrameLevel()
+            m:SetFrameLevel(m.flashBase + RAISE)
+            m.glow:Show()
+            if T.Animated() then
+                m.glow.breathe:Play()
+                m.hop:Stop()
+                m.hop:Play()
+            end
+            C_Timer.After(FLASH, function()
+                m.glow.breathe:Stop()
+                m.glow:Hide()
+                if m.flashBase then m:SetFrameLevel(m.flashBase) end
+                m.flashBase = nil
+            end)
+        end
+    end
+end
+
+-- the run panel's search: what it found stays as it is, the other bosses and quests fade
+function Methods:Highlight(found)
+    self.found = found
+    self:ApplyFound()
+end
+
+function Methods:ApplyFound()
+    local f = self.found
+    for _, p in ipairs(self.pins) do
+        p:SetAlpha((p.baseAlpha or 1) * ((not f or f.bosses[p.npc]) and 1 or FADED))
+    end
+    for _, m in ipairs(self.quests) do m:SetAlpha((not f or f.quests[m.quest]) and 1 or FADED) end
 end
 
 function Marks.Create(view)

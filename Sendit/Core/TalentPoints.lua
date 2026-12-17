@@ -11,21 +11,9 @@ local _, ns = ...
 local TalentPoints = {}
 ns.TalentPoints = TalentPoints
 
-local isSecret = issecretvalue or function() return false end
-local function Safe(v)
-    if v == nil or isSecret(v) then return nil end
-    return v
-end
-local function Call(fn, ...)
-    if type(fn) ~= "function" then return nil end
-    local ok, v = pcall(fn, ...)
-    if not ok then return nil end
-    return Safe(v)
-end
-local function Number(v)
-    v = Safe(v)
-    return type(v) == "number" and v or 0
-end
+local Safe = ns.Safe.Plain
+local function Call(fn, ...) return Safe((ns.Safe.Call(fn, ...))) end
+local function Number(v) return ns.Safe.Plain(v, "number") or 0 end
 
 function TalentPoints.TreeID(configID)
     if not (configID and C_Traits and C_Traits.GetConfigInfo) then return nil end

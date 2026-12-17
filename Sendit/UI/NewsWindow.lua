@@ -24,7 +24,6 @@ local function Card(parent)
     c.icon = c:CreateTexture(nil, "ARTWORK")
     c.icon:SetSize(ICON, ICON)
     c.icon:SetPoint("TOPLEFT", 16, -14)
-    c.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
     local x = 16 + ICON + 14
     c.textWidth = WIDTH - 2 * PAD - x - 16
     c.title = T.Text(c, "heading", "text")
@@ -72,6 +71,8 @@ local function Fill(entries)
         cards[i] = c
         local title, text, how = ns.News.Text(entry)
         c.icon:SetTexture(entry.icon)
+        local own = type(entry.icon) == "string" and entry.icon:find("AddOns", 1, true)
+        c.icon:SetTexCoord(own and 0 or 0.08, own and 1 or 0.92, own and 0 or 0.08, own and 1 or 0.92)  -- game icons lose their frame
         c.title:SetText(title or "")
         c.body:SetText(text or "")
         c.howLabel:SetText(L.HOW:upper())

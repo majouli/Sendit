@@ -193,7 +193,7 @@ function W.Chevron(parent, color, dir)
 end
 
 -- W.ShowMenu(anchor, { { value, text } }, current, onSelect); current may be a function(value) -> lit (switches:
--- several lit at once). A click elsewhere, Escape or the anchor again closes it; the click elsewhere still
+-- several lit at once); { value, text, heading = true } is a group's caption. A click elsewhere, Escape or the anchor again closes it; the click elsewhere still
 -- reaches what lies there (GLOBAL_MOUSE_DOWN, no screen-wide catcher: the game world stays usable).
 local menu, menuAnchor
 
@@ -242,15 +242,24 @@ function W.ShowMenu(anchor, options, current, onSelect)
         end
         b.text:SetText(opt[2])
         width = math.max(width, b.text:GetStringWidth() + 44)
-        local on
-        if type(current) == "function" then on = current(opt[1]) == true else on = opt[1] == current end
-        b.dot:SetShown(on)
-        T.Paint(b.text, on and "accent" or "text")
-        b:SetScript("OnClick", function()
-            ClickSound()
-            HideMenu()
-            onSelect(opt[1])
-        end)
+        b:EnableMouse(not opt.heading)  -- a heading: a group's caption, not to click
+        b.text:ClearAllPoints()
+        b.text:SetPoint("LEFT", opt.heading and 10 or 22, 0)
+        if opt.heading then
+            b.dot:Hide()
+            T.Paint(b.text, "textMuted")
+            b:SetScript("OnClick", nil)
+        else
+            local on
+            if type(current) == "function" then on = current(opt[1]) == true else on = opt[1] == current end
+            b.dot:SetShown(on)
+            T.Paint(b.text, on and "accent" or "text")
+            b:SetScript("OnClick", function()
+                ClickSound()
+                HideMenu()
+                onSelect(opt[1])
+            end)
+        end
         b:Show()
     end
     for i = #options + 1, #menu.items do menu.items[i]:Hide() end

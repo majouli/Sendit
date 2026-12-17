@@ -1,10 +1,9 @@
 --[[
   RunPanel: the panel beside the map window for the instance shown - this run (time, gold, experience,
-  bosses down; RunStats), below it parts that fold (account: db.runOpen) in one scrolling list: the run picked
-  as boss cards (RunRoute; only where runs exist), the instance's quests from the "quests" service - to turn in, in
-  the log (with their objectives), can be taken (with what to do in short), not yet (level or an earlier quest), each
-  with the game's quest sign, one in the log with a spyglass that follows its goals on the map (QuestTrack); under a heading the log's quests only an item from here makes part of; a row opens the quest in Sendit
-  Quests, a right click pins its giver - and its loot (RunLoot). The boss panel lies over it while a boss is shown. A tab on its outer edge folds the
+  bosses down; RunStats), a search field (RunSearch: the parts show only what matches, the ones without a hit fold, the
+  map fades the bosses and quests not found; Enter: the way to the first boss found, Escape clears), below it parts that fold (account: db.runOpen) in one scrolling list: the run picked
+  as boss cards (RunRoute; only where runs exist), the instance's quests from the "quests" service as rows (RunQuests) -
+  under a heading the log's quests only an item from here makes part of - and its loot (RunLoot). The boss panel lies over it while a boss is shown. A tab on its outer edge folds the
   whole panel away and back (account: db.runShown).
   RunPanel.Create(window) -> panel;  panel:ShowFor(id);  panel:Place();  panel:OnlyBosses(keep(npc) | nil) the
   bosses whose loot is listed (the level shown)
@@ -15,15 +14,8 @@ local L = ns.L
 local RunPanel = {}
 ns.RunPanel = RunPanel
 
-local WIDTH, PAD, ROW, LINE, HEAD, GUTTER = 290, 14, 22, 15, 26, 12  -- GUTTER: room for the scroll bar
-local CHECK = "Interface\\RaidFrame\\ReadyCheck-Ready"
-local SIGN, EXTRA_HEAD, FOLLOW = 18, 20, 16  -- a quest row's sign (QuestLook); the heading over the log's other quests; the spyglass
-local SPYGLASS = "Interface\\Icons\\INV_Misc_Spyglass_03"
-local STATE = {  -- the label's colour role, the label
-    ready = { "success", "questReady" }, active = { "warning", "questActive" },
-    open = { "accent", "questOpen" }, later = { "textMuted", "questLater" },
-    done = { "success", "questDone" },
-}
+local WIDTH, PAD, HEAD, GUTTER = 290, 14, 26, 12  -- GUTTER: room for the scroll bar
+local EXTRA_HEAD = 20  -- the heading over the log's other quests
 
 local function Clock(seconds)
     local h, m, s = math.floor(seconds / 3600), math.floor(seconds / 60) % 60, seconds % 60
@@ -60,85 +52,6 @@ local function Tile(parent)
     return t
 end
 
-local function QuestRow(parent)
-    local r = CreateFrame("Button", nil, parent)
-    r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-    r.hover = T.Fill(r, "hover", "BACKGROUND")
-    r.hover:SetAllPoints()
-    r.hover:Hide()
-    r.mark = r:CreateTexture(nil, "ARTWORK")  -- the game's quest sign (QuestLook)
-    r.mark:SetSize(SIGN, SIGN)
-    r.mark:SetPoint("TOPLEFT", 1, -1)
-    r.check = r:CreateTexture(nil, "OVERLAY")  -- turned in
-    r.check:SetSize(14, 14)
-    r.check:SetPoint("CENTER", r.mark)
-    r.check:SetTexture(CHECK)
-    r.name = T.Text(r, "label", "text")
-    r.name:SetPoint("TOPLEFT", r.mark, "TOPRIGHT", 7, 0)
-    r.name:SetPoint("RIGHT", -30, 0)
-    r.sub = T.Text(r, "small", "textMuted")  -- under the name (made after it): the chain's step, the level it waits for
-    r.sub:SetPoint("TOPLEFT", r.name, "BOTTOMLEFT", 0, -2)
-    r.sub:SetPoint("RIGHT", -4, 0)
-    r.sub:SetJustifyH("LEFT")
-    r.level = T.Text(r, "small", "textMuted")
-    r.level:SetPoint("TOPRIGHT", -4, -3)
-    r.follow = CreateFrame("Button", nil, r)  -- a quest in the log: follow its goals on the map (QuestTrack)
-    r.follow:SetSize(FOLLOW, FOLLOW)
-    r.follow:SetPoint("TOPRIGHT", -26, -1)
-    r.follow.icon = r.follow:CreateTexture(nil, "ARTWORK")
-    r.follow.icon:SetAllPoints()
-    r.follow.icon:SetTexture(SPYGLASS)
-    r.follow:SetScript("OnClick", function(self)
-        ns.QuestTrack.Toggle(self:GetParent().quest.id)
-        self:GetParent():PaintFollow()
-    end)
-    r.follow:SetScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:SetText(ns.QuestTrack.Is(self:GetParent().quest.id) and L.questUnfollow or L.questFollow, T.Color("text"))
-        GameTooltip:Show()
-    end)
-    r.follow:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    function r:PaintFollow()
-        local on = ns.QuestTrack.Is(self.quest.id)
-        self.follow.icon:SetDesaturated(not on)
-        self.follow:SetAlpha(on and 1 or 0.45)
-    end
-    r.lines = {}
-    r:SetScript("OnEnter", function(self)
-        self.hover:Show()
-        local q = self.quest
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:SetText(q.name, T.Color("text"))
-        local cr, cg, cb = T.Color("textDim")
-        GameTooltip:AddLine(L[STATE[q.state][2]], T.Color(STATE[q.state][1]))
-        GameTooltip:AddLine(L.questLevel:format(q.level), cr, cg, cb)
-        if q.steps then GameTooltip:AddLine(L.questStep:format(q.step, q.steps), cr, cg, cb) end
-        if q.why == "level" then GameTooltip:AddLine(L.questFrom:format(q.minLevel), T.Color("warning")) end
-        if q.why == "quest" then GameTooltip:AddLine(L.questNeedsQuest, T.Color("warning")) end
-        if q.goal then GameTooltip:AddLine(q.goal, 1, 1, 1, true) end
-        if q.extra then GameTooltip:AddLine(L.questExtraTip, cr, cg, cb, true) end
-        GameTooltip:AddLine(L.questTip, cr, cg, cb)
-        if q.state == "open" or q.state == "later" then GameTooltip:AddLine(L.questPinTip, cr, cg, cb) end
-        GameTooltip:Show()
-    end)
-    r:SetScript("OnLeave", function(self)
-        self.hover:Hide()
-        GameTooltip:Hide()
-    end)
-    r:SetScript("OnClick", function(self, button)
-        local svc = Sendit.Service("quests")
-        if not svc then return end
-        if button == "RightButton" then
-            local note = svc.PinGiver and svc.PinGiver(self.quest.id)
-            local errors = _G["UIErrorsFrame"]
-            if type(note) == "string" and errors then pcall(errors.AddMessage, errors, note, 1, 0.82, 0) end
-        elseif svc.Open then
-            svc.Open(self.quest.id)
-        end
-    end)
-    return r
-end
-
 -- a part's header: chevron, title, count; a click folds the part
 local function Section(panel, key)
     local h = CreateFrame("Button", nil, panel.list.content)
@@ -171,6 +84,13 @@ function Methods:Open()
     db.runOpen = db.runOpen or { quests = true, loot = true }
     if db.runOpen.route == nil then db.runOpen.route = true end
     return db.runOpen
+end
+
+-- the parts open now: while searching, the ones with hits open and the others closed (the choice kept for after)
+function Methods:Unfolded()
+    local open = self:Open()
+    if not self.match then return open end
+    return { route = open.route, quests = (self.questCount or 0) > 0, loot = self.loot:Count() > 0 }
 end
 
 function Methods:Wanted() return ns.module.db.runShown ~= false and not ns.Caves.Is(self.id) end
@@ -231,39 +151,14 @@ end
 function Methods:PaintQuests()
     local svc = Sendit.Service("quests")
     local list = svc and svc.ForInstance and self.id and svc.ForInstance(self.id)
-    local content = self.list.content
-    for i, q in ipairs(list or {}) do
-        local r = self.rows[i] or QuestRow(content)
-        self.rows[i] = r
-        r.quest = q
-        local done = q.state == "done"
-        ns.QuestLook.Paint(r.mark, q.state)
-        r.follow:SetShown(q.state == "active")
-        if q.state == "active" then r:PaintFollow() end
-        r.name:SetPoint("RIGHT", q.state == "active" and -(30 + FOLLOW + 4) or -30, 0)
-        r.check:SetShown(done)
-        r.name:SetText(q.name)
-        T.Paint(r.name, (q.state == "later" or done) and "textMuted" or "text")
-        r.level:SetText(q.level)
-        local parts = {}
-        if q.steps then parts[#parts + 1] = L.questStep:format(q.step, q.steps) end
-        if q.why == "level" then parts[#parts + 1] = L.questFrom:format(q.minLevel) end
-        r.sub:SetText(table.concat(parts, "  ·  "))
-        r.sub:SetShown(#parts > 0)
-        local below = #parts > 0 and LINE or 0
-        local lines = q.progress or (q.goal and { q.goal }) or {}
-        for j, text in ipairs(lines) do
-            local fs = r.lines[j] or T.Text(r, "small", "textDim")
-            r.lines[j] = fs
-            fs:SetPoint("TOPLEFT", r.name, "BOTTOMLEFT", 0, -3 - below - (j - 1) * LINE)
-            fs:SetPoint("RIGHT", -4, 0)
-            fs:SetText(text)
-            fs:Show()
+    if list and self.match then  -- the search: by name, what to do and the log's lines
+        local found = {}
+        for _, q in ipairs(list) do
+            if self.match(q.name, q.goal, table.concat(q.progress or {}, "\n")) then found[#found + 1] = q end
         end
-        for j = #lines + 1, #r.lines do r.lines[j]:Hide() end
-        r:SetHeight(ROW + below + #lines * LINE)
+        list = found
     end
-    for i = #(list or {}) + 1, #self.rows do self.rows[i]:Hide() end
+    ns.RunQuests.Fill(self.rows, list or {}, self.list.content)
     self.questCount = list and #list or 0
     local finished = 0
     for _, q in ipairs(list or {}) do if q.state == "done" then finished = finished + 1 end end
@@ -277,7 +172,48 @@ function Methods:PaintLoot() self.loot:Fill(self.id) end  -- counted as its slic
 function Methods:CountLoot()
     local n = self.loot:Count()
     self.lootHead.count:SetText(n > 0 and n or "")
+    if self.match then self:PaintFound() end
     self:Layout()
+end
+
+-- the search: every part filtered by it, the map fading what it did not find
+function Methods:Search(text)
+    self.match = ns.RunSearch.Matcher(text)
+    self.route.match = self.match
+    self.loot:Match(self.match)
+    self.list:SetVerticalScroll(0)
+    self:PaintQuests()
+    self:CountLoot()
+    if not self.match then ns.Window.Highlight(nil) end
+end
+
+-- the map fades what was not found; first: the first boss found in the kill order (the map shows its level)
+function Methods:PaintFound()
+    local bosses, quests = self.loot:Hits(), {}
+    local first
+    for _, g in ipairs(self.loot:Order()) do
+        local group = self.loot.groups[g]
+        if not first and group and not group.anywhere and bosses[group.npc] then first = group.npc end
+    end
+    for _, b in ipairs(self.id and ns.Spots.Of(self.id, "boss") or {}) do  -- a boss without loot: by its name
+        local info = ns.BossLine.Info(b.npc)
+        if info and self.match(info.name) then
+            bosses[b.npc] = true
+            first = first or b.npc
+        end
+    end
+    for i = 1, self.questCount or 0 do quests[self.rows[i].quest.id] = true end
+    ns.Window.Highlight({ bosses = bosses, quests = quests, first = first })
+end
+
+-- Enter in the search: the way to the first boss found (in the kill order)
+function Methods:SearchGo()
+    if not self.match or not self.id then return end
+    local hits = self.loot:Hits()
+    for _, g in ipairs(self.loot:Order()) do
+        local group = self.loot.groups[g]
+        if group and not group.anywhere and hits[group.npc] then return ns.Nav.ToBoss(self.id, group.npc) end
+    end
 end
 
 function Methods:OnlyBosses(keep)
@@ -287,7 +223,7 @@ end
 
 -- the parts one under the other, folded ones as their header only
 function Methods:Layout()
-    local open, content = self:Open(), self.list.content
+    local open, content = self:Unfolded(), self.list.content
     local width = math.max(1, content:GetWidth())
     local y = 0
     local function Head(h)
@@ -355,6 +291,7 @@ function Methods:PaintRoute()
 end
 
 function Methods:ShowFor(id)
+    if self.id ~= id and self.search:GetText() ~= "" then self.search:SetText("") end  -- another instance: no search
     self.id = id
     self.list:SetVerticalScroll(0)
     self.route:ShowFor(id)
@@ -433,8 +370,25 @@ function RunPanel.Create(window)
     rule:SetHeight(1)
     rule:SetPoint("TOPLEFT", tiles[1], "BOTTOMLEFT", 0, -16)
     rule:SetPoint("RIGHT", -PAD, 0)
+    panel.search = W.Search(panel, L.runSearch, function(text) panel:Search(text) end)
+    panel.search:SetPoint("TOPLEFT", rule, "BOTTOMLEFT", 0, -8)
+    panel.search:SetPoint("RIGHT", -PAD, 0)
+    panel.search:SetScript("OnEscapePressed", function(self)
+        if self:GetText() ~= "" then self:SetText("") else self:ClearFocus() end
+    end)
+    panel.search:SetScript("OnEnterPressed", function(self)
+        panel:SearchGo()
+        self:ClearFocus()
+    end)
+    panel.search:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+        GameTooltip:SetText(L.runSearch, T.Color("text"))
+        GameTooltip:AddLine(L.runSearchTip, nil, nil, nil, true)
+        GameTooltip:Show()
+    end)
+    panel.search:SetScript("OnLeave", function() GameTooltip:Hide() end)
     panel.list = W.ScrollArea(panel)
-    panel.list:SetPoint("TOPLEFT", rule, "BOTTOMLEFT", 0, -8)
+    panel.list:SetPoint("TOPLEFT", panel.search, "BOTTOMLEFT", 0, -8)
     panel.list:SetPoint("BOTTOMRIGHT", -PAD + 4, PAD)
     panel.questHead = Section(panel, "quests")
     panel.lootHead = Section(panel, "loot")
@@ -448,6 +402,15 @@ function RunPanel.Create(window)
     panel.noLoot = T.Text(panel.list.content, "note", "textMuted")
     panel.loot = ns.RunLoot.Create(panel.list.content)
     panel.loot.onGrow = function() panel:CountLoot() end
+    local itemsDue  -- items the search asked the client for: filtered again once they came, at most every 0.3 s
+    ns.RunSearch.OnItem(function()
+        if itemsDue or not panel.match then return end
+        itemsDue = true
+        C_Timer.After(0.3, function()
+            itemsDue = nil
+            if panel.match and panel:IsShown() then panel:CountLoot() end
+        end)
+    end)
     -- the loot rows follow the width, a frame later (never inside the client's layout pass: see W.ScrollArea)
     local due
     panel.list:HookScript("OnSizeChanged", function()

@@ -8,7 +8,7 @@
     it is dead.
   Doors.Cut(grid, id, door) -> { [layer] = true }  the doorway: from the door's floor along the door's line (its turn, or
     across it, whichever meets the walls sooner - a door spans the narrow way) to the walls, CUT cells thick
-  Doors.Level(id, door) -> the level of the door's floor (its map's walk floors; 1 while they are not there)
+  Doors.Level(id, door) -> the level of the door's floor (its map's walk floors) | nil while they are not ready (Route.Ready)
   Doors.Blocked(id, grid) -> { [layer] = true } | nil  every shut door's doorway (nil: none)
   Doors.OnWay(id, grid, way) -> { door, ... }  the shut doors a way walks through
 ]]
@@ -130,10 +130,10 @@ end
 
 function Doors.Level(id, door)
     if door.level then return door.level end
-    local g = ns.Route.Grid(id)
+    local g = ns.Route.Ready(id)
     local n = g and ns.Route.Near(g, 0, door.x, door.y, door.z)
     if n then door.level = g.level[n] end
-    return door.level or 1
+    return door.level
 end
 
 function Doors.Blocked(id, g)

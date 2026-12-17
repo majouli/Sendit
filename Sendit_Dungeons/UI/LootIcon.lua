@@ -91,10 +91,14 @@ function Icon.Create(parent)
         self.icon:SetTexture(icon or "Interface\\Icons\\INV_Misc_QuestionMark")
         self.icon:SetVertexColor(1, 1, 1, icon and 1 or 0.35)
         self.icon:SetDesaturated(ns.Missing.Is(itemID))
-        local colors = _G["ITEM_QUALITY_COLORS"]
-        local c = quality and colors and colors[quality]
         for _, edge in ipairs(self.edges) do
-            if c then edge:SetVertexColor(c.r, c.g, c.b, 0.9) else T.Paint(edge, "border") end
+            if quality then
+                local r, g, b = Sendit.ItemQuality.Color(quality)
+                T.Own(edge)
+                edge:SetVertexColor(r, g, b, 0.9)
+            else
+                T.Paint(edge, "border")
+            end
         end
         local upgrade = ns.Boost.Item(itemID) ~= nil or ns.Sets.On() and ns.Sets.Hit(itemID)
         self.glow:SetShown(upgrade)

@@ -28,8 +28,7 @@ local READ, BUDGET, STEP, SETTLE, TIMEOUT = 400, 4, 0.03, 1.0, 60  -- BUDGET: ms
 local REQUESTS, QUIET, ITEMS_MAX, LOOK = 20, 8, 90, 0.5
 local Clock = debugprofilestop or function() return 0 end
 local COOLDOWN = 15 * 60
-local isSecret = issecretvalue or function() return false end
-local function Plain(v) return v ~= nil and not isSecret(v) end
+local Plain = Sendit.Safe.IsPlain
 
 local state = { phase = "idle", done = 0, total = 0, auctions = 0, candidates = {} }
 local generation, onChange, byKey, me = 0, nil, {}, nil

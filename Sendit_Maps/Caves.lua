@@ -68,7 +68,7 @@ for i, c in ipairs(ns.caveMinimap or {}) do
     if c[7] then ns.maps[-(MINIMAP + i)] = MinimapMap(c, floor) end
 end
 
-local function Plain(v) return v ~= nil and not (issecretvalue and issecretvalue(v)) end
+local Plain = Sendit.Safe.IsPlain
 
 function Caves.Is(id) return type(id) == "number" and id < 0 and ns.art[id] ~= nil and ns.art[id].cave ~= nil end
 

@@ -1,34 +1,19 @@
 --[[
   Safe: in chat lockdown texts and senders are secret - they may be stored and passed to widgets, but
-  not compared, measured, concatenated or gsub'd. Every transform asks Safe first.
+  not compared, measured, concatenated or gsub'd. Every transform asks Safe first. Built on the core's Sendit.Safe;
+  Call here gives one value and lets a secret through (a secret text may still be shown) - a flag read from the
+  client is tested through Bool.
 ]]
 local _, ns = ...
 
 local Safe = {}
 ns.Safe = Safe
 
-local issecret = _G["issecretvalue"]
-
-function Safe.IsSecret(v)
-    return issecret ~= nil and issecret(v) == true
-end
-
-function Safe.Str(v)
-    if type(v) ~= "string" or Safe.IsSecret(v) then return nil end
-    return v
-end
-
-function Safe.Num(v)
-    if type(v) ~= "number" or Safe.IsSecret(v) then return nil end
-    return v
-end
-
-function Safe.Call(fn, ...)
-    if type(fn) ~= "function" then return nil end
-    local ok, r = pcall(fn, ...)
-    if ok then return r end
-    return nil
-end
+local Core = Sendit.Safe
+Safe.IsSecret, Safe.Bool = Core.IsSecret, Core.Bool
+function Safe.Str(v) return Core.Plain(v, "string") end
+function Safe.Num(v) return Core.Plain(v, "number") end
+function Safe.Call(fn, ...) return (Core.Call(fn, ...)) end
 
 -- true while sending chat from addon code would be refused
 function Safe.InLockdown()

@@ -49,7 +49,7 @@ local floored = {}  -- [id] = the data's points on the level of the floor at the
 
 local function OnFloor(id, list)
     if floored[id] then return floored[id] end
-    local g = list[1] and list[1][4] and ns.Walks.Settled() and ns.Route.Grid(id)
+    local g = list[1] and list[1][4] and ns.Walks.Settled() and ns.Route.Ready(id)
     if not g then return list end
     local out = {}
     for i, p in ipairs(list) do

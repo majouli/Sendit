@@ -3,7 +3,35 @@
 ]]
 Sendit:AddNews({
     {
-        version = "1.13.0", icon = "Interface\\Icons\\INV_Chest_Plate06",
+        version = "1.14.0", icon = "Interface\\AddOns\\Sendit\\Media\\Icon",
+        enUS = {
+            "System: a task manager for your addons",
+            "See which addon eats your frame rate and memory right now, which ones caused a stutter and in which boss fight. The addon scanner shows what every addon does in your game - tooltips, auction house, chat, events - and lets you switch single parts off, like the lines one addon writes into your tooltips.",
+            "/sendit system, or System in the Sendit window.",
+        },
+        deDE = {
+            "System: ein Task-Manager für deine Addons",
+            "Sieh, welches Addon gerade Bildrate und Speicher frisst, welche geruckelt haben und in welchem Bosskampf. Der Addon-Scanner zeigt, was jedes Addon in deinem Spiel tut - Tooltips, Auktionshaus, Chat, Ereignisse - und schaltet einzelne Teile ab, etwa die Zeilen, die ein Addon in deine Tooltips schreibt.",
+            "/sendit system oder System im Sendit-Fenster.",
+        },
+        frFR = {
+            "Système : un gestionnaire des tâches pour vos addons",
+            "Voyez quel addon dévore vos images par seconde et votre mémoire, lesquels ont fait saccader le jeu et pendant quel combat de boss. Le scanner d'addons montre ce que fait chaque addon dans votre jeu - infobulles, hôtel des ventes, discussion, événements - et coupe des parties une à une, comme les lignes qu'un addon ajoute à vos infobulles.",
+            "/sendit system, ou Système dans la fenêtre Sendit.",
+        },
+        esES = {
+            "Sistema: un administrador de tareas para tus addons",
+            "Mira qué addon se come tus fotogramas y tu memoria ahora mismo, cuáles provocaron tirones y en qué combate de jefe. El escáner de addons muestra lo que hace cada addon en tu juego - descripciones, casa de subastas, chat, eventos - y apaga partes sueltas, como las líneas que un addon escribe en tus descripciones.",
+            "/sendit system, o Sistema en la ventana de Sendit.",
+        },
+        ruRU = {
+            "Система: диспетчер задач для ваших аддонов",
+            "Смотрите, какой аддон прямо сейчас съедает частоту кадров и память, какие вызывали подтормаживания и в каком бою с боссом. Сканер аддонов показывает, что каждый аддон делает в игре - подсказки, аукцион, чат, события - и отключает отдельные части, например строки, которые аддон добавляет в ваши подсказки.",
+            "/sendit system или «Система» в окне Sendit.",
+        },
+    },
+    {
+        version = "1.13.0", icon = "Interface\\AddOns\\Sendit\\Media\\Icon",
         enUS = {
             "Gear boost: armour type and sets",
             "The gear boost of Quests and Dungeons filters by armour type (cloth, leather, mail, plate). Dungeons: a set filter with a tier menu (T0, T0.5, T1, T2, T3) - set pieces lead and glow, hits counted per dungeon and boss.",
@@ -31,7 +59,7 @@ Sendit:AddNews({
         },
     },
     {
-        version = "1.11.0", icon = "Interface\\Icons\\INV_Scroll_03",
+        version = "1.11.0", icon = "Interface\\AddOns\\Sendit\\Media\\Icon",
         enUS = {
             "Debug mode",
             "The switch on the Errors page now also records what the modules measure (a few lines and values each) - send your SavedVariables along with a bug report and we see what went on.",
@@ -59,7 +87,7 @@ Sendit:AddNews({
         },
     },
     {
-        version = "1.7.0", icon = "Interface\\Icons\\INV_Scroll_03",
+        version = "1.7.0", icon = "Interface\\AddOns\\Sendit\\Media\\Icon",
         enUS = {
             "Your news only",
             "This window now shows only what is new in the Sendit addons you have installed - and everything you missed since your last update, under each version.",
@@ -87,7 +115,7 @@ Sendit:AddNews({
         },
     },
     {
-        version = "1.5.0", icon = "Interface\\Icons\\INV_Misc_Note_01",
+        version = "1.5.0", icon = "Interface\\AddOns\\Sendit\\Media\\Icon",
         enUS = {
             "Thanks",
             "A new page for the people in Sendit: Santiago Reyes for his maps, Adam the Elite Rogue for tests and ideas, and the WoW community.",

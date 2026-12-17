@@ -30,7 +30,7 @@ local NEAR = 2      -- cells: closer to the last cell explained is never a start
 local cave, grid, w2p, held, cell, level, height
 local astray = 0
 
-local function Plain(v) return type(v) == "number" and not (issecretvalue and issecretvalue(v)) end
+local Plain = Sendit.Safe.IsNumber
 
 -- one more read no candidate explains, at cell c, r: true while it is still taken for an edge
 local function Astray(c, r)

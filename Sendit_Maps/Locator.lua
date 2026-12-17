@@ -81,13 +81,9 @@ local fixFns = {}
 
 function Locator.OnFix(fn) fixFns[#fixFns + 1] = fn end
 
-local function Plain(v) return type(v) == "number" and not (issecretvalue and issecretvalue(v)) end
+local Plain = Sendit.Safe.IsNumber
 
-local function Call(fn, ...)
-    if type(fn) ~= "function" then return nil end
-    local ok, a, b = pcall(fn, ...)
-    if ok then return a, b end
-end
+local Call = Sendit.Safe.Call
 
 local function Debug(...) if ns.Debug then ns.Debug(...) end end
 local function Wrap(a) return (a + math.pi) % (2 * math.pi) - math.pi end

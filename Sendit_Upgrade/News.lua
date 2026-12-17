@@ -3,7 +3,7 @@
 ]]
 Sendit:AddNews({
     {
-        version = "1.13.0", icon = "Interface\\Icons\\INV_Misc_Coin_02",
+        version = "1.13.0", icon = "Interface\\AddOns\\Sendit_Upgrade\\Media\\Icon",
         enUS = {
             "Best-in-slot places",
             "The item tooltip shows an item's best-in-slot place at level 60 for each spec, also for Forever's raids (Onyxia, Hyjal Summit, The Barrow Deeps).",
@@ -31,7 +31,7 @@ Sendit:AddNews({
         },
     },
     {
-        version = "1.11.0", icon = "Interface\\Icons\\INV_Misc_Coin_02",
+        version = "1.11.0", icon = "Interface\\AddOns\\Sendit_Upgrade\\Media\\Icon",
         enUS = {
             "Hit counting in groups",
             "The hit measure counts your hits in a group again (every hit in a group was skipped). The measure window shows how many hits were left out and why.",
@@ -59,7 +59,7 @@ Sendit:AddNews({
         },
     },
     {
-        version = "1.10.0", icon = "Interface\\Icons\\INV_Misc_Coin_02",
+        version = "1.10.0", icon = "Interface\\AddOns\\Sendit_Upgrade\\Media\\Icon",
         enUS = {
             "Upgrade scan: your best set",
             "A second view in the upgrade scan puts together the best whole set from the auctions shown and your bags - every slot chosen together, with a budget if you like. Each changed slot shows its share of the gain, and one click equips what you already own.",

@@ -23,14 +23,7 @@ local LOOT_ITEM = 1 -- Enum.LootSlotType.Item
 local looted = {}   -- corpse GUIDs counted this session
 local lastEncounter, lastEncounterAt
 
-local function Plain(v) return v ~= nil and not (issecretvalue and issecretvalue(v)) end
-
-local function Call(fn, ...)
-    if type(fn) ~= "function" then return nil end
-    local ok, a, b, c, d, e, f, g, h = pcall(fn, ...)
-    if not ok then return nil end
-    return a, b, c, d, e, f, g, h
-end
+local Plain, Call = Sendit.Safe.IsPlain, Sendit.Safe.Call
 
 local function Store()
     SenditDungeonsSeen = type(SenditDungeonsSeen) == "table" and SenditDungeonsSeen or {}

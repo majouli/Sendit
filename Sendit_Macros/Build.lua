@@ -12,13 +12,11 @@ ns.Build = Build
 
 local NAME_MAX = 16
 local QUESTION = 134400
-local isSecret = issecretvalue or function() return false end
 local legacyKnown, legacyPet = "IsPlayerSpell", "IsSpellKnown"
 
 local function Call(fn, ...)
-    if not fn then return nil end
-    local ok, a, b = pcall(fn, ...)
-    if not ok or isSecret(a) then return nil end
+    local a, b = Sendit.Safe.Call(fn, ...)
+    if Sendit.Safe.IsSecret(a) then return nil end
     return a, b
 end
 

@@ -261,7 +261,7 @@ function Messenger.Show()
 end
 
 -- focus = the user asked for it: restore, read, cursor in the input
-function Messenger.Open(conv, focus)
+local function Open(conv, focus)
     if not conv then return end
     if not frame then Build() end
     List.SetView(List.ViewOf(conv))
@@ -271,6 +271,8 @@ function Messenger.Open(conv, focus)
     if focus then ns.Conversation.Activate() end
     Messenger.Refresh()
 end
+
+function Messenger.Open(conv, focus) return ns.Perf.Time("messenger open", Open, conv, focus) end
 
 -- closing counts as read for the conversation shown
 function Messenger.Close()

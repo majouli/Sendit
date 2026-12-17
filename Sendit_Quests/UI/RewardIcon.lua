@@ -23,10 +23,14 @@ function Icon.Info(itemID)
 end
 
 local function Quality(edges, quality)
-    local colors = _G["ITEM_QUALITY_COLORS"]
-    local c = quality and colors and colors[quality]
     for _, edge in ipairs(edges) do
-        if c then edge:SetVertexColor(c.r, c.g, c.b, 0.9) else T.Paint(edge, "border") end
+        if quality then
+            local r, g, b = Sendit.ItemQuality.Color(quality)
+            T.Own(edge)
+            edge:SetVertexColor(r, g, b, 0.9)
+        else
+            T.Paint(edge, "border")
+        end
     end
 end
 
