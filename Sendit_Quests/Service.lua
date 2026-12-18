@@ -173,10 +173,37 @@ local function Chains(ids)
     return chains
 end
 
+-- an instance's own areas: its own, and an outside area most of whose quests have their goals mostly in it (the
+-- Sunken Temple's, Zul'Farrak's in Tanaris) - small and no instance itself: not a capital with many such quests,
+-- not another raid
+local ownAreas = {}
+local OWN_SHARE = 0.3  -- the Sunken Temple area: 3 of its 9 quests; the Plaguelands: a few of over a hundred
+local MAX_AREA = 40     -- quests: an area before a dungeon's door is small (a capital has over a hundred)
+local function OwnAreas(key)
+    if ownAreas[key] then return ownAreas[key] end
+    local own, linked, total = { [key] = true }, {}, {}
+    for id in pairs(ns.quests) do
+        local area = DB.GroupKey(id)
+        total[area] = (total[area] or 0) + 1
+        local links = ns.questInstances and ns.questInstances[id]
+        if links and links[1] == key then linked[area] = (linked[area] or 0) + 1 end
+    end
+    local instances = {}
+    for _, a in pairs(ns.instanceAreas or {}) do instances["area:" .. a] = true end
+    for area, n in pairs(linked) do  -- a small area before the door, itself no instance (not a capital, not another raid)
+        if area:find("^area:") and not instances[area] and total[area] <= MAX_AREA and n / total[area] >= OWN_SHARE then
+            own[area] = true
+        end
+    end
+    ownAreas[key] = own
+    return own
+end
+
 local function ForInstance(mapID)
     local area = ns.instanceAreas and ns.instanceAreas[mapID]
     if not area then return nil end
     local key, side = "area:" .. area, Faction()
+    local own = OwnAreas(key)
     local level = ns.Read(UnitLevel, "player")
     level = type(level) == "number" and level or 0
     local ids = {}
@@ -189,7 +216,9 @@ local function ForInstance(mapID)
     local out = {}
     for _, chain in ipairs(Chains(ids)) do
         local shown, step, here = nil, nil, false
-        for _, id in ipairs(chain) do here = here or DB.GroupKey(id) == key end  -- the instance's own (its area)
+        for _, id in ipairs(chain) do  -- the instance's own: given there, or in its own area outside (OwnAreas)
+            here = here or own[DB.GroupKey(id)] == true
+        end
         for k, id in ipairs(chain) do  -- the step to do now: the first not turned in, else the last
             shown, step = Entry(id, ns.quests[id], level), k
             if shown.state ~= "done" then break end

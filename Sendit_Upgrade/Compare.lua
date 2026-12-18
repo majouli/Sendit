@@ -1,6 +1,6 @@
 --[[
   Compare: rates an item by equipping it virtually and recomputing the character for the spec.
-  Compare.Evaluate(link) -> result | nil
+  Compare.Evaluate(link[, specKey, lean]) -> result | nil   lean: no breakdown (a scanner's rating: the same pct)
     status "ok" | "equipped" | "unusable" | "noCompare" | "loading" | "unsupported" | "nodata"
     primary / secondary = { label, unit, pct, abs } - pct = change of the whole character;
     primary.slotPct = gain against what the worn item itself is worth (nil: empty slot / adds nothing)
@@ -172,8 +172,20 @@ local function Breakdown(ctx, delta, weapon)
     return out
 end
 
-local function RateInSlot(ctx, item, slot)
-    local now = { primary = ctx.spec.primary.fn(ctx.s), secondary = ctx.spec.secondary.fn(ctx.s) }
+-- both metrics of the unchanged character, once per context and spec
+local function Now(ctx)
+    local nows = ctx.nows
+    if not nows then nows = {}; ctx.nows = nows end
+    local v = nows[ctx.specKey]
+    if not v then
+        v = { primary = ctx.spec.primary.fn(ctx.s), secondary = ctx.spec.secondary.fn(ctx.s) }
+        nows[ctx.specKey] = v
+    end
+    return v
+end
+
+local function RateInSlot(ctx, item, slot, lean)
+    local now = Now(ctx)
     local new, delta, weapon = Metrics(ctx, item, slot)
     if not new then return nil end
     local primary = Change(ctx.spec.primary, now.primary, new.primary)
@@ -186,7 +198,7 @@ local function RateInSlot(ctx, item, slot)
         slot = slot, metrics = new,
         primary = primary,
         secondary = Change(ctx.spec.secondary, now.secondary, new.secondary),
-        breakdown = Breakdown(ctx, delta, weapon),
+        breakdown = not lean and Breakdown(ctx, delta, weapon) or nil,
     }
 end
 
@@ -260,13 +272,13 @@ local function Prepare(link, specKey)
 end
 
 -- specKey (optional): rate for another spec of the class (a second spec) instead of the rated one
-function Compare.Evaluate(link, specKey)
+function Compare.Evaluate(link, specKey, lean)
     local p, stop = Prepare(link, specKey)
     if not p then return stop end
     local item, ctx = p.item, p.ctx
     local best
     for _, slot in ipairs(p.slots) do
-        local r = RateInSlot(ctx, item, slot)
+        local r = RateInSlot(ctx, item, slot, lean)
         if r and (not best or r.primary.abs > best.primary.abs) then best = r end
     end
     if not best then return { status = "noCompare", item = item } end

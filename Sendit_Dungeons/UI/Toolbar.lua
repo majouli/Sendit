@@ -1,7 +1,7 @@
 --[[
   Toolbar: the browser's header - emblem, name, search, the Filter (list filter + armour types) and Boost chips, the set filter (SetButton), close. Boost opens
   the suite's boost dialog (Sendit.BoostDialog: threshold, preview levels, armour types, slots).
-  Toolbar.Create(frame, on)   on = { search(text), refilter(), restart() }
+  Toolbar.Create(frame, on)   on = { search(text), refilter(), restart(), picked() -> the dungeon on screen }
   Toolbar.Update(frame);  Toolbar.Filter() -> the list filter key
 ]]
 local _, ns = ...
@@ -33,7 +33,7 @@ local function FilterLabel()
     for _, sub in ipairs(Sendit.GearSlots.ARMOR) do
         if ns.Boost.Armor(sub) then on[#on + 1] = Sendit.GearSlots.ArmorLabel(sub) end
     end
-    if #on < #Sendit.GearSlots.ARMOR then label = label .. " · " .. table.concat(on, ", ") end
+    if #on < #Sendit.GearSlots.ARMOR then label = label .. ", " .. table.concat(on, ", ") end
     return label
 end
 
@@ -64,7 +64,7 @@ local function BoostDialog(anchor, on)
         ahead = AHEAD,
         onChange = function() on.refilter() end,
         onStart = function()
-            ns.Boost.Start()
+            ns.Boost.Start(on.picked and on.picked())
             on.restart()
         end,
         onEnd = function()

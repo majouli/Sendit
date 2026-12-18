@@ -1,7 +1,7 @@
 --[[
   DungeonRow: one dungeon in the list - loading-screen thumbnail, name, level pill (green when it
   fits), kind / size / bosses, and while the boost runs its best upgrade with a gold edge - or,
-  without one, dimmed with "no upgrade"; the set filter shows its set pieces' count instead.
+  without one once every item is rated, dimmed with "no upgrade"; the set filter shows its set pieces' count instead.
   DungeonRow.Create(parent, onPick) -> row;  DungeonRow.Paint(row, d, width, selected)
 ]]
 local _, ns = ...
@@ -44,7 +44,7 @@ function Row.Paint(r, d, width, selected)
     ns.Art.Thumb(r.thumb, d)
     local sets = ns.Sets.On() and ns.Sets.Count(d) or 0
     local b = sets == 0 and ns.Boost.Get(d.id) or nil
-    local dim = ns.Boost.Active() and not b and sets == 0
+    local dim = ns.Boost.Active() and not b and sets == 0 and not select(3, ns.Boost.Progress())  -- still rating: not yet
     r.thumb:SetDesaturated(dim)
     r.name:SetWidth(width - 110 - S.size.row)
     r.name:SetText(DB.Name(d))
@@ -55,16 +55,16 @@ function Row.Paint(r, d, width, selected)
     local parts = { DB.Kind(d) }
     if d.players > 0 and d.raid and d.map ~= 0 then parts[#parts + 1] = ns.L.players:format(d.players) end
     parts[#parts + 1] = ns.L.bosses:format(#d.bosses)
-    r.meta:SetText(table.concat(parts, "  ·  "))
+    r.meta:SetText(table.concat(parts, ", "))
     r.meta:SetWidth(width - 28 - S.size.row)
     local lit = b ~= nil or sets > 0
     r.boost:SetShown(lit or dim)
     r.edge:SetShown(lit or selected)
     T.Paint(r.edge, "accent", lit and 1 or 0.45)
     if sets > 0 then
-        r.boost:SetText(ns.L.setCount:format(sets))
+        r.boost:SetText((sets == 1 and ns.L.setCountOne or ns.L.setCount:format(sets)))
     elseif b then
-        local extra = b.count > 1 and ("  ·  " .. ns.L.upgrades:format(b.count)) or ""
+        local extra = b.count > 1 and (", " .. ns.L.upgrades:format(b.count)) or ""
         r.boost:SetText(S.Upgrade(b) .. extra)
     elseif dim then
         r.boost:SetText(ns.L.noUpgrade)

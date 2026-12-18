@@ -2,8 +2,9 @@
   Boost: gear boost for dungeons, the Quests algorithm - every boss drop of the dungeons in range
   rated once by Sendit Upgrade (Sendit.ItemRatings -> Service "upgrade"); an item counts at Min %
   for the whole character, a dungeon with its best item. Ahead = N levels above: such items are rated
-  as if wearable and carry their level (gate). Runs only when started; changes mark it stale.
-  Boost.Available() / Start() / Stop() / Active() / Stale()
+  as if wearable and carry their level (gate). Runs only when started; changes mark it stale. Rated in this order:
+  the dungeon on screen, the dungeons for your level, the rest (level order); a dungeon picked while it runs moves up.
+  Boost.Available() / Start([firstID]) / Stop() / Active() / Stale() / Prefer(id)
   Boost.Min() / SetMin(pct)      account: boostMin
   Boost.Ahead() / SetAhead(n)    account: boostAhead
   Boost.Slot(key) / SetSlot(key, on)   account: boostSlots (Sendit.GearSlots groups, a filter)
@@ -11,13 +12,15 @@
   Boost.Get(id) -> { pct, label, secondaryPct, secondaryLabel, itemID, boss, count, gate } | nil
   Boost.Item(itemID) -> the rating when it counts
   Boost.Progress() -> rated, total, running, missing;  Boost.Report() -> lines (/sd boost)
+  Boost.Note(key, value)   a fact about the running scan into its RatingLog record (SenditLogDB.ratings)
 ]]
 local _, ns = ...
 local Boost = {}
 ns.Boost = Boost
-local Ratings = Sendit.ItemRatings.New()
+local Ratings = Sendit.ItemRatings.New("dungeons")
 ns.ItemRatings = Ratings
 local active, stale, subscribed = false, false, false
+local first  -- the dungeon on screen when it started: rated first
 local candidates = {}
 local memo = {}
 
@@ -74,7 +77,24 @@ local function Candidates()
     return out
 end
 
-function Boost.Start()
+-- the dungeon on screen first, then those for your level, then the rest - each in level order
+local function Ordered()
+    local level, ids, seen = ns.Database.Level(), {}, {}
+    local function Add(id)
+        for _, drop in ipairs(candidates[id] or {}) do
+            if not seen[drop[1]] then seen[drop[1]] = true ids[#ids + 1] = drop[1] end
+        end
+    end
+    if first then Add(first) end
+    for _, d in ipairs(ns.Database.All()) do
+        if ns.Database.Fit(d, level) == "fits" then Add(d.id) end
+    end
+    for _, d in ipairs(ns.Database.All()) do Add(d.id) end
+    return ids
+end
+
+function Boost.Start(firstID)
+    if firstID ~= nil then first = firstID end
     local svc = Service()
     if not svc then return false end
     if not subscribed and svc.OnChange then
@@ -83,16 +103,25 @@ function Boost.Start()
     end
     active, stale = true, false
     candidates = Candidates()
-    local ids, seen = {}, {}
-    for _, list in pairs(candidates) do
-        for _, drop in ipairs(list) do
-            if not seen[drop[1]] then seen[drop[1]] = true ids[#ids + 1] = drop[1] end
-        end
-    end
-    table.sort(ids)
     Boost.Invalidate()
-    Ratings.Start(ids, Changed, Changed)
+    Ratings.Start(Ordered(), Changed, Changed, { skip = ns.Missing.Is })  -- the server said it lacks them: never asked
+    local ok, raw = pcall(UnitLevel, "player")
+    Ratings.Note("level", ns.Database.Level())
+    Ratings.Note("levelSecret", ok and Sendit.Safe.IsSecret(raw))
+    Ratings.Note("ahead", Boost.Ahead())
+    local dungeons = 0
+    for _ in pairs(candidates) do dungeons = dungeons + 1 end
+    Ratings.Note("dungeons", dungeons)
     return true
+end
+
+-- a dungeon picked while the boost rates: its items next
+function Boost.Prefer(id)
+    if not active then return end
+    first = id
+    local items = {}
+    for _, drop in ipairs(candidates[id] or {}) do items[#items + 1] = drop[1] end
+    Ratings.Prefer(items)
 end
 
 function Boost.Stop()
@@ -162,6 +191,7 @@ function Boost.Get(id)
 end
 
 function Boost.Progress() return Ratings.Progress() end
+function Boost.Note(key, value) Ratings.Note(key, value) end
 
 function Boost.Report()
     local out = {}

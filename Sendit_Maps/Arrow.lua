@@ -32,6 +32,7 @@ local function Target(self, x, y, facing)
     end
     self:Show()
     self.view:Place(self)
+    ns.ViewLog.Arrow(self.view, x, y, self.mapX, self.mapY, self.toAngle)
     if self.onMove then self.onMove(self.mapX, self.mapY) end
 end
 

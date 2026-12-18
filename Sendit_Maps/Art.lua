@@ -7,7 +7,8 @@
     height the box must hold that too; of several (floors drawn one above the other) the one whose pinned boss is
     nearest (its server spot, height counted), else the smallest box; a cave: the floor picked, Caves - a spot beyond its
     drawn part sits on the drawing's edge towards it)
-  Art.Pins(id, floor) -> { { npc, x, y (art pixels) }, ... }  Blizzard's hand-set boss spots
+  Art.Pins(id, floor) -> { { npc, x, y (art pixels) }, ... }  Blizzard's hand-set boss spots - a pin over FAR yards
+    from the boss's own spot is dropped (the journal drew a later layout: Wailing Caverns' Pythas 627 yd off)
   Art.At(id, floor, wx, wy) -> x, y (art pixels) | nil  a world spot on that floor (inside its boxes);
   Art.WorldAt(id, floor, x, y) -> wx, wy | nil  back
   Art.Hold(steady, id, floor, x, y, s) -> floor, x, y  the floor read, held through flips at a boundary (Steady);
@@ -51,6 +52,34 @@ local function Framed(floor, wx, wy)
     return (t[1] * wx + t[2] * wy + t[3]) * floor.w, (t[4] * wx + t[5] * wy + t[6]) * floor.h
 end
 
+local FAR = 100  -- yards between a pin's world spot and the boss's own: beyond it the pin shows another layout
+
+-- a pin's world spot through its floor's boxes (u, v 0..1 on the art) -> wx, wy | nil
+local function PinWorld(floor, u, v)
+    for _, r in ipairs(floor.regions or {}) do
+        local a, b = (u - r[1]) / (r[3] - r[1]), (v - r[2]) / (r[4] - r[2])
+        if a >= 0 and a <= 1 and b >= 0 and b <= 1 then return r[8] - b * (r[8] - r[5]), r[9] - a * (r[9] - r[6]) end
+    end
+end
+
+-- the pins of a floor that lie near their boss's own spot (or whose boss has none) (built once per floor)
+local kept = {}
+local function Kept(id, f, floor)
+    local key = id .. ":" .. f
+    if kept[key] then return kept[key] end
+    local at = {}
+    for _, s in ipairs(ns.spots and ns.spots[id] or {}) do
+        if s.kind == "boss" then at[s.npc] = s end
+    end
+    local out = {}
+    for _, pin in ipairs(floor.pins or {}) do
+        local s, wx, wy = at[pin[1]], PinWorld(floor, pin[2], pin[3])
+        if not (s and wx and (wx - s.x) ^ 2 + (wy - s.y) ^ 2 > FAR * FAR) then out[#out + 1] = pin end
+    end
+    kept[key] = out
+    return out
+end
+
 -- the server spots of the bosses Blizzard pins: { floor, x, y, z } per instance (built once)
 local pinned = {}
 local function Pinned(id, floors)
@@ -61,7 +90,7 @@ local function Pinned(id, floors)
     end
     local out = {}
     for f, floor in ipairs(floors) do
-        for _, pin in ipairs(floor.pins or {}) do
+        for _, pin in ipairs(Kept(id, f, floor)) do
             local s = at[pin[1]]
             if s then out[#out + 1] = { f, s.x, s.y, s.z } end
         end
@@ -117,12 +146,12 @@ local function ByRoom(id, floors, wx, wy, wz)
 end
 
 -- the floor and box that hold a world point: by room, else by box (with a height: in its height range too; of
--- floors drawn one above the other the nearest pinned boss's, else the smallest box); rooms: a map whose every floor
--- knows its rooms shows a point in none of them on no floor
+-- floors drawn one above the other the nearest pinned boss's, else the smallest box); rooms: a map of several floors
+-- that all know their rooms shows a point in none of them on no floor
 local function Find(id, floors, wx, wy, wz, rooms)
     local byRoom = ByRoom(id, floors, wx, wy, wz)
     if byRoom then return byRoom, floors[byRoom].regions[1] end
-    if rooms then
+    if rooms and #floors > 1 then  -- one floor: every point in its box is on it (the Sunken Temple)
         local all = true
         for _, floor in ipairs(floors) do all = all and floor.groups ~= nil end
         if all then return nil end
@@ -300,7 +329,7 @@ function Art.Pins(id, f)
     local floor, drawn = Art.Floors(id) and Art.Floors(id)[f], Art.Floor(id, f)
     local out = {}
     if not (floor and drawn) then return out end
-    for _, pin in ipairs(floor.pins or {}) do
+    for _, pin in ipairs(Kept(id, f, floor)) do
         out[#out + 1] = { pin[1], pin[2] * drawn.w, pin[3] * drawn.h }
     end
     return out

@@ -16,7 +16,7 @@
 local _, ns = ...
 local Boost = {}
 ns.Boost = Boost
-local Ratings = Sendit.ItemRatings.New()
+local Ratings = Sendit.ItemRatings.New("quests")
 ns.ItemRatings = Ratings
 local active, candidates, subscribed, stale = false, {}, false, false
 local LEVEL_AHEAD = 3

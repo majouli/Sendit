@@ -1,5 +1,6 @@
 --[[
-  Locale: UI texts in five languages (dungeon and boss names come from the client).
+  Locale: UI texts in five languages (dungeon and boss names come from the client); the boss hand texts and the
+  page texts (BossTexts.lua, PageTexts.lua) join them.
 ]]
 local _, ns = ...
 local keys = {
@@ -127,11 +128,15 @@ local setTexts = {  -- filterSets, setCount, setsAll, setsHalf, setsOther, setsH
 local serverTexts = { enUS = "Not on Forever's server", deDE = "Nicht auf dem Forever-Server",
     frFR = "Absent du serveur Forever", esES = "No está en el servidor de Forever", ruRU = "Нет на сервере Forever" }
 local setKeys = { "filterSets", "setCount", "setsAll", "setsHalf", "setsOther", "setsHelp" }
+local oneSetTexts = { enUS = "1 set item", deDE = "1 Set-Teil", frFR = "1 pièce d'ensemble", esES = "1 pieza de conjunto",
+    ruRU = "Предмет комплекта: 1" }
 local tables = {}
 for code, values in pairs(rows) do
-    tables[code] = { boostArmor = armorTexts[code], notOnServer = serverTexts[code] }
+    tables[code] = { boostArmor = armorTexts[code], notOnServer = serverTexts[code], setCountOne = oneSetTexts[code] }
     for i, key in ipairs(setKeys) do tables[code][key] = setTexts[code][i] end
     for i, key in ipairs(keys) do tables[code][key] = values[i] end
     for i, key in ipairs(dialogKeys) do tables[code][key] = dialog[code][i] end
+    for key, text in pairs(ns.bossTexts[code]) do tables[code][key] = text end
+    for key, text in pairs(ns.pageTexts[code]) do tables[code][key] = text end
 end
 ns.L = Sendit.Locale.New(tables)

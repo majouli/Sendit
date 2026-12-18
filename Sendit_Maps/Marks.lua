@@ -183,8 +183,8 @@ function Methods:ShowArt(id, floor)
     end
     for _, p in ipairs(ns.Art.Pins(id, floor)) do Put(p[1], p[2], p[3]) end
     local setElsewhere, drawn = {}, {}  -- a boss set onto another floor shows only there; the wings Blizzard drew
-    for _, other in ipairs(ns.Art.Floors(id) or {}) do
-        for _, p in ipairs(other.pins or {}) do
+    for k in ipairs(ns.Art.Floors(id) or {}) do
+        for _, p in ipairs(ns.Art.Pins(id, k)) do
             setElsewhere[p[1]], mapped[p[1]] = true, true
             local info = svc and svc.Boss and svc.Boss(p[1])
             if info then drawn[info.id] = true end

@@ -1,9 +1,9 @@
 --[[
-  BossCard: one boss of the picked dungeon - round portrait (hover: 3D model), order number, name,
-  its drops as a loot grid; upgrades (set filter: its set pieces) lead the grid and pulse gold, the best gain
+  BossCard: one boss of the picked dungeon - round portrait (hover: 3D model), order number, name, what is known
+  about it (BossBody: type and level, how it comes, a watch-out, its story, its abilities), its drops as a loot grid; upgrades (set filter: its set pieces) lead the grid and pulse gold, the best gain
   (the set pieces' count) shows by the name. "Loot unknown" /
   "world drops only" instead of an empty card; a rare spawn says so by its number.
-  BossCard.Create(parent) -> card;  card:Set(index, boss, width) -> height
+  BossCard.Create(parent) -> card;  card:Set(index, boss, width) -> height;  card:Release() (the window closing)
 ]]
 local _, ns = ...
 local T, S, DB = Sendit.Theme, ns.Style, ns.Database
@@ -49,11 +49,14 @@ function Card.Create(parent)
     c.none:SetJustifyH("LEFT")
     c.none:SetWordWrap(true)
     c.icons = {}
+    c.body = ns.BossBody.Create(c)
+    c.body:SetPoint("TOPLEFT", S.space.card + 2, -HEAD)
+    function c:Release() self.body:Release() end
     function c:Set(index, boss, width)
         self:SetWidth(width)
         self.boss = boss
         ns.Art.Portrait(self.portrait, boss, self.face)
-        self.number:SetText(boss.drops and "" or (("%02d"):format(index) .. (boss.rare and ("  ·  " .. ns.L.rare) or "")))
+        self.number:SetText(boss.drops and "" or (("%02d"):format(index) .. (boss.rare and (", " .. ns.L.rare) or "")))
         self.name:SetText(DB.BossName(boss))
         local loot = DB.Loot(boss)
         -- boost rated: upgrades first, the biggest gain leading; the rest keeps its order (not while
@@ -76,6 +79,9 @@ function Card.Create(parent)
             if gain[a] ~= gain[b] then return gain[a] > gain[b] end
             return a.order < b.order
         end) end
+        local inner = width - 2 * S.space.card - 4
+        local bodyH = self.body:Set(boss, inner)
+        local top = HEAD + (bodyH > 0 and bodyH + 4 or 0)  -- the loot under what is known
         local perRow = math.max(1, math.floor((width - 2 * S.space.card + S.size.iconGap) / (ns.LootIcon.WIDTH + S.size.iconGap)))
         local best
         for i, drop in ipairs(loot) do
@@ -84,24 +90,26 @@ function Card.Create(parent)
             local col, line = (i - 1) % perRow, math.floor((i - 1) / perRow)
             icon:ClearAllPoints()
             icon:SetPoint("TOPLEFT", S.space.card + 2 + col * (ns.LootIcon.WIDTH + S.size.iconGap),
-                -HEAD - line * (ns.LootIcon.HEIGHT + 6))
+                -top - line * (ns.LootIcon.HEIGHT + 6))
             icon:Set(drop[1], drop[2])
             local r = ns.Boost.Item(drop[1])
             if r and (not best or r.pct > best.pct) then best = r end
         end
         for i = #loot + 1, #self.icons do self.icons[i]:Hide() end
         self.none:SetShown(#loot == 0)
+        self.none:ClearAllPoints()
+        self.none:SetPoint("TOPLEFT", S.space.card + 2, -top)
         self.none:SetWidth(width - 2 * S.space.card)
         self.none:SetText(boss.known and ns.L.worldOnly or ns.L.lootUnknown)
         local lit = best ~= nil or hits > 0
         self.best:SetShown(lit)
-        if hits > 0 then self.best:SetText(ns.L.setCount:format(hits))
+        if hits > 0 then self.best:SetText((hits == 1 and ns.L.setCountOne or ns.L.setCount:format(hits)))
         elseif best then self.best:SetText(S.Upgrade(best)) end
         self.name:SetWidth(width - 90 - PORTRAIT - (lit and self.best:GetStringWidth() + 12 or 0))
         self.edge:SetShown(lit)
         for _, e in ipairs(self.edges) do T.Paint(e, lit and "accent" or "border", lit and 0.5 or nil) end
         local lines = #loot > 0 and math.ceil(#loot / perRow) or 0
-        local h = HEAD + (lines > 0 and lines * (ns.LootIcon.HEIGHT + 6) or (self.none:GetStringHeight() + 8)) + 6
+        local h = top + (lines > 0 and lines * (ns.LootIcon.HEIGHT + 6) or (self.none:GetStringHeight() + 8)) + 6
         self:SetHeight(h)
         self:Show()
         return h

@@ -30,7 +30,7 @@ local function Changed(guid, entry)
 end
 
 function Inspect.Get(guid)
-    return guid and ns.data and ns.data.players[guid] or nil
+    return ns.data and ns.Store.Get(guid) or nil
 end
 
 function Inspect.Pending(guid)
@@ -52,7 +52,7 @@ end
 local function Store(guid, entry)
     if not ns.data then return end
     entry.t = time()
-    ns.data.players[guid] = entry
+    ns.Store.Put(guid, entry)
     fresh[guid] = GetTime()
     Changed(guid, entry)
 end

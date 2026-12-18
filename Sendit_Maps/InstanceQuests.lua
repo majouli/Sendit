@@ -1,6 +1,6 @@
 --[[
   InstanceQuests: this character's quests inside an instance, at their places on its map (Data/QuestSpots.lua, the
-  classic server's spawns): a quest it can take ("open") at its giver, one done ("ready") at its turn-in, one in the
+  classic server's spawns; for objectives the data lacks, the spots learned while playing - QuestLearn): a quest it can take ("open") at its giver, one done ("ready") at its turn-in, one in the
   log ("active") at the places of each objective not done yet (a creature or object to kill or use, who drops an
   item) - only a quest the character follows (QuestTrack), while the profile's questGoals is on. The log's objectives match by kind and number: its n-th "monster" objective is the quest's n-th creature.
   States from the "quests" service (ForInstance). Each place on the level of the walk floor at its height (nil while
@@ -42,12 +42,22 @@ end
 function InstanceQuests.Of(id)
     if cache[id] then return cache[id] end
     local out = {}
-    local spots, map = ns.questSpots and ns.questSpots[id], ns.maps[id]
+    local spots, learned, map = ns.questSpots and ns.questSpots[id], ns.QuestLearn and ns.QuestLearn.Of(id), ns.maps[id]
     local svc = Sendit.Service("quests")
-    local list = spots and map and map.w2p and svc and svc.ForInstance and svc.ForInstance(id)
+    local list = (spots or learned) and map and map.w2p and svc and svc.ForInstance and svc.ForInstance(id)
     local goals, followed = ns.module.profile == nil or ns.module.profile.questGoals ~= false, 0
     for _, q in ipairs(list or {}) do
-        local s = spots[q.id]
+        local s, more = spots and spots[q.id], learned and learned[q.id]
+        if more then  -- the learned spots join the data's (an objective the data has keeps its own)
+            local o = {}
+            for _, r in ipairs(s and s.o or {}) do o[#o + 1] = r end
+            for _, r in ipairs(more.o or {}) do
+                local known = false
+                for _, k in ipairs(s and s.o or {}) do if k[1] == r[1] and k[2] == r[2] then known = true end end
+                if not known then o[#o + 1] = r end
+            end
+            s = { g = s and s.g or {}, f = s and s.f or {}, o = o }
+        end
         local function Add(kind, p, extra)
             local x, y, level = Place(id, map, p[1], p[2], p[3])
             local e = { quest = q.id, name = q.name, state = q.state, kind = kind, x = x, y = y, z = p[3], level = level }

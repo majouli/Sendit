@@ -2,8 +2,8 @@
   BossPanel: the boss card flush beside the map window (right, or left when the screen ends) for the boss whose pin
   was clicked. A banner on top: the dungeon's loading-screen art, darkened toward the card, the boss's 3D model
   turning slowly on it, framed whole ("down this run" over it once dead). Under it the name, creature type, level and
-  rank (Data/BossInfo.lua) and the wing. A scrolling body: how it comes when it does not simply stand there
-  (BossAppear) in a framed note, a "watch out" note where one is written (BossTips), its abilities one under the
+  rank (BossFacts: Sendit Dungeons) and the wing. A scrolling body: how it comes when it does not simply stand there
+  (BossAppear) in a framed note, a "watch out" note where one is written (BossFacts), its abilities one under the
   other - icon, name and the client's own description of the spell (a spell the client lacks is left out) - and its
   loot as rows - icon, name in its quality's colour, slot and type, drop chance, what it gains you (Sendit Upgrade,
   when on) - the parts BossRows lays out. At the foot the way there (again: off) and the dungeon browser. Opaque,
@@ -33,7 +33,7 @@ local ratings = Sendit.ItemRatings and Sendit.ItemRatings.New()
 
 -- "Undead, Level 62 elite" from the boss info (nil without one)
 local function Kind(npc)
-    local b = ns.bossInfo and ns.bossInfo[npc]
+    local b = ns.BossFacts.Info(npc)
     if not (b and b.min) then return nil end  -- a boss of Forever's own dungeons: its abilities only
     local kinds = {}
     for k in (L.creatureKinds .. ","):gmatch("([^,]*),") do kinds[#kinds + 1] = k end
@@ -98,11 +98,11 @@ function Methods:PaintBody(keep)
     end
     local appear = self.mapId and ns.BossAppear.Of(self.mapId, npc, info)
     Note(self.note, appear and appear.text, appear and ns.BossAppear.BADGE[appear.badge])
-    Note(self.watch, ns.BossTips.Of(npc), WATCH)
+    Note(self.watch, ns.BossFacts.Tip(npc), WATCH)
     -- abilities: the ones the client has
     local shown = 0
     self.spellHead:Hide()
-    for _, id in ipairs(ns.bossInfo and ns.bossInfo[npc] and ns.bossInfo[npc].spells or {}) do
+    for _, id in ipairs(ns.BossFacts.Info(npc) and ns.BossFacts.Info(npc).spells or {}) do
         local r = self.abilities[shown + 1] or ns.BossRows.Ability(body)
         local h = r:Set(id, inner)
         if h then

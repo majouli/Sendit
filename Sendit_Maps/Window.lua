@@ -29,7 +29,7 @@ local mode  -- "art" | "rooms" for the map shown
 local FLOOR = { 0.85, 0.72, 0.45 }  -- the level column's stripe for a drawn map's floors
 local PARCHMENT = { 0.62, 0.5, 0.33 }  -- the ground under the drawn look
 local follow, lastLevel, room  -- follow the first fix's level, the last fix's level, the room shown
-local RETURN, MOVE = 3, 3  -- a level browsed by hand: seconds and yards walked before the map goes back to yours
+local RETURN, MOVE, MOVE_PX = 3, 3, 6  -- a level browsed by hand: seconds, then yards (or map pixels) walked, before it goes back to yours
 local browsed  -- { at, wx, wy }: when (and where the player stood) a level was browsed by hand
 local Browse
 local current, level = nil, 0
@@ -84,8 +84,12 @@ end
 
 local function DrawRoute() return ns.Perf.Time("route lines", DrawRouteNow) end
 
+local why = "repaint"     -- the reason of the next level change (ViewLog)
+
 local function SetLevelNow(value)
     if value ~= level and canvas.fade then canvas.fade:Restart() end  -- a new level blends in
+    ns.ViewLog.Level(level, value, why, mode)
+    why = "repaint"
     level = value
     if mode == "art" then
         ns.Caves.Pick(current, value)  -- a cave: the arrow goes onto the floor shown
@@ -108,7 +112,10 @@ local function SetLevelNow(value)
     ns.Perf.Time("level route", DrawRoute)
 end
 
-local function SetLevel(value) return ns.Perf.Time("level", SetLevelNow, value) end
+local function SetLevel(value, reason)
+    why = reason or why
+    return ns.Perf.Time("level", SetLevelNow, value)
+end
 
 -- the player's room tinted: only the canvas (a new room is no new level - pins, run and ways stay)
 local function PaintRoom()
@@ -374,6 +381,9 @@ function Window.Open(id)
     if id and id ~= current then
         Show(id)
     else
+        -- opened again on the same map: it shows where the player is (a level browsed before, or one left while the
+        -- window was closed and saw no fixes, is not kept) - the next fix sets the level
+        follow, browsed, why = true, nil, "open"
         PaintList()
         run:Refresh()
         cave:ShowFor(current and ns.Caves.Is(current) and current or nil)
@@ -385,16 +395,20 @@ local function Status(text) frame.sub:SetText(text) end
 function Window.Tracking() return Window.Shown() and ns.Tracker.Running() == current end
 
 -- the drawn map: the floor whose world box holds the player, the arrow on it
--- a level browsed by hand: shown until the player walks on MOVE yards after RETURN s, then theirs again
-function Browse(value)
+-- a level browsed by hand: shown until the player walks on MOVE yards after RETURN s, then theirs again (walked by
+-- the world position, else by the map position: MOVE_PX map pixels - the return must never hang)
+function Browse(value, reason)
     browsed = { at = GetTime() }
-    SetLevel(value)
+    SetLevel(value, reason or "click")
 end
 
-local function Back(s)
-    if not (browsed and s and s.wx) then return false end
-    if not browsed.wx then browsed.wx, browsed.wy = s.wx, s.wy end
-    if GetTime() - browsed.at < RETURN or (s.wx - browsed.wx) ^ 2 + (s.wy - browsed.wy) ^ 2 < MOVE * MOVE then
+local function Back(s, px, py)
+    if not (browsed and s) then return false end
+    local x, y, far = s.wx, s.wy, MOVE
+    if not x then x, y, far = px or s.x, py or s.y, MOVE_PX end
+    if not x then return false end
+    if not browsed.x then browsed.x, browsed.y = x, y end
+    if GetTime() - browsed.at < RETURN or (x - browsed.x) ^ 2 + (y - browsed.y) ^ 2 < far * far then
         return false
     end
     browsed = nil
@@ -412,8 +426,10 @@ local function TrackArt(s)
     floor, px, py = ns.Art.Hold(steadyFloor, current, floor, px, py, s)
     local moved = floor ~= lastLevel
     lastLevel = floor
-    if Back(s) then follow = true end
-    if floor ~= level and (follow or moved) then SetLevel(floor) end
+    if moved then ns.ViewLog.Floor(floor, px, py) end
+    local back = Back(s, px, py)
+    if back then follow = true end
+    if floor ~= level and (follow or moved) then SetLevel(floor, back and "back" or "fix") end
     follow = false
     if floor == level then player:Target(px, py, s.facing) else player:Hide() end
     local count = #ns.Art.Floors(current)
@@ -434,10 +450,12 @@ local function Track(s, id)
     local count = #ns.maps[current].levels
     local moved = s.level ~= nil and s.level ~= lastLevel
     lastLevel = s.level or lastLevel
-    if Back(s) then follow = true end
+    if moved then ns.ViewLog.Floor(s.level, s.x, s.y) end
+    local back = Back(s)
+    if back then follow = true end
     if s.level and count > 1 and level ~= s.level and (follow or (moved and level ~= 0)) then
         follow, room = false, s.room
-        SetLevel(s.level)
+        SetLevel(s.level, back and "back" or "fix")
     elseif s.room ~= room then
         room = s.room
         PaintRoom()
@@ -479,7 +497,7 @@ function Window.Highlight(found)
         if marks.pinned[npc] then return end
     end
     local want = LevelOf(found.first)
-    if want and want ~= level then Browse(want) end
+    if want and want ~= level then Browse(want, "search") end
 end
 
 -- a quest just followed: the level of its goal nearest the player (else its first) shown, its goals flashing
@@ -495,7 +513,7 @@ function Window.ShowQuest(quest)
     if best then
         local want = best.level
         if mode == "art" then want = ns.Art.FromRooms(current, best.x, best.y, best.level or 1, best.z) end
-        if want and want ~= level then Browse(want) end
+        if want and want ~= level then Browse(want, "quest") end
     end
     marks:Flash(quest)
 end

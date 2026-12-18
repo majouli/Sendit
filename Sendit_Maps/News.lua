@@ -3,6 +3,34 @@
 ]]
 Sendit:AddNews({
     {
+        version = "1.15.0", icon = "Interface\\AddOns\\Sendit_Maps\\Media\\Icon",
+        enUS = {
+            "Boss numbers and quest goals",
+            "Boss numbers now follow the order most groups run a wing. The map remembers where your quest goals were once you've found them. Zul'Farrak's quests from Tanaris count for the dungeon now, and Morphaz and Hazzas in the Sunken Temple are in the right place.",
+            "Map (M) in a dungeon.",
+        },
+        deDE = {
+            "Boss-Nummern und Questziele",
+            "Die Boss-Nummern folgen jetzt der Reihenfolge, in der die meisten Gruppen einen Flügel laufen. Die Karte merkt sich, wo deine Questziele waren, sobald du sie gefunden hast. Die Quests von Zul'Farrak aus Tanaris zählen jetzt zum Dungeon, und Morphaz und Hazzas im Versunkenen Tempel stehen an der richtigen Stelle.",
+            "Karte (M) im Dungeon.",
+        },
+        frFR = {
+            "Numéros des boss et objectifs de quête",
+            "Les numéros des boss suivent l'ordre dans lequel la plupart des groupes font une aile. La carte retient où étaient vos objectifs de quête une fois trouvés. Les quêtes de Zul'Farrak données en Tanaris comptent pour le donjon, et Morphaz et Hazzas sont au bon endroit dans le Temple englouti.",
+            "Carte (M) dans un donjon.",
+        },
+        esES = {
+            "Números de jefe y objetivos de misión",
+            "Los números de los jefes siguen el orden en que la mayoría de grupos hace un ala. El mapa recuerda dónde estaban tus objetivos de misión cuando los encuentras. Las misiones de Zul'Farrak de Tanaris cuentan para la mazmorra, y Morphaz y Hazzas están en su sitio en el Templo Sumergido.",
+            "Mapa (M) en una mazmorra.",
+        },
+        ruRU = {
+            "Номера боссов и цели заданий",
+            "Номера боссов идут в том порядке, в котором большинство групп проходит крыло. Карта запоминает, где были цели ваших заданий, когда вы их нашли. Задания Зул'Фаррака из Танариса теперь считаются заданиями подземелья, а Морфаз и Хаззас в Затонувшем храме стоят на своих местах.",
+            "Карта (M) в подземелье.",
+        },
+    },
+    {
         version = "1.14.0", icon = "Interface\\AddOns\\Sendit_Maps\\Media\\Icon",
         enUS = {
             "Boss cards, search, your own map icons",

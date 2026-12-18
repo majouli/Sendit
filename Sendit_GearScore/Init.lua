@@ -1,7 +1,7 @@
 --[[
   Init: namespace, settings binding (ns.db = the profile section: auto, itemTip, playerTip, charRow,
   inspectPos), saved data, event dispatch, secret-safe helpers, slash.
-  Sendit_GearScoreDB (account): players by GUID (score, ilvl, talents, time), talentPos, probes.
+  Sendit_GearScoreDB (account): players by GUID (Store.lua), talentPos, probes.
   ns.On(event, fn) adds a listener; files add slash sub commands to ns.commands.
 ]]
 local ADDON, ns = ...
@@ -10,8 +10,6 @@ local L = ns.L
 ns.DB_VERSION = 1
 ns.defaults = { auto = true, itemTip = true, playerTip = true, charRow = true, inspectPos = "top" }
 ns.commands = {}
--- known players older than this are dropped at login
-local KEEP_SECONDS = 30 * 24 * 3600
 
 local PREFIX = "|cffe6b84d" .. L.title .. "|r: "
 function ns.Print(...)
@@ -68,11 +66,7 @@ ns.On("ADDON_LOADED", function(name)
     Sendit_GearScoreDB = Sendit_GearScoreDB or {}
     local db = Sendit_GearScoreDB
     Migrate(db)
-    db.players = db.players or {}
-    local now = time()
-    for guid, p in pairs(db.players) do
-        if type(p) ~= "table" or not p.t or now - p.t > KEEP_SECONDS then db.players[guid] = nil end
-    end
+    ns.Store.Load(db)
     ns.data = db
 end)
 
@@ -83,7 +77,7 @@ function ns.commands.auto()
 end
 
 function ns.commands.reset()
-    wipe(ns.data.players)
+    ns.Store.Clear()
     if ns.Inspect then ns.Inspect.Forget() end
     ns.Print(L.cacheCleared)
 end

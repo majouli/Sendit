@@ -5,7 +5,7 @@
   another's fight), counted by the way walked from the nearest entrance to the floor at the boss's height (Entrances,
   Route: a search to each boss in turn, run a slice a frame). Until that is done: by the straight line from the
   entrance; without an entrance: in the data's order. A boss no way reaches follows the reached ones by its line.
-  BossOrder.Of(id) -> { [npc] = number };  BossOrder.OnChange(fn(id)) the walked numbers of a map are ready
+  BossOrder.Of(id) -> { [npc] = number } (the wing's first run's order once the walks are known, else by walk);  BossOrder.OnChange(fn(id)) the walked numbers of a map are ready
   BossOrder.Walks(id) -> { bosses = { { npc, wing, index, level, x, y, z }, ... }, entry = { [i] = yards from the
     nearest entrance }, door = { [i] = that entrance's index in Entrances.Of },
     pair = { [i] = { [j] = yards from boss i to boss j } }, ways = { [i] = { [j] = way } }, entryWays = { [i] = way } }
@@ -184,8 +184,38 @@ local function Start(id, list, at)
     runner:Show()
 end
 
+-- the numbers of the wing's first run (the Sendit Route, else every boss in the shortest order keeping TourRules):
+-- the order a group walks, not the distance from the door (bosses 80 yd left and 85 yd right were 1 and 2); bosses no
+-- run takes (events, summons) after them by their walk
+local function RunNumbers(id, byWalk)
+    local tours = ns.Tours and ns.Tours.Of(id)
+    if not tours then return nil end
+    local first, out, counted = {}, {}, {}
+    for _, t in ipairs(tours) do
+        local w = t.wing or 0
+        if not first[w] or (t.key == "sendit" and first[w].key ~= "sendit") then first[w] = t end
+    end
+    for w, t in pairs(first) do
+        for _, npc in ipairs(t.stops or {}) do
+            counted[w] = (counted[w] or 0) + 1
+            out[npc] = counted[w]
+        end
+    end
+    local rest = {}
+    for npc, n in pairs(byWalk) do if not out[npc] then rest[#rest + 1] = { npc = npc, n = n } end end
+    table.sort(rest, function(a, b) return a.n < b.n end)
+    local wingOf = {}
+    for _, b in ipairs(Bosses(id)) do wingOf[b.npc] = b.wing or 0 end
+    for _, r in ipairs(rest) do
+        local w = wingOf[r.npc] or 0
+        counted[w] = (counted[w] or 0) + 1
+        out[r.npc] = counted[w]
+    end
+    return out
+end
+
 function BossOrder.Of(id)
-    if done[id] then return done[id] end
+    if done[id] then return RunNumbers(id, done[id]) or done[id] end
     local list = Bosses(id)
     local at = ns.Entrances.Of(id)[1]
     Straight(list, at)

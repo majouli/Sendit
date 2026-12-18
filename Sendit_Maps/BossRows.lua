@@ -2,7 +2,8 @@
   BossRows: the parts of the boss card's body (BossPanel), each laying itself out at a given width and saying its height.
   BossRows.Caption(parent) -> c;  c.text  a caption between two hairlines: ── TEXT ──
   BossRows.Note(parent, role) -> n;  n:Set(text, icon, width) -> height  a framed note, a bar in the role's colour
-  BossRows.Ability(parent) -> r;  r:Set(spellID, width) -> height | nil  icon, name and the client's own description
+  BossRows.Ability(parent) -> r;  r:Set(spellID, width) -> height | nil  icon, name, its hints (Sendit Dungeons) and the
+    client's own description
     (nil: the client lacks the spell; a missing description is asked for once and comes with SPELL_DATA_LOAD_RESULT)
   BossRows.Loot(parent) -> r;  r:Set(itemID, chance, width);  r:Paint(ratings)  icon, name in its quality's colour,
     slot and type, drop chance, what it gains you
@@ -46,7 +47,7 @@ end)
 
 function BossRows.Prepare(id)
     for _, b in ipairs(ns.Spots.Of(id, "boss")) do
-        local info = ns.bossInfo and ns.bossInfo[b.npc]
+        local info = ns.BossFacts.Info(b.npc)
         for _, spell in ipairs(info and info.spells or {}) do
             if not asked[spell] then queue[#queue + 1] = spell end
         end
@@ -117,9 +118,14 @@ local function SetAbility(r, id, width)
     r.name:SetWidth(width - SPELL - 14)
     r.text:SetWidth(width - SPELL - 14)
     r.name:SetText(name)
+    local hints = ns.BossFacts.Hints(id)
+    r.hints:SetText(hints or "")
+    r.hints:SetShown(hints ~= nil)
+    r.text:ClearAllPoints()
+    r.text:SetPoint("TOPLEFT", hints and r.hints or r.name, "BOTTOMLEFT", 0, -3)
     r.text:SetText(text or "")
     r:SetWidth(width)
-    local h = math.max(SPELL + 4, 16 + (text and r.text:GetStringHeight() + 3 or 0))
+    local h = math.max(SPELL + 4, 16 + (hints and 14 or 0) + (text and r.text:GetStringHeight() + 3 or 0))
     r:SetHeight(h)
     return h
 end
@@ -135,6 +141,9 @@ function BossRows.Ability(parent)
     r.name = T.Text(r, "label", "text")
     r.name:SetPoint("TOPLEFT", r.ring, "TOPRIGHT", 10, -1)
     r.name:SetJustifyH("LEFT")
+    r.hints = T.Text(r, "caption", "warning")  -- what to know at a glance: interruptible, dispel, fear ...
+    r.hints:SetPoint("TOPLEFT", r.name, "BOTTOMLEFT", 0, -2)
+    r.hints:SetJustifyH("LEFT")
     r.text = T.Text(r, "small", "textDim")
     r.text:SetPoint("TOPLEFT", r.name, "BOTTOMLEFT", 0, -3)
     r.text:SetJustifyH("LEFT")

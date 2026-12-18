@@ -2,6 +2,11 @@
   Service: Upgrade's rating for the other modules (Sendit.Provide "upgrade"), the tooltip's calculation.
   Rate(itemID | link) -> r = { status, pct, slotPct, empty, equipLoc, label, unit, secondaryPct,
                         secondaryLabel, gate }   status "ok" | "loading" | "unusable" | ...
+                        (the tooltip's numbers without its breakdown; kept per item until OnChange or another
+                        spec - every module's scanner shares them, across sessions too (RatingStore); never
+                        change the table you get)
+  Wearable(itemID) -> true | false, why | nil   before the server is asked: false = never for this class or no
+                        rated slot (Proficiency.Wearable)
   Spec() -> the rated specialization's name;  Specs() -> { { key, name } } of the class
   RateFor(item, specKey) -> r like Rate, for another spec (a second spec)
   Read(itemID | link) -> the item's canonical stats (Stats.Read: stats, weapon, effects, unrated, ...) | nil
@@ -13,14 +18,18 @@
 local _, ns = ...
 
 local listeners = {}
+local memo, memoSpec = {}, nil   -- item -> Rate's answer, for the spec it was rated for
+local PASSING = { loading = true, nodata = true }  -- answers that change by themselves: never kept
 local function Changed()
+    memo = {}
+    ns.RatingStore.Reset()
     for _, fn in ipairs(listeners) do pcall(fn) end
 end
 
 local api = {}
 
-function api.Rate(item)
-    local r = ns.Compare.Evaluate(type(item) == "string" and item or "item:" .. tostring(item))
+local function Evaluate(item)
+    local r = ns.Compare.Evaluate(type(item) == "string" and item or "item:" .. tostring(item), nil, true)
     if not r then return { status = "noCompare" } end
     if r.status ~= "ok" then return { status = r.status } end
     return { status = "ok", pct = r.primary.pct, slotPct = r.primary.slotPct, empty = r.primary.slotEmpty,
@@ -28,6 +37,31 @@ function api.Rate(item)
         secondaryLabel = r.secondary and r.secondary.label,
         unit = r.primary.unit, gate = r.levelGate, equipLoc = r.item and r.item.equipLoc }
 end
+
+function api.Rate(item)
+    local ok, ctx = pcall(ns.Compare.Context)
+    local spec = ok and ctx and ctx.specKey or nil
+    if spec and spec ~= memoSpec then
+        memo, memoSpec = {}, spec
+        ns.RatingStore.Reset()
+    end
+    local r = memo[item]
+    if r then return r end
+    local ready = ok and ctx or nil
+    r = ready and ns.RatingStore.Get(ready, item)
+    if r then
+        memo[item] = r
+        return r
+    end
+    r = Evaluate(item)
+    if not PASSING[r.status] then
+        memo[item] = r
+        if ready then ns.RatingStore.Put(ready, item, r) end
+    end
+    return r
+end
+
+function api.Wearable(itemID) return ns.Proficiency.Wearable(itemID) end
 
 function api.RateFor(item, specKey)
     local r = ns.Compare.Gain(type(item) == "string" and item or "item:" .. tostring(item), specKey)

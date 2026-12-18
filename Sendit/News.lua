@@ -3,6 +3,34 @@
 ]]
 Sendit:AddNews({
     {
+        version = "1.15.0", icon = "Interface\\AddOns\\Sendit_Dungeons\\Media\\Icon",
+        enUS = {
+            "Dungeons: a page for every dungeon",
+            "Pick a dungeon and you get its story, the bosses with what they do and what to watch out for, its quests and how to get in. The bosses are listed under the dungeon, click one to jump to it.",
+            "/sd, then pick a dungeon.",
+        },
+        deDE = {
+            "Dungeons: eine Seite für jeden Dungeon",
+            "Wähl einen Dungeon und du bekommst seine Geschichte, die Bosse mit dem, was sie tun und worauf du achten musst, seine Quests und wie du reinkommst. Die Bosse stehen unter dem Dungeon, ein Klick springt hin.",
+            "/sd, dann einen Dungeon wählen.",
+        },
+        frFR = {
+            "Donjons : une page pour chaque donjon",
+            "Choisissez un donjon : son histoire, les boss avec ce qu'ils font et ce qu'il faut surveiller, ses quêtes et comment y entrer. Les boss sont listés sous le donjon, un clic y mène.",
+            "/sd, puis choisissez un donjon.",
+        },
+        esES = {
+            "Mazmorras: una página para cada mazmorra",
+            "Elige una mazmorra y verás su historia, los jefes con lo que hacen y a qué prestar atención, sus misiones y cómo entrar. Los jefes aparecen bajo la mazmorra, un clic te lleva a ellos.",
+            "/sd, luego elige una mazmorra.",
+        },
+        ruRU = {
+            "Подземелья: страница для каждого подземелья",
+            "Выберите подземелье: его история, боссы с тем, что они делают и чего опасаться, задания и как попасть внутрь. Боссы перечислены под подземельем, щелчок ведёт к нужному.",
+            "/sd, затем выберите подземелье.",
+        },
+    },
+    {
         version = "1.14.0", icon = "Interface\\AddOns\\Sendit\\Media\\Icon",
         enUS = {
             "System: a task manager for your addons",

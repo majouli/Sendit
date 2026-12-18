@@ -9,6 +9,8 @@
   Map(instanceMapID) -> { name (suite language; an instance of wings only: the words its wings share), raid, min, max,
     art (loading screen file ID) } | nil
   BossByName(instanceMapID, name) -> npc | nil   a boss of that instance by its name in any language
+  BossInfo(npc) -> { min, max, rank, kind, spells } | nil;  Appear(npc[, opts]) -> { text, badge } | nil;
+  Tip(npc) -> text | nil;  Hints(spellID) -> { text, ... } | nil   what is known about a boss (BossFacts: the map's boss card reads it here)
   ShowModel(owner, npcID[, opts]) / HideModel()   the boss's turning 3D model beside the owner (as the browser's
                        cards); opts = { small = a compact card, hint = a line under the name }
   Loot(instanceMapID) -> { { npc, name, rare, loot = { { itemID, chance % }, ... } }, ...,
@@ -159,4 +161,8 @@ Sendit.Provide("dungeons", {
     Map = Map,
     BossByName = BossByName,
     Open = function(id, bossIndex) ns.Window:OpenAt(id, bossIndex) end,
+    BossInfo = ns.BossFacts.Info,
+    Appear = ns.BossFacts.Appear,
+    Tip = ns.BossFacts.Tip,
+    Hints = ns.BossFacts.Hints,
 })

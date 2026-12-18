@@ -1,7 +1,11 @@
 --[[
-  Window: the dungeon browser - list left (level order; while the boost runs the upgrades first,
-  biggest first, then the other dungeons for your level, dimmed), the picked dungeon right (loading-screen banner, one card per boss).
-  Window:Open(text) / OpenAt(id, bossIndex) / Search(text, keep) / Pick(id) / Refresh() / BoostChanged() / Hide()
+  Window: the dungeon browser - list left (level order; with the boost the upgrades first, biggest first, then the
+  other dungeons for your level, dimmed - while it still rates every dungeon of the filter stays listed), the picked
+  dungeon right (loading-screen banner; its story, one card per boss, then the Stage's foot). Under the picked
+  dungeon in the list its bosses as a table of contents (BossNav): a click glides to the card, the one being read lit. While the boost rates, the list repaints at most every
+  THROTTLE s and the cards every DETAIL s; an arriving item repaints only its own icons.
+  Window:Open(text) / OpenAt(id, bossIndex) / Search(text, keep[, listOnly]) / Pick(id) / Refresh([listOnly]) /
+  BoostChanged() / Hide()
 ]]
 local _, ns = ...
 local L, DB, S = ns.L, ns.Database, ns.Style
@@ -10,30 +14,81 @@ local Window = {}
 ns.Window = Window
 local frame, picked, query
 local results, rowPool, cards, cardTop, cardAt = {}, {}, {}, {}, {}
+local entries, tops, navPool, reading = {}, {}, {}, nil  -- the list: dungeons, the picked one's bosses under it
+local stage
 local boosted = 0
 local ROW = S.size.row + S.size.rowGap
 local BANNER = 150
-local THROTTLE = 1  -- seconds between repaints while the boost rates items
+local THROTTLE = 1  -- seconds between list repaints while the boost rates items
+local DETAIL = 4    -- seconds between card repaints while the boost rates items
 function Window:Pick(id)
-    picked = id
+    picked, reading = id, nil
+    ns.Boost.Prefer(id)
     if frame then frame.detailScroll:SetVerticalScroll(0) end
     self:Refresh()
 end
 
+-- the list's entries and where each starts: every dungeon, the picked one's bosses right under it
+local function Entries()
+    entries, tops = {}, {}
+    local y = 0
+    for _, d in ipairs(results) do
+        entries[#entries + 1], tops[#entries + 1] = { d = d }, y
+        y = y + ROW
+        if d.id == picked then
+            for i, boss in ipairs(d.bosses) do
+                entries[#entries + 1], tops[#entries + 1] = { boss = boss, index = i }, y
+                y = y + ns.BossNav.HEIGHT + 2
+            end
+            y = y + 6
+        end
+    end
+    return y
+end
+
+local function Jump(index)
+    local y = cardTop[index]
+    if not y then return end
+    local max = math.max(0, frame.detailScroll.content:GetHeight() - frame.detailScroll:GetHeight())
+    frame.detailScroll:ScrollTo(math.min(y, max))
+end
+
 function Window:RenderResults()
     local scroll = frame.resultScroll
-    local first = math.floor((scroll:GetVerticalScroll() or 0) / ROW) + 1
-    local last = math.min(#results, first + math.ceil(scroll:GetHeight() / ROW))
-    local used = 0
-    for i = first, last do
-        used = used + 1
-        local row = rowPool[used] or ns.DungeonRow.Create(scroll.content, function(id) Window:Pick(id) end)
-        rowPool[used] = row
-        row:ClearAllPoints()
-        row:SetPoint("TOPLEFT", 0, -(i - 1) * ROW)
-        ns.DungeonRow.Paint(row, results[i], frame.metrics.left, picked == results[i].id)
+    local top = scroll:GetVerticalScroll() or 0
+    local bottom = top + scroll:GetHeight()
+    local rows, navs = 0, 0
+    for i, e in ipairs(entries) do
+        local h = e.d and ROW or ns.BossNav.HEIGHT
+        if tops[i] + h >= top and tops[i] <= bottom then
+            local row
+            if e.d then
+                rows = rows + 1
+                row = rowPool[rows] or ns.DungeonRow.Create(scroll.content, function(id) Window:Pick(id) end)
+                rowPool[rows] = row
+                ns.DungeonRow.Paint(row, e.d, frame.metrics.left, picked == e.d.id)
+            else
+                navs = navs + 1
+                row = navPool[navs] or ns.BossNav.Create(scroll.content, Jump)
+                navPool[navs] = row
+                ns.BossNav.Paint(row, e, frame.metrics.left, reading == e.index)
+            end
+            row:ClearAllPoints()
+            row:SetPoint("TOPLEFT", 0, -tops[i])
+        end
     end
-    for i = used + 1, #rowPool do rowPool[i]:Hide() end
+    for i = rows + 1, #rowPool do rowPool[i]:Hide() end
+    for i = navs + 1, #navPool do navPool[i]:Hide() end
+end
+
+-- the boss being read: the last card whose top has passed the view's upper part
+local function Reading()
+    local y = (frame.detailScroll:GetVerticalScroll() or 0) + 60
+    local best
+    for index, top in pairs(cardTop) do
+        if top <= y and (not best or top > cardTop[best]) then best = index end
+    end
+    return best
 end
 
 local function ResultTitle()
@@ -88,10 +143,11 @@ local function Detail()
     local level = d.min > 0 and L.levels:format(d.min, d.max) or L.levelUnknown
     local fitWord = ({ fits = L.fitsYou, above = L.aboveYou, below = L.belowYou })[fit]
     local parts = { hex .. level .. (fitWord and (" (" .. fitWord .. ")") or "") .. "|r",
-        (d.raid and d.map ~= 0) and (L.raid .. "  ·  " .. L.players:format(d.players)) or DB.Kind(d),
+        (d.raid and d.map ~= 0) and (L.raid .. ", " .. L.players:format(d.players)) or DB.Kind(d),
         L.bosses:format(#d.bosses) }
-    frame.detailMeta:SetText(table.concat(parts, "   ·   "))
-    local width, y = frame.metrics.right - 2 * S.space.inner, 0
+    frame.detailMeta:SetText(table.concat(parts, ", "))
+    local width = frame.metrics.right - 2 * S.space.inner
+    local y = ns.Stage.Head(stage, d, list, width)
     cardAt = {}
     for i, e in ipairs(list) do
         local card = cards[i] or ns.BossCard.Create(frame.detailScroll.content)
@@ -101,24 +157,25 @@ local function Detail()
         cardTop[e.index], cardAt[e.index] = y, card
         y = y + card:Set(e.index, e.boss, width) + 8
     end
+    y = y + ns.Stage.Foot(stage, d, width, y)
     frame.detailScroll.content:SetHeight(math.max(1, y))
 end
 
-function Window:Refresh()
+function Window:Refresh(listOnly)
     if not frame or not frame:IsShown() then return end
     local boosting = ns.Boost.Active()
     ns.Toolbar.Update(frame)
     ns.Layout.Apply(frame)  -- after the labels: chips size to their text
     frame.resultTitle:SetText(ResultTitle())
-    frame.resultScroll.content:SetHeight(math.max(1, #results * ROW))
+    frame.resultScroll.content:SetHeight(math.max(1, Entries()))
     frame.listEmpty:SetShown(#results == 0)
     frame.listEmpty:SetText(boosting and not ns.Sets.On() and not select(3, ns.Boost.Progress()) and L.boostEmpty:format(S.Threshold())
         or (boosting and "" or L.empty))
     self:RenderResults()
-    Detail()
+    if not listOnly then Detail() end
 end
 
-function Window:Search(text, keep)
+function Window:Search(text, keep, listOnly)
     query = text or ""
     local level = DB.Level()
     results, boosted = DB.Search(query, ns.Toolbar.Filter(), level), 0
@@ -133,10 +190,11 @@ function Window:Search(text, keep)
         results = out
     elseif ns.Boost.Active() then
         local out, rest = {}, {}
+        local rating = select(3, ns.Boost.Progress())
         for _, d in ipairs(results) do
             if ns.Boost.Get(d.id) then
                 out[#out + 1] = d
-            elseif DB.Fit(d, level) == "fits" then
+            elseif rating or DB.Fit(d, level) == "fits" then
                 rest[#rest + 1] = d
             end
         end
@@ -149,20 +207,25 @@ function Window:Search(text, keep)
         for _, d in ipairs(rest) do out[#out + 1] = d end
         results = out
     end
+    if ns.Boost.Active() and select(3, ns.Boost.Progress()) then
+        ns.Boost.Note("listRows", #results)
+        if #results == 0 then ns.Boost.Note("listEmpty", ("filter %s, level %s, sets %s"):format(ns.Toolbar.Filter(),
+            tostring(level), tostring(ns.Sets.On()))) end
+    end
     local still = false
     for _, d in ipairs(results) do if d.id == picked then still = true break end end
     if not still and not keep then picked = results[1] and results[1].id or nil end
     if keep then
-        local max = math.max(0, #results * ROW - frame.resultScroll:GetHeight())
+        local max = math.max(0, Entries() - frame.resultScroll:GetHeight())
         frame.resultScroll:SetVerticalScroll(math.min(frame.resultScroll:GetVerticalScroll() or 0, max))
     else
         frame.resultScroll:SetVerticalScroll(0)
     end
-    self:Refresh()
+    self:Refresh(listOnly)
 end
 
--- while items are rated, at most one repaint per THROTTLE seconds
-local waiting = false
+-- while items are rated, at most one list repaint per THROTTLE seconds and one card repaint per DETAIL
+local waiting, detailAt = false, 0
 function Window:BoostChanged()
     if not frame or not frame:IsShown() then return end
     if not select(3, ns.Boost.Progress()) then self:Search(query, true) return end
@@ -170,7 +233,10 @@ function Window:BoostChanged()
     waiting = true
     C_Timer.After(THROTTLE, function()
         waiting = false
-        if frame:IsShown() then Window:Search(query, true) end
+        if not frame:IsShown() then return end
+        local cards = GetTime() - detailAt >= DETAIL
+        if cards then detailAt = GetTime() end
+        Window:Search(query, true, not cards)
     end)
 end
 
@@ -216,17 +282,35 @@ local function DetailPane()
     frame.mapButton:Hide()
     frame.detailScroll = W.ScrollArea(frame.detail)
     frame.detailScroll:SetPoint("TOPLEFT", 0, -S.size.detailHead)
+    stage = ns.Stage.Create(frame.detailScroll.content, { refresh = function() Window:Refresh() end })
+    frame.detailScroll:HookScript("OnVerticalScroll", function()  -- the table of contents follows the reading
+        local now = Reading()
+        if now ~= reading then
+            reading = now
+            Window:RenderResults()
+        end
+    end)
     frame.detailEmpty = T.Text(frame.detail, S.font.meta, "textMuted")
     frame.detailEmpty:SetPoint("CENTER")
 end
 
-local pendingPaint = false
-local function ItemArrived()
-    if pendingPaint or not frame or not frame:IsShown() then return end
-    pendingPaint = true
+-- an item's data came: its icons on the cards repaint (collected for 0.3 s), nothing else
+local arrived = nil
+local function ItemArrived(_, _, itemID)
+    if not frame or not frame:IsShown() or not Sendit.Safe.IsNumber(itemID) then return end
+    if arrived then arrived[itemID] = true return end
+    arrived = { [itemID] = true }
     C_Timer.After(0.3, function()
-        pendingPaint = false
-        Window:Refresh()
+        local ids = arrived
+        arrived = nil
+        if not frame:IsShown() then return end
+        for _, card in ipairs(cards) do
+            if card:IsShown() then
+                for _, icon in ipairs(card.icons) do
+                    if icon:IsShown() and ids[icon.itemID] then icon:Set(icon.itemID, icon.dropChance) end
+                end
+            end
+        end
     end)
 end
 
@@ -262,10 +346,15 @@ local function Create()
             frame.search:SetText("")
             Window:Search("")
         end,
+        picked = function() return picked end,
     })
     ListPane()
     DetailPane()
     frame:SetScript("OnShow", function() Window:Refresh() end)
+    frame:HookScript("OnHide", function()  -- the page's texts and guide rows go with it
+        for _, card in ipairs(cards) do card:Release() end
+        ns.Stage.Release(stage)
+    end)
     frame:RegisterEvent("GET_ITEM_INFO_RECEIVED")
     frame:SetScript("OnEvent", ItemArrived)
     ns.Layout.Enable(frame)

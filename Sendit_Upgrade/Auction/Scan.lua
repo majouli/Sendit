@@ -3,7 +3,8 @@
   per tick (at most BUDGET ms) so the game never stalls. A candidate = one item (id + suffix + bonus ids)
   with its cheapest buyout and the number of auctions. Kept: buyout gear the character can use
   (the row's "usable"), not its own auctions; the slot, quality and price filters apply when ranking,
-  so they work on a kept scan too. A finished scan is kept in Sendit_UpgradeDB.auctionLast.
+  so they work on a kept scan too. A finished scan is kept in Sendit_UpgradeDB.auctionLast = { at, auctions,
+  items } (items in Web's string format; Scan.Compact(last) turns a list kept before into it).
   Scan.Start(onChange) / Stop() / State() -> { phase, done, total, open, auctions, candidates, missing, at }
     phase "loading" | "reading" | "items" | "done" | "throttled" | "closed"; Scan.WaitMinutes()
   Scan.Last() -> at, auctions, web | nil;  Scan.LoadLast(onChange) -> the newer of the kept scan and the
@@ -124,19 +125,30 @@ local function Row(i)
     return "ok"
 end
 
-local KEEP = { "key", "itemID", "link", "buyout", "icon", "equipLoc", "count", "quality" }
-
-local function Copy(c)
+-- candidates -> "id:suffix:bonuses:buyout:count;..." (Web's format; icon, slot and quality come back from the client)
+local function Encode(list)
     local out = {}
-    for _, k in ipairs(KEEP) do out[k] = c[k] end
-    return out
+    for _, c in ipairs(list) do
+        local id, suffix, bonuses = (c.key or ""):match("^(%d+):(%-?%d+):?([%d%.]*)$")
+        if id and type(c.buyout) == "number" then
+            out[#out + 1] = ("%s:%s:%s:%d:%d"):format(id, suffix, bonuses, c.buyout, c.count or 1)
+        end
+    end
+    return table.concat(out, ";")
 end
 
 local function Keep()
     if not ns.db then return end
-    local list = {}
-    for i, c in ipairs(state.candidates) do list[i] = Copy(c) end
-    ns.db.auctionLast = { at = state.at, auctions = state.auctions, candidates = list }
+    ns.db.auctionLast = { at = state.at, auctions = state.auctions, items = Encode(state.candidates) }
+end
+
+-- a scan kept as a list of tables (before the string): into the string, keyed from its link
+function Scan.Compact(last)
+    if type(last) ~= "table" or type(last.candidates) ~= "table" then return end
+    for _, c in ipairs(last.candidates) do
+        if type(c.link) == "string" then c.key = Scan.Key(c.link) or c.key end
+    end
+    last.items, last.candidates = Encode(last.candidates), nil
 end
 
 local function Finish(phase)
@@ -154,7 +166,7 @@ end
 
 local function Kept()
     local last = ns.db and ns.db.auctionLast
-    if last and last.candidates then return last end
+    if last and type(last.items) == "string" then return last end
 end
 
 function Scan.Last()
@@ -168,15 +180,7 @@ function Scan.LoadLast(fn)
     if not at then return false end
     onChange = fn
     generation = generation + 1
-    local list = {}
-    if web then
-        list = Web.Candidates()
-    else
-        for i, c in ipairs(Kept().candidates) do
-            list[i] = Copy(c)
-            list[i].key = type(c.link) == "string" and Scan.Key(c.link) or c.key
-        end
-    end
+    local list = web and Web.Candidates() or Web.Decode(Kept().items, false)
     state = { phase = "done", done = 0, total = 0, open = 0, auctions = auctions, candidates = list, missing = 0,
               at = at, kept = true, web = web }
     Changed()

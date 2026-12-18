@@ -208,6 +208,10 @@ def in_game_scan(wow):
         at = re.search(r'\["at"\]\s*=\s*(\d+)', block)
         at = int(at.group(1)) if at else 0
         pairs = set()
+        items = re.search(r'\["items"\]\s*=\s*"([^"]*)"', block)
+        if items:  # "id:suffix:bonuses:buyout:count;..." (the addon's format since its saved version 3)
+            for m in re.finditer(r"(\d+):-?\d+:[\d.]*:(\d+):\d+", items.group(1)):
+                pairs.add((int(m.group(1)), int(m.group(2))))
         for entry in re.finditer(r"\{([^{}]*)\}", block):
             body = entry.group(1)
             item = re.search(r'\["itemID"\]\s*=\s*(\d+)', body)

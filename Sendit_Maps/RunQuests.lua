@@ -61,7 +61,13 @@ local function QuestRow(parent)
     end)
     r.follow:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:SetText(ns.QuestTrack.Is(self:GetParent().quest.id) and L.questUnfollow or L.questFollow, T.Color("text"))
+        local id = self:GetParent().quest.id
+        GameTooltip:SetText(ns.QuestTrack.Is(id) and L.questUnfollow or L.questFollow, T.Color("text"))
+        local map, goals = ns.Window.Current(), false
+        for _, q in ipairs(map and ns.InstanceQuests.Of(map) or {}) do
+            if q.quest == id and q.kind == "goal" then goals = true end
+        end
+        if ns.QuestTrack.Is(id) and not goals then GameTooltip:AddLine(L.questNoSpots, T.Color("textMuted")) end
         GameTooltip:Show()
     end)
     r.follow:SetScript("OnLeave", function() GameTooltip:Hide() end)
