@@ -90,7 +90,7 @@ local function DoorMark(parent)
     m:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     m:SetScript("OnEnter", function(self) Tip(self, self.title, L.doorTip) end)
     m:SetScript("OnClick", function(self, button)
-        if button ~= "RightButton" then return ns.Nav.Set(self.cave, self.level, self.x, self.y) end
+        if button ~= "RightButton" then return ns.CaveTargets.Door(self.cave, self.level, self.x, self.y) end
         if ns.Catalog.Has(self.target) then ns.Window.Open(self.target) end
     end)
     return m

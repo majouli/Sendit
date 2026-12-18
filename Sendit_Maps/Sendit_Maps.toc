@@ -1,20 +1,22 @@
 ## Interface: 16001
 ## Title: Sendit: Maps
 ## Notes: Maps of every dungeon and raid, level by level, with the bosses. The map key opens it inside an instance. Part of the Sendit suite.
-## Version: 1.15.0
+## Version: 1.16.0
 ## X-License: GPL-3.0
 ## X-Curse-Project-ID: 1836843
 ## IconTexture: Interface\AddOns\Sendit_Maps\Media\Icon
 ## Dependencies: Sendit
-## SavedVariables: SenditMapsEntrances, SenditMapsSpots, SenditMapsDebug, SenditMapsTours, SenditMapsLearned
+## SavedVariables: SenditMapsEntrances, SenditMapsSpots, SenditMapsDebug, SenditMapsTours, SenditMapsLearned, SenditMapsJournal, SenditMapsDoors
 ## SavedVariablesPerCharacter: SenditMapsKills, SenditMapsTracked
 
 Locale.lua
 Init.lua
 Debug.lua
+Fmt.lua
 Perf.lua
 Steady.lua
 Data\Maps.lua
+Data\MapsRaids.lua
 Data\Anchors.lua
 Data\Spots.lua
 Data\SpotHeights.lua
@@ -26,6 +28,7 @@ Data\Art.lua
 Data\ArtGroups.lua
 Data\Completed.lua
 Data\Atlas.lua
+Data\AtlasRaids.lua
 Data\Caves.lua
 Data\WorldDoors.lua
 Data\CaveMinimap.lua
@@ -86,14 +89,17 @@ Nav.lua
 Reach.lua
 CaveTargets.lua
 WorldDoors.lua
+DoorLearn.lua
 RouteLine.lua
 TourBar.lua
 Kills.lua
 RunPlan.lua
 RunGoal.lua
+RunWing.lua
 KillEvidence.lua
 BossSpots.lua
 RunStats.lua
+Journal.lua
 RunLoot.lua
 RunCard.lua
 RunChoices.lua
@@ -103,8 +109,13 @@ RunQuests.lua
 RunPanel.lua
 CavePanel.lua
 MapOptions.lua
+IconButton.lua
+MapMenu.lua
+JournalPanel.lua
 WindowHeader.lua
+SideToggle.lua
 Window.lua
+NewsTour.lua
 LiveMap.lua
 BossLine.lua
 BossLook.lua

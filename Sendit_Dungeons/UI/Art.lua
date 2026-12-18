@@ -91,6 +91,10 @@ function Face(tex, boss, model, display)
 end
 Art.MASK = MASK
 
+local PAD = 8                       -- inside the card's border
+local BIG_W, BIG_H = 240, 230      -- card width, model height
+local SMALL_W, SMALL_H = 190, 150  -- the compact card (map and run panel): names and hints wrap inside
+
 local view
 local function View()
     if view then return view end
@@ -102,12 +106,15 @@ local function View()
     T.Border(view, "accent")
     local ok, model = pcall(CreateFrame, "PlayerModel", nil, view)
     if ok and model then
-        model:SetPoint("TOPLEFT", 6, -6)
+        model:SetPoint("TOPLEFT", PAD, -PAD)
         view.model = model
     end
     view.name = T.Text(view, "label", "accent")
     view.hint = T.Text(view, "caption", "textMuted")
-    view.hint:SetPoint("BOTTOM", 0, 7)
+    for _, fs in ipairs({ view.name, view.hint }) do
+        fs:SetWordWrap(true)
+        fs:SetJustifyH("CENTER")
+    end
     view.facing = 0
     view:SetScript("OnUpdate", function(self, elapsed)
         if not self.model then return end
@@ -124,12 +131,19 @@ function Art.ShowModel(owner, boss, opts)
     local v = View()
     if not v.model or not Load(v.model, boss) then return end
     local hint = opts.hint or ""
-    v:SetSize(opts.small and 150 or 240, (opts.small and 170 or 280) + (hint ~= "" and 14 or 0))
-    v.model:SetPoint("BOTTOMRIGHT", -6, hint ~= "" and 40 or 26)
+    local w, h = opts.small and SMALL_W or BIG_W, opts.small and SMALL_H or BIG_H
+    v.model:SetSize(w - 2 * PAD, h)
+    v.name:SetWidth(w - 2 * PAD)
     v.name:ClearAllPoints()
-    v.name:SetPoint("BOTTOM", 0, hint ~= "" and 22 or 8)
-    v.hint:SetText(hint)
+    v.name:SetPoint("TOP", v.model, "BOTTOM", 0, -PAD)
     v.name:SetText(ns.Database.BossName(boss))
+    v.hint:SetWidth(w - 2 * PAD)
+    v.hint:ClearAllPoints()
+    v.hint:SetPoint("TOP", v.name, "BOTTOM", 0, -3)
+    v.hint:SetText(hint)
+    v.hint:SetShown(hint ~= "")
+    local texts = v.name:GetStringHeight() + (hint ~= "" and 3 + v.hint:GetStringHeight() or 0)
+    v:SetSize(w, PAD + h + PAD + texts + PAD + 2)
     v:ClearAllPoints()
     v:SetPoint("RIGHT", owner, "LEFT", -10, 0)
     v.facing = 0

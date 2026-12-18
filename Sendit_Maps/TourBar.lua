@@ -16,7 +16,7 @@
     TourBar.OnPick(fn(id)) after a pick;  TourBar.Key(run) -> "<key>:<wing>"
   TourBar.Order(id) -> { [npc] = place in the run shown } | nil;  TourBar.Plan(id, run) -> the legs (see there)
   TourBar.Color(n) -> r, g, b of place n;  TourBar.GoalColor(id) -> { r, g, b } of the leg to the goal when it is a
-    boss of the run picked | nil;  TourBar.Name(id, run) -> text (with its wing), TourBar.Short(run) (without), TourBar.Wing(id, run) -> short wing name | nil;  TourBar.Strip(owner, swatches, n, x) -> width: the
+    boss of the run picked | nil;  TourBar.Name(id, run) -> text (with its wing), TourBar.Short(run) (without), TourBar.Wing(id, run) -> short wing name | nil;  TourBar.Spectrum(owner, segs, n, w[, h]) a run's colours as one bar;  TourBar.Strip(owner, swatches, n, x) -> width: the
     run's colours in a row;  TourBar.Focus(npc | nil)
 ]]
 local _, ns = ...
@@ -146,6 +146,25 @@ local function Strip(owner, list, n, x)
 end
 
 TourBar.Strip = Strip
+
+-- a run's colours as one thin rounded bar: a segment per leg in its colour (owner's segs pool), w wide, from x
+function TourBar.Spectrum(owner, segs, n, w, h)
+    h = h or 4
+    local count = math.max(1, n)
+    local each = w / count
+    for k = 1, count do
+        local sg = segs[k] or owner:CreateTexture(nil, "ARTWORK")
+        segs[k] = sg
+        sg:SetTexture(T.WHITE)
+        T.Own(sg)
+        sg:SetVertexColor(TourBar.Color(k))
+        sg:SetSize(math.max(1, each - (count > 1 and 1 or 0)), h)
+        sg:ClearAllPoints()
+        sg:SetPoint("BOTTOMLEFT", owner, "BOTTOMLEFT", (k - 1) * each, 0)
+        sg:SetShown(n > 0)
+    end
+    for k = count + 1, #segs do segs[k]:Hide() end
+end
 
 local function Row(bar, i)
     local r = CreateFrame("Button", nil, bar.list)

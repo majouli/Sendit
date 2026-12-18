@@ -6,6 +6,8 @@
   Own frames on the map canvas only (no Blizzard fields written, no data provider), placed by the client's world ->
   map transform (Art.ZonePos); a watcher on the canvas re-lays them when the map, its zoom, the switch or the language changed.
   WorldDoors.Of(uiMapID) -> { { door, x, y (0..1) }, ... } (cached);  WorldDoors.Name(door) -> text
+  WorldDoors.Near(instance, wx, wy) -> the door of that instance within NEAR yards | nil;  WorldDoors.Waypoint(ui, x, y)
+  WorldDoors.Reset() after the doors changed (DoorLearn adds the learned ones to ns.worldDoors)
 ]]
 local _, ns = ...
 local T = Sendit.Theme
@@ -17,6 +19,7 @@ local SIZE = 22
 local ICON = "Interface\\Icons\\Spell_Arcane_PortalIronForge"
 local MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
 local ZONE = 3  -- Enum.UIMapType.Zone: pins on zone maps and closer, not on continents
+local NEAR = 30  -- yards: a cave map's door is this world door
 local byMap, names = {}, {}
 local pins, watcher, shown = {}, nil, nil
 
@@ -36,6 +39,7 @@ end
 
 -- the wing behind the door: the dungeon of the boss nearest its arrival, when the instance has several
 local function Wing(d)
+    if not d[5] then return nil end  -- a learned door: no arrival known
     local svc = Sendit.Service("dungeons")
     if not (svc and svc.Boss) then return nil end
     local best, wings, seen = nil, 0, {}
@@ -50,13 +54,22 @@ local function Wing(d)
     return wings > 1 and best and best[2] or nil
 end
 
+function WorldDoors.Reset() byMap, names = {}, {} end
+
 function WorldDoors.Name(d)
     local key = tostring(d) .. Sendit.Locale.Code()
     if not names[key] then names[key] = Wing(d) or ns.Catalog.Name(d[1]) end
     return names[key]
 end
 
-local function Waypoint(ui, x, y)
+function WorldDoors.Near(id, wx, wy)
+    for _, d in ipairs(ns.worldDoors or {}) do
+        if d[1] == id and (d[3] - wx) ^ 2 + (d[4] - wy) ^ 2 <= NEAR * NEAR then return d end
+    end
+end
+
+-- Blizzard's own waypoint at a spot of a zone map (x, y 0..1) and its navigation arrow
+function WorldDoors.Waypoint(ui, x, y)
     local api, point = C_Map, _G["UiMapPoint"]
     if not (api and api.SetUserWaypoint and point and point.CreateFromCoordinates) then return end
     pcall(function()
@@ -87,7 +100,7 @@ local function Pin(canvas)
         if button == "RightButton" then
             if ns.Catalog.Has(target) then ns.Window.Open(target) end
         else
-            Waypoint(self.ui, self.spot.x, self.spot.y)
+            WorldDoors.Waypoint(self.ui, self.spot.x, self.spot.y)
         end
     end)
     return p

@@ -1,7 +1,9 @@
 --[[
   News: the entries of the "What's new" window. Every addon of the suite brings its own (its News.lua), so
   only loaded addons register and a player reads only about the modules they have:
-    Sendit:AddNews({ { version = "x.y.z", icon, enUS = { title, text, how }, deDE = .., frFR, esES, ruRU }, .. })
+    Sendit:AddNews({ { version = "x.y.z", icon, enUS = { title, text, how }, deDE = .., frFR, esES, ruRU,
+      tour = id (optional: a Tours id the card's "Show me" starts),
+      pictures = { { file, coords = { l, r, t, b }, map = instance map ID (its name under it) | name }, .. } (optional) }, .. })
   SenditDB.newsSeen = the newest version the player has seen (nil: none yet).
   News.Unseen() -> entries newer than newsSeen, newest version first, at most MAX (none seen yet: the newest
     version only);  News.Newest() -> the newest version's entries;  News.MarkSeen()

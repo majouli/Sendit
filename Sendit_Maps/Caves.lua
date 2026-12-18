@@ -6,9 +6,10 @@
   ns.maps[id] with cave = true, a floor a level) for the Rooms and Drawn looks. A minimap cave with walk data
   (Data/CaveMinimapWalk.lua) gets a room map too, ns.maps[id] with minimap = true: its exits (portals, from
   Data/CaveMinimap.lua), its dungeon entrances (doors) and the way there; its minimap pictures stay its only
-  look. Never in the instance list, no
+  look. An open ruin (Data/CaveMinimap.lua outdoor = true: Dire Maul's) is drawn from the terrain's minimap pictures,
+  is here outdoors too, and its doors have no walk. Never in the instance list, no
   locator (the client gives the position outside instances), no bosses, kills or run panel. The player is in a
-  cave while indoors inside one of its floor boxes on its continent. The client says nothing about a cave's floor
+  cave while indoors (an open ruin: also outdoors) inside one of its floor boxes on its continent. The client says nothing about a cave's floor
   (no height, the zone's map): a cave with walk data follows the path walked (Footing), else where only one floor
   has ground (Data/CaveFloors.lua) that floor is picked once the player reaches it and where floors lie above each
   other the last one stays; a floor the player picks by hand stays until the ground says another (Caves.Ground), or
@@ -64,8 +65,9 @@ end
 
 for i, c in ipairs(ns.caveMinimap or {}) do
     local floor = MinimapFloor(c)
-    ns.art[-(MINIMAP + i)] = { floors = { floor }, cave = { continent = c[1], floors = { floor } }, pick = 1 }
+    ns.art[-(MINIMAP + i)] = { floors = { floor }, cave = { continent = c[1], floors = { floor }, outdoor = c.outdoor }, pick = 1 }
     if c[7] then ns.maps[-(MINIMAP + i)] = MinimapMap(c, floor) end
+    if c.outdoor then ns.outdoorCaves = true end
 end
 
 local Plain = Sendit.Safe.IsPlain
@@ -75,13 +77,15 @@ function Caves.Is(id) return type(id) == "number" and id < 0 and ns.art[id] ~= n
 -- the cave the player is in (the smallest box), and where
 local function Locate()
     if ns.module.profile and ns.module.profile.caves == false then return nil end
-    if IsInInstance() or not (IsIndoors and IsIndoors()) then return nil end
-    local wx, wy, _, map = UnitPosition("player")
+    if IsInInstance() then return nil end
+    local indoors = IsIndoors and IsIndoors()
+    if not (indoors or ns.outdoorCaves) then return nil end
+    local wx, wy, _, map = Sendit.Safe.Call(UnitPosition, "player")
     if not (Plain(wx) and Plain(wy) and Plain(map)) then return nil end
     local best, bestArea
     for id, art in pairs(ns.art) do
         local cave = art.cave
-        if cave and cave.continent == map then
+        if cave and cave.continent == map and (indoors or cave.outdoor) then
             for _, floor in ipairs(cave.floors) do
                 for _, r in ipairs(floor.regions) do
                     if wx >= r[5] and wx <= r[8] and wy >= r[6] and wy <= r[9] then

@@ -17,26 +17,7 @@ ns.RunPanel = RunPanel
 local WIDTH, PAD, HEAD, GUTTER = 290, 14, 26, 12  -- GUTTER: room for the scroll bar
 local EXTRA_HEAD = 20  -- the heading over the log's other quests
 
-local function Clock(seconds)
-    local h, m, s = math.floor(seconds / 3600), math.floor(seconds / 60) % 60, seconds % 60
-    if h > 0 then return ("%d:%02d:%02d"):format(h, m, s) end
-    return ("%d:%02d"):format(m, s)
-end
-
-local function Gold(copper)
-    if copper >= 10000 then copper = copper - copper % 100 end  -- copper only below a gold
-    local fn = C_CurrencyInfo and C_CurrencyInfo.GetCoinTextureString
-    if fn then
-        local ok, text = pcall(fn, copper)
-        if ok and type(text) == "string" then return text end
-    end
-    return ("%dg %ds %dc"):format(math.floor(copper / 10000), math.floor(copper / 100) % 100, copper % 100)
-end
-
-local function Short(n)
-    if n >= 10000 then return ("%.1fk"):format(n / 1000) end
-    return tostring(math.floor(n))
-end
+local Clock, Gold, Short = ns.Fmt.Clock, ns.Fmt.Gold, ns.Fmt.Short
 
 local function Tile(parent)
     local t = CreateFrame("Frame", nil, parent)
@@ -286,6 +267,8 @@ function Methods:Layout()
 end
 
 function Methods:PaintRoute()
+    local switched = self.id and ns.RunWing.Switched(self.id)  -- the run switched to the wing walked into
+    self.routeHead.title:SetText(switched and L.routeSwitched:format(switched) or L.route)
     self.route:Paint()
     self:Layout()
 end

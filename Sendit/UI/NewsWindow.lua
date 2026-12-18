@@ -2,7 +2,8 @@
   NewsWindow: the "What's new" window - a few seconds after login, out of combat, the entries the player
   has not seen yet (News.Unseen: the loaded addons' own, over every version missed, each version under its
   number when there are several); closing it (button, X, Escape) marks them seen. /sendit news and the
-  settings window show the newest version's entries again.
+  settings window show the newest version's entries again. An entry with a tour (entry.tour = Tours id) gets a
+  "Show me" button that starts it; one with pictures (entry.pictures) shows them small under its text, named.
   Sendit.NewsWindow.Show(entries) / Maybe()
 ]]
 local _, ns = ...
@@ -11,6 +12,7 @@ local NewsWindow = {}
 ns.NewsWindow = NewsWindow
 
 local WIDTH, PAD, HEAD, ICON, GAP = 500, 22, 86, 38, 10
+local SHOT_GAP, SHOT_RATIO = 8, 2 / 3  -- the pictures under an entry: two in a row, 3:2
 local win ---@type table
 local cards, heads = {}, {}
 
@@ -39,7 +41,50 @@ local function Card(parent)
     end
     c.howLabel:SetPoint("TOPLEFT", c.body, "BOTTOMLEFT", 0, -9)
     c.how:SetPoint("TOPLEFT", c.howLabel, "BOTTOMLEFT", 0, -3)
+    c.show = W.Button(c, "", function(self)  -- the entry's tour (Tours): the window gives way to it
+        win:Hide()
+        ns.Tours.Start(self.tour)
+    end)
+    c.show:SetHeight(22)
+    c.show:SetPoint("TOPRIGHT", -10, -10)
+    c.shots = {}
     return c
+end
+
+-- an entry's pictures (entry.pictures = { { file, coords = { l, r, t, b }, map = instance map ID | name }, .. }):
+-- small framed shots, two in a row under its text, each with its place's name; -> the height they take
+local function Shots(c, pictures)
+    local w = math.floor((c.textWidth - SHOT_GAP) / 2)
+    local h = math.floor(w * SHOT_RATIO)
+    local rows = 0
+    for i, p in ipairs(pictures or {}) do
+        local s = c.shots[i]
+        if not s then
+            s = CreateFrame("Frame", nil, c)
+            s.tex = s:CreateTexture(nil, "ARTWORK")
+            s.tex:SetPoint("TOPLEFT", 1, -1)
+            s.tex:SetPoint("BOTTOMRIGHT", -1, 1)
+            T.Border(s, "border")
+            s.label = T.Text(c, "caption", "textDim")
+            s.label:SetPoint("TOPLEFT", s, "BOTTOMLEFT", 1, -3)
+            s.label:SetPoint("RIGHT", s, "RIGHT", 0, 0)
+            c.shots[i] = s
+        end
+        s:SetSize(w, h)
+        s.tex:SetTexture(p[1])
+        local k = p.coords or { 0, 1, 0, 1 }
+        s.tex:SetTexCoord(k[1], k[2], k[3], k[4])
+        local name = p.name or (p.map and GetRealZoneText and GetRealZoneText(p.map)) or ""
+        s.label:SetText(name)
+        s:ClearAllPoints()
+        local col, row = (i - 1) % 2, math.floor((i - 1) / 2)
+        s:SetPoint("TOPLEFT", c.how, "BOTTOMLEFT", col * (w + SHOT_GAP), -10 - row * (h + 20))
+        s:Show()
+        s.label:Show()
+        rows = row + 1
+    end
+    for i = #(pictures or {}) + 1, #c.shots do c.shots[i]:Hide() c.shots[i].label:Hide() end
+    return rows > 0 and (10 + rows * (h + 20)) or 0
 end
 
 local function Head(i)
@@ -77,8 +122,11 @@ local function Fill(entries)
         c.body:SetText(text or "")
         c.howLabel:SetText(L.HOW:upper())
         c.how:SetText(how or "")
+        c.show.tour = entry.tour
+        c.show:SetLabel(ns.TourL.SHOW)
+        c.show:SetShown(entry.tour ~= nil and ns.Tours.Has(entry.tour))
         local h = 14 + (c.title:GetStringHeight() or 0) + 6 + (c.body:GetStringHeight() or 0) + 9
-            + (c.howLabel:GetStringHeight() or 0) + 3 + (c.how:GetStringHeight() or 0) + 14
+            + (c.howLabel:GetStringHeight() or 0) + 3 + (c.how:GetStringHeight() or 0) + 14 + Shots(c, entry.pictures)
         h = math.max(h, ICON + 28)
         c:ClearAllPoints()
         c:SetPoint("TOPLEFT", PAD, -y)

@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: Sendit
 ## Notes: Core of the Sendit suite: one window, one design and shared profiles for every Sendit module.
-## Version: 1.15.0
+## Version: 1.16.0
 ## X-License: GPL-3.0
 ## X-Curse-Project-ID: 1836843
 ## IconTexture: Interface\AddOns\Sendit\Media\Icon
@@ -20,6 +20,7 @@ Core\Locale.lua
 Data\ClientNames.lua
 Core\Strings.lua
 Core\News.lua
+Core\Tours.lua
 Core\Profiles.lua
 Core\ErrorLog.lua
 Core\Debug.lua
@@ -54,5 +55,6 @@ UI\ModulePage.lua
 UI\MinimapButton.lua
 UI\AppBar.lua
 UI\NewsWindow.lua
+UI\TourView.lua
 News.lua
 Core\Commands.lua

@@ -8,7 +8,8 @@
   Nav.Clear()
   Nav.ToggleExit(id) the way to the nearest exit, or off when it is the way shown
   Nav.SetOnMap(id, art, level, x, y[, prefer]) a spot of a view's canvas (art: a cave's drawn floor) as the goal / Nav.Goal() -> { id, level, x, y, npc } | nil
-  Nav.Way(id) -> { { level, x, y }, ... }, yards | nil  (nil: no goal there, or still searching)
+  Nav.Way(id) -> { { level, x, y }, ... }, yards | nil  (nil: no goal there, or still searching); a map without walk
+  data (an open ruin) gets the straight line from the player
   Nav.LevelAt(id, x, y, prefer) -> the level whose floor holds a spot (prefer first);  Nav.Here() -> the player's
   last spot { id, level, x, y, wz } | nil
   Nav.OnChange(fn)  after the goal or the way changed
@@ -78,12 +79,28 @@ driver:SetScript("OnUpdate", function(self)
     end
 end)
 
+-- a map without walk data (an open ruin): the way is the straight line from the player
+local function Straight()
+    way, length, locked = nil, nil, nil
+    if not (goal and from) then return end
+    way = { { from[1], from[2], from[3] }, { goal.level, goal.x, goal.y } }
+    local a = ns.maps[goal.id].w2p
+    local px = a and math.max(math.abs(a[1]), math.abs(a[2])) or 1  -- map pixels a yard
+    length = math.sqrt((goal.x - from[2]) ^ 2 + (goal.y - from[3]) ^ 2) / px
+end
+
 function Nav.Set(id, level, x, y, npc, z)
     if not ns.maps[id] then return end
     ns.Trace("goal", id, level, x, y, npc, z)
     goal = { id = id, level = level, x = x, y = y, npc = npc, z = z, shut = Shut(id) }
     if here and here.id == id then from = { here.level, here.x, here.y, here.wz } end
     local grid = ns.Route.Grid(id)
+    if not grid then
+        goal.straight, search = true, nil
+        driver:Hide()
+        Straight()
+        return Changed()
+    end
     search = ns.Route.Search(grid, level, x, y, z, ns.Doors.Blocked(id, grid))
     way, length, locked = nil, nil, nil
     driver:SetShown(search ~= nil)
@@ -192,6 +209,10 @@ ns.Tracker.On(function(s, id)
     if level == goal.level and (s.x - goal.x) ^ 2 + (s.y - goal.y) ^ 2 <= REACH * REACH then return Nav.Clear() end
     if from and from[1] == level and math.abs(from[2] - s.x) + math.abs(from[3] - s.y) < REWALK then return end
     from = { level, s.x, s.y, s.wz }
+    if goal.straight then
+        Straight()
+        return Changed()
+    end
     if search and search.done then Rewalk() end
 end, "nav")
 

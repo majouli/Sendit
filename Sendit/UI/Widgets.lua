@@ -409,7 +409,8 @@ end
 
 -- ScrollArea: a scrolling list like the sidebar's - the wheel eases the offset (at once without animations),
 -- a thin bar shows where the view is (drag it), a chevron at the foot that there is more. sf.content is the
--- parent of the rows; sf:SetVerticalScroll(y) jumps, sf:ScrollTo(y[, now]) glides.
+-- parent of the rows; sf:SetVerticalScroll(y) jumps, sf:ScrollTo(y[, now]) glides. The bar (sf.cover) shows, hides
+-- and fades with the area.
 local WHEEL, EASE, BAR_W, THUMB_MIN = 48, 14, 2, 24
 function W.ScrollArea(parent)
     local sf = CreateFrame("ScrollFrame", nil, parent)
@@ -437,7 +438,12 @@ function W.ScrollArea(parent)
     more:SetSize(16, 10)
     more:SetPoint("BOTTOM", sf, "BOTTOM", 0, 1)
     W.Chevron(more, "textMuted", "down"):SetPoint("CENTER")
-    sf.thumb, sf.track, sf.more = thumb, track, more
+    sf.thumb, sf.track, sf.more, sf.cover = thumb, track, more, cover
+    -- the bar lies on a sibling: it hides and fades with the area
+    -- (the calls, not OnShow / OnHide: those do not fire while the window itself is hidden)
+    local function Follow() cover:SetShown(sf:IsShown()) end
+    for _, m in ipairs({ "Show", "Hide", "SetShown" }) do hooksecurefunc(sf, m, Follow) end
+    hooksecurefunc(sf, "SetAlpha", function(_, a) cover:SetAlpha(a) end)
 
     local function Max() return math.max(0, content:GetHeight() - (sf:GetHeight() or 0)) end
 

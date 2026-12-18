@@ -34,9 +34,10 @@
     word on an NPC first: Kills.ByHand(id, npc, killed), kept in run.hand = { [npc] = bool })
   Kills.OnChange(fn)          after a mark, a run ending, and every entering (also outside)
   Kills.OnLooted(fn(id, npc)) a boss's corpse was looted - the player stands at it
+  Kills.OnEnd(fn(id, run, why)) a run ended, its record just gone (the Journal keeps it; Runs no longer holds it)
   Kills.OnEvidence(fn(kind, evidence, changed)) every evidence applied and every word by hand ("hand", { id, npc,
     killed }) - for the developers' Lab
-  Kills.Current() -> instance map ID, its run (made when missing) | nil outside
+  Kills.Current() -> instance map ID, its run (made when missing) | nil outside;  Kills.Runs() -> { [id] = run } kept now
   Kills.Peek(id) -> that instance's run | nil
   Kills.Own(id) -> that instance's run, made when missing (others keep their fields in it: RunPlan, RunStats)
   Kills.Report() -> lines (/maps probe)
@@ -52,7 +53,7 @@ local AGREE = 3  -- creatures of one copy key after entering that decide the cop
 
 local here, hereZone  -- the instance the player is in (nil outside) and its client name
 local settling  -- since entering, the copy not decided yet: { [copy key] = { [creature] = true, n } }
-local changeFns, lootFns, evidenceFns = {}, {}, {}
+local changeFns, lootFns, evidenceFns, endFns = {}, {}, {}, {}
 
 local function Store()
     local store = SenditMapsKills
@@ -102,7 +103,9 @@ end
 local function Away(run) return type(run.left) == "number" and run.left or nil end
 
 local function End(id, why)
-    Store()[id] = nil
+    local run = Store()[id]
+    Store()[id] = nil  -- gone before anyone hears of it: a listener asking for the runs must not end it again
+    if type(run) == "table" then for _, fn in ipairs(endFns) do pcall(fn, id, run, why) end end
     ns.Debug("kills end", id, why)
     ns.Trace("run ended", id, why)
 end
@@ -319,10 +322,20 @@ Kills.Killed = Killed
 Kills.Peek = Peek
 
 function Kills.OnChange(fn) changeFns[#changeFns + 1] = fn end
+function Kills.OnEnd(fn) endFns[#endFns + 1] = fn end
 
 function Kills.OnLooted(fn) lootFns[#lootFns + 1] = fn end
 
 function Kills.OnEvidence(fn) evidenceFns[#evidenceFns + 1] = fn end
+
+-- every run kept now (an away run past AWAY_LIMIT is gone): { [instance map ID] = run }
+function Kills.Runs()
+    local out = {}
+    for id in pairs(Store()) do
+        if type(id) == "number" then out[id] = Peek(id) end
+    end
+    return out
+end
 
 function Kills.Current()
     if not here then return nil end

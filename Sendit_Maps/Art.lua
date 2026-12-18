@@ -2,8 +2,10 @@
   Art: the drawn dungeon and raid maps the client ships (Data/Art.lua), and where a world position lies on
   them. A floor's regions map a world box onto a part of its art (several boxes per floor, by height).
   Art.Has(id) / Art.Floors(id) -> floors | nil
-  Art.Locate(id, wx, wy[, wz][, rooms]) -> floor index, x, y (art pixels) | nil  (the floor whose rooms hold the point,
-    as the client assigns floors by room (Data/ArtGroups.lua); else the floor whose box holds it - with a
+  Art.Locate(id, wx, wy[, wz][, rooms][, room]) -> floor index, x, y (art pixels) | nil  (the floor whose rooms hold the point,
+    as the client assigns floors by room (Data/ArtGroups.lua); else, where the client's rooms are unknown (Dire Maul)
+    and the room the player stands in is (room: its group index on the room map), that room's floor - one per room,
+    so the floor holds still while the player walks inside it; else the floor whose box holds it - with a
     height the box must hold that too; of several (floors drawn one above the other) the one whose pinned boss is
     nearest (its server spot, height counted), else the smallest box; a cave: the floor picked, Caves - a spot beyond its
     drawn part sits on the drawing's edge towards it)
@@ -145,12 +147,41 @@ local function ByRoom(id, floors, wx, wy, wz)
     return best.f
 end
 
+-- a room's floor where the client's room assignment is unknown: of the floors whose boxes hold the room's middle,
+-- the one with the nearest pinned boss (its height counted) - worked out once per room
+local roomFloor = {}
+local function RoomFloor(id, floors, gi)
+    local map = ns.maps[id]
+    local g = map and map.groups and map.groups[gi]
+    if not (g and g.box) then return nil end
+    roomFloor[id] = roomFloor[id] or {}
+    local known = roomFloor[id][gi]
+    if known ~= nil then return known or nil end
+    local wx, wy = Art.FromTiles(map, g.box[1] + g.box[3] / 2, g.box[2] + g.box[4] / 2)
+    local wz = g.z and (g.z[1] + g.z[2]) / 2
+    local held, count, only = {}, 0, nil
+    for f, floor in ipairs(wx and floors or {}) do
+        for _, r in ipairs(floor.regions) do
+            if not held[f] and Inside(r, wx, wy) then held[f], count, only = r, count + 1, f end
+        end
+    end
+    local f = count == 1 and only or (count > 1 and NearestPinned(id, floors, held, wx, wy, wz)) or nil
+    roomFloor[id][gi] = f or false
+    return f
+end
+
 -- the floor and box that hold a world point: by room, else by box (with a height: in its height range too; of
 -- floors drawn one above the other the nearest pinned boss's, else the smallest box); rooms: a map of several floors
 -- that all know their rooms shows a point in none of them on no floor
-local function Find(id, floors, wx, wy, wz, rooms)
+local function Find(id, floors, wx, wy, wz, rooms, room)
     local byRoom = ByRoom(id, floors, wx, wy, wz)
     if byRoom then return byRoom, floors[byRoom].regions[1] end
+    if room and not floors[1].groups then
+        local f = RoomFloor(id, floors, room)
+        for _, r in ipairs(f and floors[f].regions or {}) do
+            if Inside(r, wx, wy, wz) then return f, r end
+        end
+    end
     if rooms and #floors > 1 then  -- one floor: every point in its box is on it (the Sunken Temple)
         local all = true
         for _, floor in ipairs(floors) do all = all and floor.groups ~= nil end
@@ -216,7 +247,7 @@ function Art.WorldAt(id, f, x, y)
     return nil
 end
 
-function Art.Locate(id, wx, wy, wz, rooms)
+function Art.Locate(id, wx, wy, wz, rooms, room)
     local floors = Art.Floors(id)
     if not floors then return nil end
     local f, r
@@ -228,7 +259,7 @@ function Art.Locate(id, wx, wy, wz, rooms)
         end
         if not r and floors[pick].regions[1] then f, r, edge = pick, floors[pick].regions[1], true end
     else
-        f, r = Find(id, floors, wx, wy, wz, rooms)
+        f, r = Find(id, floors, wx, wy, wz, rooms, room)
     end
     if not f then return nil end
     if floors[f].frame then return f, Framed(floors[f], wx, wy) end

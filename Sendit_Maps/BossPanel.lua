@@ -298,11 +298,9 @@ function BossPanel.Create(window)
             if panel:IsShown() then panel:PaintBody(true) end
         end)
     end)
-    Sendit.OnSettingsChanged(function()  -- the upgrades switch, a language switch
-        if panel:IsShown() and panel.npc then
-            Texts()
-            panel:ShowBoss(panel.npc)
-        end
+    Sendit.OnSettingsChanged(function()  -- the upgrades switch, a language switch (the captions even while hidden)
+        Texts()
+        if panel:IsShown() and panel.npc then panel:ShowBoss(panel.npc) end
     end)
     ns.Nav.OnChange(function() if panel:IsShown() then panel:PaintState() end end)
     ns.Kills.OnChange(function() if panel:IsShown() then panel:PaintState() end end)

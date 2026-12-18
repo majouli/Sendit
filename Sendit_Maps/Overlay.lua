@@ -19,7 +19,7 @@ local L = ns.L
 local Overlay = {}
 ns.Overlay = Overlay
 
-local SIZE, MIN_ZOOM, MAX_ZOOM, STEP = 240, 0.4, 4, 1.2
+local SIZE, MIN_ZOOM, MAX_ZOOM, STEP = 240, 0.1, 4, 1.2  -- out to a whole ruin or wing in the small window
 local MIN_SIZE, MAX_SIZE = 160, 520
 local LEVEL = 500
 local CORNER = { "TOPRIGHT", "TOPRIGHT", -8, -8 }
@@ -29,7 +29,7 @@ local MOVE_ICON = "Interface\\Cursor\\UI-Cursor-Move"
 local ME_ICON = "Interface\\Minimap\\MinimapArrow"
 local EXIT_ICON = "Interface\\AddOns\\Sendit_Maps\\Media\\Exit"  -- our own pictograms, white: tinted
 local GEAR_ICON = "Interface\\AddOns\\Sendit_Maps\\Media\\Gear"
-local FLAG_ICON = "Interface\\AddOns\\Sendit_Maps\\Media\\Flag"
+local DOOR_ICON = "Interface\\Icons\\Spell_Arcane_PortalIronForge"  -- the dungeon entrance, as on the map
 
 local frame, live, bar
 
@@ -56,7 +56,12 @@ local function Knob(icon, tip, tint)
     k.icon:SetTexture(icon)
     k.icon:SetSize(ICON, ICON)
     k.icon:SetPoint("CENTER")
-    if tint then T.Paint(k.icon, tint) end
+    if tint then
+        T.Paint(k.icon, tint)
+    else  -- a picture of the game's own: round, a little bigger
+        k.icon:SetSize(ICON + 4, ICON + 4)
+        T.RoundOff(k.icon)
+    end
     k:SetScript("OnEnter", function(self)
         for _, e in ipairs(edges) do T.Paint(e, "accent") end
         GameTooltip:SetOwner(self, "ANCHOR_LEFT")
@@ -143,9 +148,9 @@ local function Create()
     frame.move = Knob(MOVE_ICON, function() return L.overlayMove end)
     W.Movable(frame, frame.move, { store = db, key = "point", default = CORNER })
     frame.gear = Knob(GEAR_ICON, function() return L.mapOptions end, "text")
-    frame.gear:SetScript("OnClick", function(self) ns.MapOptions.Show(self) end)
+    frame.gear:SetScript("OnClick", function(self) ns.MapMenu.Show(self) end)
     frame.gear:Hide()
-    frame.targets = Knob(FLAG_ICON, function() return L.caveTargets end, "accent")
+    frame.targets = Knob(DOOR_ICON, function() return L.caveTargets end)
     frame.targets:SetScript("OnClick", function(self) ns.CavePanel.Popup(self, live.shown) end)
     frame.targets:Hide()
     frame.exit = Knob(EXIT_ICON, function() return L.exitTip end, "danger")

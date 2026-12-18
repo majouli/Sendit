@@ -1,7 +1,7 @@
 Hand-drawn maps of the new WoW: Forever dungeons
 ================================================
 
-The pictures in this folder (*.blp) are by Santiago Reyes, Atlas de Azeroth: Forever
+The pictures in this folder (*.blp, *.tga) are by Santiago Reyes, Atlas de Azeroth: Forever
 https://sreyesmaps.com/post/proyecto-atlas-de-azeroth-forever
 
 They are used with his permission (given to Sendit on 2026-11-29: "feel free to use them however you like"), unchanged, with his watermark and credit. They are his art,
@@ -9,7 +9,10 @@ reinterpretations of the game's places, not official World of Warcraft art. They
 by the GPL-3.0 licence of Sendit; all rights stay with Santiago Reyes. Do not reuse them without
 his permission.
 
-Where each map lies in the game world (Data/Atlas.lua: the frames turning world positions into
+The raids' maps (The Barrow Deeps, Hyjal Summit: *.tga) come from his own downloads on sreyesmaps.com;
+where they lie in the game world (Data/AtlasRaids.lua) is Sendit's own fit to the game's room models.
+
+Where each dungeon map lies in the game world (Data/Atlas.lua: the frames turning world positions into
 map positions, and the hand-set boss spots) comes from ForeverDungeonRoutes by Checkov23,
 https://github.com/Checkov23/ForeverDungeonRoutes, under the MIT licence:
 

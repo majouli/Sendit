@@ -1,8 +1,8 @@
 --[[
   RunChoices: the runs to pick at the top of the run panel's route part (RunRoute). No run picked: the runs to pick
   from, grouped under their wing, with a hint; one picked: it on top with its wing over its name (a click unfolds the
-  others), "reset" while the order is the player's, "save as a run" while the order is the player's or a boss is
-  skipped: a name typed in place, the run saved (OwnTours: the order, the skipped left out) and picked; a saved run's
+  others), "reset" while the order is the player's, "save as a run" (pulsing PULSES times when it comes up) while the
+  order is the player's or a boss is skipped: a name typed in place, the run saved (OwnTours: the order, the skipped left out) and picked; a saved run's
   row has a delete button; the Sendit Route's needs (green in the bags, red not) and its note below.
   RunChoices.Attach(part) its widgets on the part;  part:PlaceChoices(y, width) -> y below them;  part:HideChoices();  part:ChoiceTexts()
 ]]
@@ -12,24 +12,36 @@ local L = ns.L
 local RunChoices = {}
 ns.RunChoices = RunChoices
 
-local CHOICE, PICKED, WING, SWATCH_X = 26, 36, 18, 10  -- a run's row, the picked one with its wing, a wing heading
+local CHOICE, PICKED, WING = 46, 56, 18  -- a run's row, the picked one with its wing, a wing heading
+local PULSES = 3  -- "save as a run" pulses this often when it comes up
+local ICON_X, TEXT_X, RIGHT = 12, 40, 26    -- the kind's picture, the name, the stats' right edge
+local SENDIT_ICON = "Interface\\AddOns\\Sendit\\Media\\Icon"
+-- a run's kind: its picture (a glyph, or the suite's icon for the Sendit Route)
+local KIND = { all = "skull", ["end"] = "damage" }
 local function Yards(n) return ns.BossLook.Yards(n) end
 local Part = {}
 
--- a run to pick: its colours, its name, its yards
+-- a run to pick: its kind's picture, its name, its yards over its bosses, its colours as a bar at the bottom
 local function Choice(part)
     local r = CreateFrame("Button", nil, part.content)
     r:SetHeight(CHOICE)
     r.bg = T.Fill(r, "panelAlt", "BACKGROUND")
     r.bg:SetAllPoints()
     T.Fill(r, "hover", "HIGHLIGHT"):SetAllPoints()
-    r.swatches = {}
+    r.edges = T.Border(r, "border")
+    r.icon = r:CreateTexture(nil, "ARTWORK")
+    r.icon:SetSize(18, 18)
+    r.bar = CreateFrame("Frame", nil, r)
+    r.bar:SetHeight(3)
+    r.bar:SetPoint("BOTTOMLEFT", TEXT_X, 8)
+    r.bar:SetPoint("BOTTOMRIGHT", -RIGHT, 8)
+    r.segs = {}
     r.text = T.Text(r, "label", "text")
     r.text:SetWordWrap(false)
     r.wing = T.Text(r, "caption", "accent")  -- the picked run's wing, over its name
     r.wing:SetWordWrap(false)
-    r.yards = T.Text(r, "caption", "textDim")
-    r.yards:SetPoint("RIGHT", -24, 0)
+    r.yards = T.Text(r, "label", "textDim")
+    r.count = T.Text(r, "caption", "textMuted")
     r.chevron = W.Chevron(r, "textDim", "down")
     r.chevron:SetPoint("RIGHT", -10, 0)
     r.delete = W.Close(r, function()  -- a run the player saved: gone (picked, none is)
@@ -144,39 +156,64 @@ function Part:PlaceChoices(y, width)
         local r = self.choices[i] or Choice(self)
         self.choices[i] = r
         r.tour, r.fold = row.tour, row.fold
-        local strip = ns.TourBar.Strip(r, r.swatches, row.tour and #row.tour.stops or 0, SWATCH_X)
+        local t = row.tour
         local two = row.fold and wing ~= nil  -- the picked run: its wing over its name
-        local left = SWATCH_X + strip + (strip > 0 and 8 or 0)
+        local h = two and PICKED or CHOICE
+        r:SetHeight(h)
+        -- its kind's picture: the suite's icon for the Sendit Route, a glyph for the others (none: no picture)
+        r.icon:ClearAllPoints()
+        r.icon:SetPoint("LEFT", ICON_X, 3)
+        if t and t.key == "sendit" then
+            r.icon:SetTexture(SENDIT_ICON)
+            r.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+            T.Own(r.icon)
+            r.icon:SetVertexColor(1, 1, 1)
+            r.icon:Show()
+        elseif t then
+            r.icon:Show()
+            Sendit.Glyphs.Set(r.icon, t.name and "upgrade" or KIND[t.key] or "skull", row.fold and "accent" or "textDim")
+        else
+            r.icon:Hide()
+        end
         r.wing:SetShown(two)
         r.wing:ClearAllPoints()
         r.text:ClearAllPoints()
+        local own = t ~= nil and t.name ~= nil and not row.fold
+        local right = own and -(RIGHT + 4) or -RIGHT
+        r.yards:ClearAllPoints()
+        r.yards:SetPoint("TOPRIGHT", right, two and -12 or -8)
+        r.count:ClearAllPoints()
+        r.count:SetPoint("TOPRIGHT", r.yards, "BOTTOMRIGHT", 0, -2)
         if two then
             r.wing:SetText(wing)
-            r.wing:SetPoint("TOPLEFT", left, -5)
-            r.wing:SetPoint("RIGHT", r.yards, "LEFT", -6, 0)
+            r.wing:SetPoint("TOPLEFT", TEXT_X, -7)
+            r.wing:SetPoint("RIGHT", r.yards, "LEFT", -8, 0)
             r.wing:SetJustifyH("LEFT")
-            r.text:SetPoint("BOTTOMLEFT", left, 5)
+            r.text:SetPoint("TOPLEFT", r.wing, "BOTTOMLEFT", 0, -3)
         else
-            r.text:SetPoint("LEFT", left, 0)
+            r.text:SetPoint("TOPLEFT", TEXT_X, -9)
         end
-        r.text:SetPoint("RIGHT", r.yards, "LEFT", -6, 0)
+        r.text:SetPoint("RIGHT", r.yards, "LEFT", -8, 0)
         r.text:SetJustifyH("LEFT")
-        r.text:SetText(row.tour and ns.TourBar.Short(row.tour) or L.tourNone)
+        r.text:SetText(t and ns.TourBar.Short(t) or L.tourNone)
         T.Paint(r.text, row.fold and "accent" or "text")
-        r.yards:SetText(row.tour and (#row.tour.stops .. ", " .. Yards(row.tour.yards)) or "")
+        r.yards:SetText(t and Yards(t.yards) or "")
+        r.count:SetText(t and L.tourBossCount:format(#t.stops) or "")
+        r.bar:SetShown(t ~= nil)
+        r.bar:ClearAllPoints()
+        r.bar:SetPoint("BOTTOMLEFT", TEXT_X, 8)
+        r.bar:SetPoint("BOTTOMRIGHT", right, 8)
+        if t then ns.TourBar.Spectrum(r.bar, r.segs, #t.stops, width - TEXT_X + right, 3) end
         r.chevron:SetShown(row.fold == true)
-        local own = row.tour ~= nil and row.tour.name ~= nil and not row.fold
         r.delete:SetShown(own)
-        r.yards:SetPoint("RIGHT", own and -28 or -24, 0)
         r.chevron:Point(self.unfolded and "up" or "down")
         T.Paint(r.bg, row.fold and "panelAlt" or "bg")
-        local h = two and PICKED or CHOICE
-        r:SetHeight(h)
+        for _, e in ipairs(r.edges) do T.Paint(e, row.fold and "accent" or "border", row.fold and 0.6 or nil) end
         r:ClearAllPoints()
         r:SetPoint("TOPLEFT", 0, -y)
         r:SetWidth(width)
         r:Show()
-        y = y + h + 2
+        y = y + h + 6
     end
     for i = heads + 1, #self.wingHeads do self.wingHeads[i]:Hide() end
     for i = #rows + 1, #self.choices do self.choices[i]:Hide() end
@@ -185,7 +222,9 @@ function Part:PlaceChoices(y, width)
     for _, npc in ipairs(picked and picked.stops or {}) do skipped = skipped or ns.RunPlan.Skipped(id, npc) == true end
     if not (moved or skipped) then self.naming = false end
     self.reset:SetShown(moved)
+    local wasSave = self.save:IsShown()
     self.save:SetShown((moved or skipped) and not self.naming)
+    if self.save:IsShown() and not wasSave then self.save:Pulse() end  -- just changed: it calls for a moment
     if moved then
         self.reset:ClearAllPoints()
         self.reset:SetPoint("TOPRIGHT", self.content, "TOPLEFT", width, -y - 2)
@@ -253,6 +292,31 @@ function RunChoices.Attach(part)
     part.save:SetSize(160, 16)
     part.save.text = T.Text(part.save, "caption", "accent")
     part.save.text:SetPoint("LEFT")
+    -- a few soft pulses when it comes up (PULSES times)
+    local pulse = part.save:CreateAnimationGroup()
+    local down = pulse:CreateAnimation("Alpha")
+    down:SetFromAlpha(1)
+    down:SetToAlpha(0.25)
+    down:SetDuration(0.4)
+    down:SetSmoothing("IN_OUT")
+    local up = pulse:CreateAnimation("Alpha")
+    up:SetFromAlpha(0.25)
+    up:SetToAlpha(1)
+    up:SetDuration(0.4)
+    up:SetSmoothing("IN_OUT")
+    up:SetOrder(2)
+    local left = 0
+    pulse:SetScript("OnFinished", function(g)
+        left = left - 1
+        if left > 0 then g:Play() end
+    end)
+    function part.save:Pulse()
+        if not T.Animated() then return end
+        pulse:Stop()
+        left = PULSES
+        pulse:Play()
+    end
+    function part.save:PulsesLeft() return left end
     part.save:SetScript("OnEnter", function(self) T.Paint(self.text, "text") end)
     part.save:SetScript("OnLeave", function(self) T.Paint(self.text, "accent") end)
     part.save:SetScript("OnClick", function()

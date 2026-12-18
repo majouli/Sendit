@@ -294,7 +294,7 @@ function Methods:ShowDoors(id, place)
             local m = self:Pool("doors", P.Door, shown, 612)
             m.mapX, m.mapY = x, y
             m.cave, m.target, m.level, m.x, m.y = id, d[1], d[2], d[3], d[4]
-            m.title = ns.Catalog.Name(d[1])
+            m.title = ns.CaveTargets.DoorName(id, d)
             m.label:SetText(m.title)
             m.label:SetShown(not self.compact)
             m:Show()

@@ -13,7 +13,7 @@
   changes; a level browsed by hand stays until the player walks on MOVE yards RETURN s after. The way to the goal
   (Nav, RouteLine); a shift-click on the room map sets the goal there.
   Window.Tracking() -> on;  Window.Level() -> the level / floor shown (0: all)
-  Window.Refresh() after a settings or language change.  Account: ns.module.db.window (point); a fixed size.
+  Window.Refresh() after a settings or language change.  Account: ns.module.db.window (point, listFolded: the list folded away by SideToggle); a fixed size.
 ]]
 local _, ns = ...
 local T, W = Sendit.Theme, Sendit.Widgets
@@ -156,9 +156,7 @@ local function Show(id)
     current = id
     if not ns.Caves.Is(id) then ns.module.db.last = id end
     boss:Close()
-    frame.noArt:SetShown(not ns.Art.Has(id))
     frame.exit:SetShown(ns.Caves.Is(id) and ns.maps[id] ~= nil and #ns.Entrances.Of(id) > 0)
-    frame.style:SetShown(ns.Catalog.HasRooms(id))  -- a cave without rooms has Blizzard's map only
     ns.Perf.Time("open run panel", run.ShowFor, run, id)
     ns.BossRows.Prepare(id)  -- the bosses' ability texts asked for now: a boss card opens whole
     cave:ShowFor(ns.Caves.Is(id) and id or nil)
@@ -287,12 +285,15 @@ local function Create()
     frame.mapArea = CreateFrame("Frame", nil, frame)
     frame.mapArea:SetPoint("TOPLEFT", SIDE + 1, -HEADER - 1)
     frame.mapArea:SetPoint("BOTTOMRIGHT", -1, 1)
+    frame.fold = ns.SideToggle.Create(frame, frame.list, split, frame.mapArea, SIDE, db)
     run = ns.RunPanel.Create(frame)
     cave = ns.CavePanel.Create(frame)
     boss = ns.BossPanel.Create(frame)
     boss:SetFrameLevel(math.max(run:GetFrameLevel(), run.tab:GetFrameLevel()) + 20)  -- a boss lies over the run and its tab
     frame.mapBg = T.Fill(frame.mapArea, "panel", "BACKGROUND")
     frame.mapBg:SetAllPoints()
+    frame.journalPanel = ns.JournalPanel.Create(frame.mapArea)
+    frame.journalPanel:SetScript("OnHide", function() frame.journal:SetActive(false) end)
     frame.viewport = CreateFrame("Frame", nil, frame.mapArea)
     frame.viewport:SetAllPoints()
     rooms = ns.Canvas.Create(frame.viewport)
@@ -359,9 +360,18 @@ local function Create()
     view.onShiftClick = function(x, y)  -- a spot of the room map becomes the goal (a cave's drawn map too)
         ns.Nav.SetOnMap(current, mode ~= "rooms", level, x, y, level ~= 0 and level or lastLevel)
     end
-    frame:SetScript("OnShow", function() ns.Tracker.Want("window", true) end)
+    frame.routes, frame.runPanel = tours, run
+    frame:SetScript("OnShow", function()
+        ns.Tracker.Want("window", true)
+        Sendit.Tours.Offer(ns.TOUR)  -- what is new in this version, once
+    end)
     frame:SetScript("OnHide", function() ns.Tracker.Want("window", false) end)
-    frame.viewport:SetScript("OnSizeChanged", function() if view.canvas.map then view:Apply() end end)
+    local lastW = frame.viewport:GetWidth()
+    frame.viewport:SetScript("OnSizeChanged", function(_, w)  -- a wider or narrower map (the list folded) keeps its middle
+        if lastW and w and lastW > 0 then view.x = view.x + (w - lastW) / 2 end
+        lastW = w
+        if view.canvas.map then view:Apply() end
+    end)
 
 end
 
@@ -376,7 +386,7 @@ function Window.Open(id)
     end
     frame:Show()
     if not (id == current and ns.Tracker.Running() == current) then  -- still tracking here: the status stays
-        frame.sub:SetText(here and not ns.Catalog.Has(here) and L.noMap or L.subtitle)  -- inside one without a map
+        frame.Say(here and not ns.Catalog.Has(here) and L.noMap or nil)  -- inside one without a map
     end
     if id and id ~= current then
         Show(id)
@@ -390,7 +400,10 @@ function Window.Open(id)
     end
 end
 
-local function Status(text) frame.sub:SetText(text) end
+local function Status(text) frame.Say(text) end
+
+-- a word in the header's status line (nil: none)
+function Window.Say(text) if frame then frame.Say(text) end end
 
 function Window.Tracking() return Window.Shown() and ns.Tracker.Running() == current end
 
@@ -417,10 +430,10 @@ end
 
 local function TrackArt(s)
     local floor, px, py = ns.Art.Player(current, s and s.wx, s and s.wy)  -- the client's own floor and transform
-    if not floor and s and s.wx then floor, px, py = ns.Art.Locate(current, s.wx, s.wy, s.wz) end
+    if not floor and s and s.wx then floor, px, py = ns.Art.Locate(current, s.wx, s.wy, s.wz, nil, s.room) end
     if not floor then
         player:Hide()
-        Status(s and L.outside or (ns.Tracker.Locating() and L.locating or L.subtitle))
+        Status(s and L.outside or (ns.Tracker.Locating() and L.locating or nil))
         return
     end
     floor, px, py = ns.Art.Hold(steadyFloor, current, floor, px, py, s)
@@ -442,7 +455,7 @@ local function Track(s, id)
     if mode == "art" then return TrackArt(s) end
     if not s or s.outside or not s.x then
         player:Hide()
-        Status(s and L.outside or (ns.Tracker.Locating() and L.locating or L.subtitle))
+        Status(s and L.outside or (ns.Tracker.Locating() and L.locating or nil))
         if room then room = nil; PaintRoom() end
         return
     end
@@ -525,18 +538,12 @@ function Window.Current() return current end
 
 function Window.Refresh()
     if frame then
-        frame.compact.on:SetShown(ns.module.profile.overlay == true)  -- the compact map's switch state
-        frame.caves.on:SetShown(ns.module.profile.caves ~= false)
-        frame.compact:Refresh()  -- labels follow a language switch
-        frame.exit:Refresh()
-        frame.caves:Refresh()
-        frame.world:Refresh()
-        frame.style:Refresh()  -- also a style chosen on the Maps page
+        frame.exit:Refresh()  -- labels follow a language switch
         frame.fadeColor()
     end
     if not Window.Shown() then return end
     BuildList()
-    frame.sub:SetText(L.subtitle)
+    frame.Say(nil)
     if current then
         local look, style = Mode(current)
         if look ~= mode or (look == "rooms" and style ~= rooms.style) then return Show(current) end  -- the style changed

@@ -3,6 +3,63 @@
 ]]
 Sendit:AddNews({
     {
+        version = "1.16.0", icon = "Interface\\AddOns\\Sendit_Maps\\Media\\Icon", tour = "maps-1.16.0",
+        enUS = {
+            "A journal of your runs",
+            "Every dungeon run is kept: when, how long, the gold you made, the bosses down and who was with you. A new group or a reset starts a new entry, and a quick in and out doesn't count. Filter by day, week or state, search for places and players, delete what you don't want. The list of dungeons folds away for more room, and the routes are easier to tell apart.",
+            "Map (M): the book at the top.",
+        },
+        deDE = {
+            "Ein Journal deiner Läufe",
+            "Jeder Dungeonlauf wird festgehalten: wann, wie lange, wie viel Gold, welche Bosse und wer dabei war. Eine neue Gruppe oder ein Reset beginnt einen neuen Eintrag, kurz rein und raus zählt nicht. Filtern nach Tag, Woche oder Stand, Orte und Spieler suchen, löschen, was du nicht brauchst. Die Dungeonliste lässt sich für mehr Platz einklappen, und die Routen sind leichter auseinanderzuhalten.",
+            "Karte (M): das Buch oben.",
+        },
+        frFR = {
+            "Un journal de vos sorties",
+            "Chaque sortie en donjon est gardée : quand, combien de temps, l'or gagné, les boss tombés et qui était là. Un nouveau groupe ou une réinitialisation ouvre une nouvelle entrée, un simple aller-retour ne compte pas. Filtrez par jour, semaine ou état, cherchez lieux et joueurs, supprimez ce qui ne sert pas. La liste des donjons se replie pour faire de la place et les itinéraires se distinguent mieux.",
+            "Carte (M) : le livre en haut.",
+        },
+        esES = {
+            "Un diario de tus visitas",
+            "Cada visita a una mazmorra queda guardada: cuándo, cuánto tiempo, el oro ganado, los jefes caídos y quién iba contigo. Un grupo nuevo o un reinicio abre otra entrada, entrar y salir sin más no cuenta. Filtra por día, semana o estado, busca lugares y jugadores, borra lo que no quieras. La lista de mazmorras se pliega para dejar sitio y las rutas se distinguen mejor.",
+            "Mapa (M): el libro de arriba.",
+        },
+        ruRU = {
+            "Журнал ваших походов",
+            "Каждый поход в подземелье сохраняется: когда, сколько длился, сколько золота, какие боссы и кто был с вами. Новая группа или сброс начинают новую запись, просто зайти и выйти не считается. Фильтры по дню, неделе и состоянию, поиск мест и игроков, удаление ненужного. Список подземелий сворачивается, а маршруты легче различать.",
+            "Карта (M): книга вверху.",
+        },
+    },
+    {
+        version = "1.16.0", icon = "Interface\\AddOns\\Sendit_Maps\\Media\\Icon",
+        pictures = { { "Interface\\AddOns\\Sendit_Maps\\Media\\Atlas\\barrowdeeps", coords = { 0, 1, 0, 0.667 }, map = 3052 }, { "Interface\\AddOns\\Sendit_Maps\\Media\\Atlas\\hyjalsummit", coords = { 0, 1, 0, 0.667 }, map = 2981 } },
+        enUS = {
+            "The Barrow Deeps and Hyjal Summit",
+            "Both new raids are on the map: Santiago Reyes' hand-drawn maps, and inside you see yourself on them with the way to the next boss. The bosses we could place are there, the others appear once you've killed them. Dungeon entrances that were missing in caves and on the world map show up after you've walked in once, and Dire Maul's ruins get a map of their own with all three wing entrances.",
+            "Map (M) in the raid.",
+        },
+        deDE = {
+            "Die Tiefengrabhügel und der Hyjalgipfel",
+            "Beide neuen Raids sind auf der Karte: mit den handgezeichneten Karten von Santiago Reyes, und drinnen siehst du dich darauf samt Weg zum nächsten Boss. Die Bosse, die wir verorten konnten, stehen schon drauf, die anderen erscheinen, sobald du sie besiegt hast. Dungeon-Eingänge, die in Höhlen und auf der Weltkarte fehlten, tauchen auf, nachdem du einmal hineingegangen bist, und die Ruinen von Düsterbruch haben eine eigene Karte mit allen drei Flügel-Eingängen.",
+            "Karte (M) im Raid.",
+        },
+        frFR = {
+            "Les profondeurs des Saisons et le Sommet d'Hyjal",
+            "Les deux nouveaux raids sont sur la carte : les cartes dessinées à la main par Santiago Reyes, et à l'intérieur vous vous y voyez avec le chemin vers le prochain boss. Les boss que nous avons pu placer y sont, les autres apparaissent une fois vaincus. Les entrées de donjon qui manquaient dans les grottes et sur la carte du monde apparaissent après votre premier passage, et les ruines de Hache-tripes ont leur propre carte avec les trois entrées des ailes.",
+            "Carte (M) dans le raid.",
+        },
+        esES = {
+            "Las Cavernas del Túmulo y la Cima Hyjal",
+            "Las dos bandas nuevas están en el mapa: los mapas dibujados a mano por Santiago Reyes, y dentro te ves en ellos con el camino al siguiente jefe. Los jefes que pudimos situar ya están, los demás aparecen cuando los derrotas. Las entradas de mazmorra que faltaban en cuevas y en el mapa del mundo aparecen tras entrar una vez, y las ruinas de La Masacre tienen su propio mapa con las tres entradas de las alas.",
+            "Mapa (M) en la banda.",
+        },
+        ruRU = {
+            "Обитель и Вершина Хиджала",
+            "Оба новых рейда на карте: нарисованные от руки карты Сантьяго Рейеса, а внутри вы видите себя на них и путь к следующему боссу. Боссы, которых мы смогли разместить, уже отмечены, остальные появятся после победы над ними. Входы в подземелья, которых не было в пещерах и на карте мира, появляются после первого входа, а у руин Забытого Города своя карта со всеми тремя входами в крылья.",
+            "Карта (M) в рейде.",
+        },
+    },
+    {
         version = "1.15.0", icon = "Interface\\AddOns\\Sendit_Maps\\Media\\Icon",
         enUS = {
             "Boss numbers and quest goals",

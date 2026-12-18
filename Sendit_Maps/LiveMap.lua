@@ -113,7 +113,7 @@ function Methods:Track(s, id)
     if id ~= self.shown or self.style ~= ns.module.profile.mapStyle then self:Build(id) end
     if self.art then
         local floor, px, py = ns.Art.Player(id, s and s.wx, s and s.wy)
-        if not floor and s and s.wx then floor, px, py = ns.Art.Locate(id, s.wx, s.wy, s.wz) end
+        if not floor and s and s.wx then floor, px, py = ns.Art.Locate(id, s.wx, s.wy, s.wz, nil, s.room) end
         if not floor then return self.player:Hide() end
         floor, px, py = ns.Art.Hold(self.steady, id, floor, px, py, s)
         if floor ~= self.level then
