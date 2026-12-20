@@ -1,6 +1,6 @@
 --[[
   Catalog: the instances with a map.
-  Catalog.List() -> { { id, name, raid, min } } dungeons first, then raids, each by level
+  Catalog.List() -> { { id, name, raid, min, max } } dungeons first, then raids, each by level
   Catalog.Here() -> the instance map ID the player is in (dungeon or raid) | nil
   Catalog.Spot() -> that, else the cave the player is in (Caves) | nil
   Catalog.Name(id) -> the instance's name in the suite language (else the client's)
@@ -54,7 +54,7 @@ function Catalog.List()
     for id, map in pairs(ids) do
         local info = Info(id)
         out[#out + 1] = { id = id, name = Catalog.Name(id), raid = (info and info.raid) or map.raid == true,
-            min = info and info.min or 0 }
+            min = info and info.min or 0, max = info and info.max or 0 }
     end
     table.sort(out, function(a, b)
         if a.raid ~= b.raid then return not a.raid end

@@ -5,7 +5,7 @@
   the data by tools/gen_quests.py.
   SenditQuestsSeen (account) = { version, quests = { [id] = { title, level, items, choice, xp, money,
                                  giver = { kind, id, map, x, y }, turnIn, seen } } }
-  Recorder.Record(kind) "offer" | "complete";  Recorder.Apply(only)
+  Recorder.Record(kind) "offer" | "complete";  Recorder.Apply(only);  Recorder.Seen(id) -> record | nil
 ]]
 local _, ns = ...
 local Recorder = {}
@@ -53,6 +53,8 @@ local function Here()
     end
     return map, math.floor(x * 10000 + 0.5) / 10000, math.floor(y * 10000 + 0.5) / 10000
 end
+
+function Recorder.Seen(id) return Store()[id] end
 
 function Recorder.Record(kind)
     local id = Call(GetQuestID)

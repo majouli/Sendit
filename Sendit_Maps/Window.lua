@@ -1,5 +1,5 @@
 --[[
-  Window: the map window - instances on the left (yours marked), the map with its levels on the right.
+  Window: the map window - instances on the left (InstanceList: search, filters, folding sections; yours marked), the map with its levels on the right.
   Window.Open([id]) the instance or cave you are in, else the last instance shown / Toggle() / Hide() / Shown()
   A cave (Caves) shows like an instance (its rooms when it has them, else only Blizzard's map), outside the list
   and with its list of where to go (CavePanel) instead of the run panel; the level column picks its floor.
@@ -13,7 +13,8 @@
   changes; a level browsed by hand stays until the player walks on MOVE yards RETURN s after. The way to the goal
   (Nav, RouteLine); a shift-click on the room map sets the goal there.
   Window.Tracking() -> on;  Window.Level() -> the level / floor shown (0: all)
-  Window.Refresh() after a settings or language change.  Account: ns.module.db.window (point, listFolded: the list folded away by SideToggle); a fixed size.
+  Window.Refresh() after a settings or language change.  Account: ns.module.db.window (point, listFolded: the list folded away by SideToggle,
+  InstanceList's listClosed / listFilters); a fixed size.
 ]]
 local _, ns = ...
 local T, W = Sendit.Theme, Sendit.Widgets
@@ -22,7 +23,7 @@ local Window = {}
 ns.Window = Window
 
 local WIDTH, HEIGHT = 1040, 680
-local HEADER, PAD, SIDE, ROW = ns.WindowHeader.HEIGHT, 16, 230, 26
+local HEADER, PAD, SIDE = ns.WindowHeader.HEIGHT, 16, 250
 
 local frame, canvas, rooms, drawn, view, marks, levels, boss, run, cave, player, route, tours
 local mode  -- "art" | "rooms" for the map shown
@@ -34,7 +35,7 @@ local browsed  -- { at, wx, wy }: when (and where the player stood) a level was 
 local Browse
 local current, level = nil, 0
 local steadyFloor = ns.Steady.New()  -- the drawn floor the player is on, held through flips at a boundary
-local rows, heads = {}, {}
+local list  -- the instances on the left (InstanceList)
 
 local function Profile() return ns.module.profile end
 
@@ -134,14 +135,7 @@ local function Banner(id)
     end
 end
 
-local function PaintList()
-    local here = ns.Catalog.Here()
-    for _, row in ipairs(rows) do
-        row.sel:SetShown(row.id == current)
-        row.here:SetShown(row.id == here)
-        T.Paint(row.text, row.id == current and "accent" or "text")
-    end
-end
+local function PaintList() list:Paint(current) end
 
 -- the edges of the map darken (a vignette over the plain map background)
 local function Vignette()
@@ -193,56 +187,7 @@ local function Show(id)
     PaintList()
 end
 
-local function BuildList()
-    local y, r, h = 0, 0, 0
-    local lastRaid
-    for _, e in ipairs(ns.Catalog.List()) do
-        if e.raid ~= lastRaid then
-            lastRaid = e.raid
-            h = h + 1
-            local head = heads[h] or T.Text(frame.list.content, "small", "textMuted")
-            heads[h] = head
-            head:ClearAllPoints()
-            head:SetPoint("TOPLEFT", 8, -y - 8)
-            head:SetText((e.raid and L.raids or L.dungeons):upper())
-            head:Show()
-            y = y + 28
-        end
-        r = r + 1
-        local row = rows[r]
-        if not row then
-            row = CreateFrame("Button", nil, frame.list.content)
-            row:SetHeight(ROW)
-            row:SetPoint("RIGHT")
-            row.sel = T.Fill(row, "selected", "BACKGROUND")
-            row.sel:SetAllPoints()
-            T.Fill(row, "hover", "HIGHLIGHT"):SetAllPoints()
-            row.here = T.Circle(row, "accent", 6, "ARTWORK")
-            row.here:SetPoint("LEFT", 8, 0)
-            row.text = T.Text(row, "label", "text")
-            row.text:SetPoint("LEFT", 20, 0)
-            row.text:SetPoint("RIGHT", -36, 0)
-            row.text:SetJustifyH("LEFT")
-            row.text:SetWordWrap(false)
-            row.lvl = T.Text(row, "small", "textMuted")
-            row.lvl:SetPoint("RIGHT", -8, 0)
-            row:SetScript("OnClick", function(self) Show(self.id) end)
-            rows[r] = row
-        end
-        row:ClearAllPoints()
-        row:SetPoint("TOPLEFT", 0, -y)
-        row:SetPoint("RIGHT")
-        row.id = e.id
-        row.text:SetText(e.name)
-        row.lvl:SetText(e.min > 0 and tostring(e.min) or "")
-        row:Show()
-        y = y + ROW
-    end
-    for i = r + 1, #rows do rows[i]:Hide() end
-    for i = h + 1, #heads do heads[i]:Hide() end
-    frame.list.content:SetHeight(y + 8)
-    PaintList()
-end
+local function BuildList() list:Build() end
 
 local function Create()
     local db = ns.module.db.window
@@ -273,10 +218,14 @@ local function Create()
 
     ns.WindowHeader.Build(frame, drag, Window.Hide)
 
-    frame.list = W.ScrollArea(frame)
-    frame.list:SetPoint("TOPLEFT", 0, -HEADER - 4)
-    frame.list:SetPoint("BOTTOMLEFT", 0, PAD)
-    frame.list:SetWidth(SIDE)
+    list = ns.InstanceList.Create(frame, db, function(id, npc)  -- a boss the search found shows with its loot
+        Show(id)
+        if npc and current == id then Window.ShowBoss(npc) end
+    end)
+    list:SetPoint("TOPLEFT", 0, -HEADER)
+    list:SetPoint("BOTTOMLEFT", 0, PAD)
+    list:SetWidth(SIDE)
+    frame.list = list
     local split = T.Fill(frame, "divider", "ARTWORK")
     split:SetWidth(1)
     split:SetPoint("TOPLEFT", SIDE, -HEADER)
@@ -565,6 +514,7 @@ ns.Route.OnWarm(function(id)
 end)
 ns.Nav.OnChange(function() if Window.Shown() then DrawRoute() end end)
 ns.Kills.OnChange(function() if Window.Shown() and current then SetLevel(level) end end)  -- cross out the dead
+ns.Reals.OnChange(function() if Window.Shown() and current then SetLevel(level) end end)  -- the Reals badges
 ns.BossOrder.OnChange(function(id) if Window.Shown() and current == id then SetLevel(level) end end)
 ns.CaveQuests.OnChange(function()  -- the quest marks (a cave's, an instance's) follow the quest log
     if not (Window.Shown() and current) then return end

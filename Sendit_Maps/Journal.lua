@@ -3,19 +3,21 @@
   (key: instance and start), updated when the run comes back. A run here is one group's: when the group changes (less
   than half of it stays, or the player goes solo / joins one) a new run starts in the same instance copy - its time,
   gold, experience and bosses counted from there (run.seg: the baseline and the group of the part going on).
-    { key, id, zone (with its wings where the instance has them), char, t (started), seconds, gold (copper), xp, max
-      (true: the player was at the top level - no xp to show), bosses = { npc, ... } killed, total (bosses of the wings
-      visited), state, group = { { name, class (file), level, role, seen (s in the group) }, ... }, gone (players there
+    { key, id, zone (with its wings where the instance has them), char, t (started), seconds, gold (copper), xp, reals, max
+      (true: the player was at the top level - no xp to show), bosses = { npc, ... } killed, down / total (the
+      bosses a run needs - BossTally - of the wings visited: down, all), state, group = { { name, class (file), level, role, seen (s in the group) }, ... }, gone (players there
       only a little while) }
-  Wings visited: the wing the player stood in (RunWing, each EVERY s) and the wings of the bosses killed.
+  Wings visited: the wings of the bosses killed; a run without a kill there: the wing the player stood in most (RunWing,
+  each EVERY s) - the way into one wing may lead through another (Blackrock Spire's upper through the lower).
   The group: who was in it each EVERY s inside (seen); the card shows those there most of the run, the rest as a count.
-  state: "done" every boss down; "closed" over without all of them - another instance entered, the instance reset, or
+  state: "done" every boss it needs down; "closed" over without all of them - another instance entered, the instance reset, or
   the client's reset of an empty instance (Kills ends the run after 30 min away); "open" left, may go on (shown, not
   kept yet); "live" the player is in it.
   The group is gathered while inside: everyone seen in it (each roster change, read out of combat only - names and
   levels may come secret then), kept in the part going on (run.seg.group).
   Journal.Entries() -> the runs kept, the open ones and the one going on, newest first; a run of less than BRIEF s
-  without a boss down (only in and out) is neither kept nor shown, but the one going on
+  without a boss down (only in and out) is neither kept nor shown, but the one going on. A kept run not complete is
+  counted again (BossTally changes: a boss found optional later) where the instance has no wings to tell apart.
   Journal.Visits(id) -> times kept for that instance, its newest entry | nil;  Journal.OnChange(fn)
   Journal.Store(id, run) (Kills.OnEnd; tests);  Journal.Look() (each EVERY s inside; tests)
   Journal.Delete(key) the run gone from the Journal for good (one going on or left too: it stays hidden, SenditMapsJournal.hidden)
@@ -73,7 +75,7 @@ end
 -- the part of a run going on: its baseline and group (an older run: the whole run)
 local function Seg(run)
     if type(run.seg) ~= "table" then
-        run.seg = { t = run.started, spent0 = 0, gold0 = 0, xp0 = 0, npcs0 = {},
+        run.seg = { t = run.started, spent0 = 0, gold0 = 0, xp0 = 0, reals0 = 0, npcs0 = {},
             group = type(run.group) == "table" and run.group or {}, wings = type(run.wings) == "table" and run.wings or {} }
         run.group, run.wings = nil, nil
     end
@@ -86,7 +88,7 @@ local function NewSeg(id, run, now)
     local npcs0 = {}
     for _, npc in ipairs(Bosses(run)) do npcs0[npc] = true end
     run.seg = { t = time(), spent0 = stats and stats.seconds or run.spent or 0, gold0 = run.gold or 0, xp0 = run.xp or 0,
-        npcs0 = npcs0, group = {}, wings = {}, now = now }
+        reals0 = run.reals or 0, npcs0 = npcs0, group = {}, wings = {}, now = now }
 end
 
 -- a group change ends the part: less than half of the last group stays, or solo <-> group
@@ -155,7 +157,8 @@ local function Wing()
     local id, run = ns.Kills.Current()
     local wing = id and ns.RunWing and ns.RunWing.WingHere(id)
     if not wing then return end
-    Seg(run).wings[wing] = true
+    local wings = Seg(run).wings
+    wings[wing] = (tonumber(wings[wing]) or 0) + 1
 end
 
 -- the wings of a run (stood in, bosses killed) -> set | nil (no wings), and their names
@@ -169,25 +172,23 @@ local function Wings(id, run, bosses)
     local n = 0
     for _ in pairs(all) do n = n + 1 end
     if n < 2 then return nil end
-    for w in pairs(Seg(run).wings) do wings[w] = true end
     for _, npc in ipairs(bosses) do
         local info = svc and svc.Boss and svc.Boss(npc)
         if info and info.id then wings[info.id] = true end
+    end
+    if not next(wings) then  -- no kill: the wing stood in most (a saved run of before: each stood in, true)
+        local most, best = 0, nil
+        for w, looks in pairs(Seg(run).wings) do
+            looks = looks == true and math.huge or tonumber(looks) or 0
+            if looks > most then most, best = looks, w end
+        end
+        if best then wings[best] = true end
     end
     for w in pairs(wings) do if all[w] then names[#names + 1] = all[w] end end
     table.sort(names)
     return next(wings) and wings or nil, names
 end
 
--- the bosses that count (rare ones are luck): of the wings visited, else of the whole map
-local function Total(id, wings)
-    local svc, n = Sendit.Service("dungeons"), 0
-    for _, b in ipairs(ns.Spots.Of(id, "boss") or {}) do
-        local info = svc and svc.Boss and svc.Boss(b.npc)
-        if not (info and info.rare) and (not wings or (info and wings[info.id])) then n = n + 1 end
-    end
-    return n
-end
 
 local function Entry(id, run, state)
     local live = state == "live"
@@ -209,14 +210,18 @@ local function Entry(id, run, state)
         if not seg.npcs0[npc] then bosses[#bosses + 1] = npc end
     end
     local wings, names = Wings(id, run, bosses)
-    local total = Total(id, wings)
-    if total > 0 and #bosses >= total then state = "done" end
+    local set = {}
+    for _, npc in ipairs(bosses) do set[npc] = true end
+    -- the bosses a run needs (BossTally): of the wings visited, else of the whole map
+    local down, total = ns.BossTally.Count(id, function(npc) return set[npc] end, wings)
+    if total > 0 and down >= total then state = "done" end
     local zone = ns.Catalog.Name(id) or run.zone
     if names and #names > 0 then zone = table.concat(names, ", ") end
     return { key = id .. ":" .. tostring(seg.t), id = id, zone = zone, char = Me(), gone = gone > 0 and gone or nil,
         t = seg.t, seconds = math.max(0, (stats and stats.seconds or run.spent or 0) - seg.spent0),
         gold = math.max(0, (run.gold or 0) - seg.gold0), xp = math.max(0, (run.xp or 0) - seg.xp0),
-        max = run.max, bosses = bosses, total = total, group = group, state = state, live = live or nil }
+        reals = math.max(0, (run.reals or 0) - (seg.reals0 or 0)),
+        max = run.max, bosses = bosses, down = down, total = total, group = group, state = state, live = live or nil }
 end
 
 -- only in and out: too short and no boss down
@@ -237,6 +242,18 @@ function Journal.Store(id, run)
     Changed()
 end
 
+-- a kept run that missed a boss counted as needed then: counted again by today's tally (one-wing instances only:
+-- a kept run does not know the wings it visited)
+local function Recount(e)
+    if e.state == "done" or not e.id or not ns.BossTally.OneWing(e.id) then return e end
+    local set = {}
+    for _, npc in ipairs(e.bosses or {}) do set[npc] = true end
+    local down, total = ns.BossTally.Count(e.id, function(npc) return set[npc] end)
+    e.down, e.total = down, total
+    if total > 0 and down >= total then e.state = "done" end
+    return e
+end
+
 function Journal.Entries()
     local out, kept = {}, {}
     local here, run = ns.Kills.Current()
@@ -246,7 +263,7 @@ function Journal.Entries()
         if id ~= here and r.started and not kept[id .. ":" .. tostring(Seg(r).t)] then out[#out + 1] = Entry(id, r, "open") end
     end
     for _, e in ipairs(Db()) do
-        if not (out[1] and out[1].live and out[1].key == e.key) then out[#out + 1] = e end
+        if not (out[1] and out[1].live and out[1].key == e.key) then out[#out + 1] = Recount(e) end
     end
     local _, hidden = Db()
     for i = #out, 1, -1 do

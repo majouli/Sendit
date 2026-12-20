@@ -1,10 +1,11 @@
 --[[
   Window: the quest journal - list left (search, place and progress filters, virtual rows), the picked
-  quest's chain right (progress bar, timeline, chain rewards). Faction filter starts on the player's own
-  faction (the other one stays pickable). root = quest picked in the list, open =
-  step opened in the timeline. Filters narrow the list, never the chain. Right click: the quest menu
-  (follow the chain, map pins); feedback shows a few seconds by the chain title.
-  Window:Open(text) / OpenQuest(id) / Search(text, keep) / Filter(group, status) / Menu(id) / Follow(id)
+  quest's chain right (progress bar, timeline, chain rewards); no quest picked: the overview (Dashboard) there.
+  Faction filter starts on the player's own faction (the other one stays pickable). root = quest picked in the
+  list, open = step opened in the timeline. Filters narrow the list, never the chain. Right click: the quest menu
+  (follow the chain, map pins); feedback shows a few seconds by the chain title. A chain shown: "< Overview" before
+  its title leads back (Home), as the emblem does.
+  Window:Open(text) / OpenQuest(id) / Search(text, keep) / Filter(group, status) / Menu(id) / Follow(id) / Home()
   Window:Notice(text) / Refresh() / UpdateProgress() / BoostChanged() / Hide()
 ]]
 local _, ns = ...
@@ -14,6 +15,7 @@ local Window = {}
 ns.Window = Window
 local frame, root, open, query
 local autoRoot = false  -- the shown chain was picked for the player (first result), not by a click
+local home = false  -- the overview was asked for: quest events keep it instead of picking a result
 local group, status = "all", "all"
 local faction  -- nil until the window opens: then the player's own faction
 local results, chain = {}, {}
@@ -38,7 +40,7 @@ local function FactionOptions()
 end
 
 local function Pick(id)
-    root, open, autoRoot = id, id, false
+    root, open, autoRoot, home = id, id, false, false
     if id then chain, Window.cycle = DB.Chain(id) else chain, Window.cycle = {}, false end
     Window.scrollToRoot = true
     Window:Refresh()
@@ -68,6 +70,9 @@ end
 local function ChainHead()
     local counts = ns.Progress.Summary(chain)
     frame.chainTitle:SetText(root and DB.Name(root) or "")
+    frame.back:SetShown(#chain > 0)
+    frame.back.text:SetText(L.tabHome)
+    frame.back:SetWidth(frame.back.text:GetStringWidth() + 30)
     local note = Window.cycle and L.cycle or (#chain == 1 and L.isolated or nil)
     frame.summary:SetText(root and (L.summary:format(counts.done, #chain) .. (note and ("   " .. note) or "")) or "")
     T.Paint(frame.summary, Window.cycle and "warning" or "textDim")
@@ -118,6 +123,10 @@ function Window:Refresh()
     frame.listEmpty:SetText(ns.Boost.Active() and L.boostEmpty:format(S.Threshold()) or L.empty)
     ChainHead()
     local width = frame.metrics.right
+    local overview = #chain == 0
+    frame.dash:SetShown(overview)
+    frame.chainScroll:SetShown(not overview)
+    if overview then ns.Dashboard.Render(frame.dash, width, frame.metrics.height) end
     local y, positions = 0, {}
     frame.timeline:SetShown(#chain > 0)
     if #chain > 0 then
@@ -126,8 +135,6 @@ function Window:Refresh()
     y = ChainTotal(y)
     frame.chainScroll.content:SetHeight(math.max(1, y))
     frame.questPositions = positions
-    frame.chainEmpty:SetShown(#chain == 0)
-    frame.chainEmpty:SetText(#results == 0 and "" or L.choose)
     local maxScroll = math.max(0, y - frame.chainScroll:GetHeight())
     local target = frame.chainScroll:GetVerticalScroll() or 0
     if self.scrollToRoot then
@@ -193,7 +200,10 @@ function Window:Search(text, keep)
     faction = faction or OwnFaction()
     results = DB.Search(query, group, status, faction)
     if ns.Boost.Active() then results = Boosted(results) end
-    if not (keep and root and #chain > 0) or (autoRoot and results[1] ~= root) then
+    if not keep then home = false end
+    if home then
+        root, open, chain = nil, nil, {}
+    elseif not (keep and root and #chain > 0) or (autoRoot and results[1] ~= root) then
         local id = (query ~= "" or group ~= "all" or ns.Boost.Active()) and results[1] or nil
         root, open, autoRoot = id, id, id ~= nil
         if id then chain, self.cycle = DB.Chain(id) else chain, self.cycle = {}, false end
@@ -206,6 +216,11 @@ function Window:Search(text, keep)
     else
         frame.resultScroll:SetVerticalScroll(0)
     end
+    self:Refresh()
+end
+
+function Window:Home()
+    root, open, autoRoot, home, chain, self.cycle = nil, nil, false, true, {}, false
     self:Refresh()
 end
 
@@ -236,6 +251,18 @@ local function Header()
     title:SetPoint("LEFT", emblem, "RIGHT", 10, 0)
     title:SetText("Sendit Quests")
     frame.titleWidth = 36 + title:GetStringWidth()
+    local homeButton = CreateFrame("Button", nil, frame)  -- emblem and title: back to the overview
+    homeButton:SetPoint("TOPLEFT", emblem, "TOPLEFT", -4, 4)
+    homeButton:SetPoint("BOTTOMRIGHT", title, "BOTTOMRIGHT", 4, -6)
+    T.Fill(homeButton, "hover", "HIGHLIGHT"):SetAllPoints()
+    homeButton:SetScript("OnClick", function() Window:Home() end)
+    homeButton:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+        GameTooltip:SetText(L.overviewTip, 1, 1, 1)
+        GameTooltip:Show()
+    end)
+    homeButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    frame.homeButton = homeButton
     frame.close = Sendit.Widgets.Close(frame, function() frame:Hide() end)
     frame.close:SetPoint("TOPRIGHT", -10, -13)
     frame.search = W.Search(frame, L.search, function(text)
@@ -246,6 +273,7 @@ local function Header()
     frame.search:SetTextInsets(26, 8, 0, 0)
     frame.search.hint:ClearAllPoints()
     frame.search.hint:SetPoint("LEFT", 26, 0)
+    frame.search.hint:SetPoint("RIGHT", -8, 0)
     T.SetFont(frame.search, 12)
     local lens = T.Circle(frame.search, "textMuted", 9, "OVERLAY", 1)
     lens:SetPoint("LEFT", 9, 1)
@@ -281,7 +309,7 @@ local function Header()
     line:SetPoint("TOPRIGHT", 0, -S.size.header)
     line:SetHeight(1)
     -- the drag area must not cover the header controls
-    for _, control in ipairs({ frame.search, frame.group, frame.status, frame.faction, frame.boost, frame.close }) do
+    for _, control in ipairs({ frame.homeButton, frame.search, frame.group, frame.status, frame.faction, frame.boost, frame.close }) do
         control:SetFrameLevel(frame.drag:GetFrameLevel() + 2)
     end
 end
@@ -303,11 +331,25 @@ end
 local function ChainPane()
     frame.chain = CreateFrame("Frame", nil, frame)
     local i = S.space.inner
+    local back = CreateFrame("Button", nil, frame.chain)  -- a chain shown: the way back to the overview
+    back:SetHeight(22)
+    back:SetPoint("TOPLEFT", i, -3)
+    T.Fill(back, "panelAlt", "BACKGROUND"):SetAllPoints()
+    T.Fill(back, "hover", "HIGHLIGHT"):SetAllPoints()
+    T.Border(back, "border")
+    W.Chevron(back, "accent", "left"):SetPoint("LEFT", 10, 0)
+    back.text = T.Text(back, "label", "accent")
+    back.text:SetPoint("LEFT", 20, 0)
+    back:SetScript("OnClick", function() Window:Home() end)
+    back:Hide()
+    frame.back = back
     frame.chainTitle = T.Text(frame.chain, "heading", "text")
-    frame.chainTitle:SetPoint("TOPLEFT", i, -6)
+    frame.chainTitle:SetPoint("LEFT", back, "RIGHT", 10, 0)
     frame.chainTitle:SetPoint("RIGHT", -i, 0)
+    frame.chainTitle:SetJustifyH("LEFT")
+    frame.chainTitle:SetWordWrap(false)
     frame.summary = T.Text(frame.chain, S.font.meta, "textDim")
-    frame.summary:SetPoint("TOPLEFT", frame.chainTitle, "BOTTOMLEFT", 0, -6)
+    frame.summary:SetPoint("TOPLEFT", i, -32)
     local notice = CreateFrame("Frame", nil, frame.chain)
     notice:SetPoint("TOPLEFT", i, -4)
     notice:SetPoint("TOPRIGHT", -i, -4)
@@ -345,8 +387,15 @@ local function ChainPane()
     total.note = T.Text(total, S.font.meta, "textMuted")
     total.note:SetWordWrap(true)
     frame.total = total
-    frame.chainEmpty = T.Text(frame.chain, S.font.meta, "textMuted")
-    frame.chainEmpty:SetPoint("CENTER")
+    frame.dash = ns.Dashboard.Create(frame.chain, {
+        faction = function(id) Window:Filter("rep:" .. id, "unfinished") end,
+        region = function(key) Window:Filter(key) end,
+        quest = function(id) Pick(id) end,
+        menu = function(id) Window:Menu(id) end,
+        boost = function() frame.boost:GetScript("OnClick")(frame.boost) end,
+        refresh = function() Window:Refresh() end,
+    })
+    frame.dash:SetPoint("TOPLEFT")
 end
 
 local function Create()

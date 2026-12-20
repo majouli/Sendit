@@ -8,7 +8,7 @@
   Database.Loot(boss) -> { { itemID, chance }, ... } biggest chance first
   Database.Drops(d) -> a boss-like card of what drops anywhere in the instance (d.drops) | nil
   Database.Fit(d, level) -> "fits" (min .. max + 2) | "above" | "below" | "unknown"
-  Database.Enterable(d, level);  Database.Search(text, filter, level)
+  Database.Enterable(d, level);  Database.Search(text, filter, level) (what a text hits: Find)
   Database.SetItem(itemID) -> its client item set ID | nil
 ]]
 local _, ns = ...
@@ -78,15 +78,6 @@ function DB.Fit(d, level)
     return "fits"
 end
 
-local function Matches(d, needle)
-    if needle == "" then return true end
-    if DB.Name(d):lower():find(needle, 1, true) then return true end
-    for _, boss in ipairs(d.bosses) do
-        if DB.BossName(boss):lower():find(needle, 1, true) then return true end
-    end
-    return false
-end
-
 function DB.SetItem(itemID) return ns.setItems[itemID] end
 
 local FILTERS = {
@@ -97,11 +88,11 @@ local FILTERS = {
 }
 
 function DB.Search(text, filter, level)
-    local needle = (text or ""):lower():gsub("^%s+", ""):gsub("%s+$", "")
+    ns.Find.Set(text)
     local keep = FILTERS[filter] or FILTERS.all
     local out = {}
     for _, d in ipairs(ns.dungeons) do
-        if keep(d, level) and Matches(d, needle) then out[#out + 1] = d end
+        if keep(d, level) and ns.Find.Dungeon(d) then out[#out + 1] = d end
     end
     return out
 end

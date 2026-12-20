@@ -8,6 +8,7 @@
   Groups: the filter's places, categories and instances (dungeon / raid: Data/Groups.lua groupKinds);
   an instance also lists the quests whose objectives are inside it (questInstances: every instance one of its
   particular objectives is in; DB.InInstance(id, key)).
+  "rep:<factionID>": the quests rewarding reputation with that faction (the overview's faction rows).
   DB.Faction(id) -> "alliance" | "horde" | nil (both): from the race mask's low word.
 ]]
 local _, ns = ...
@@ -50,6 +51,12 @@ end
 function DB.GroupName(key)
     if key == "all" then return ns.L.allGroups end
     if key == "ungrouped" then return ns.L.noGroup end
+    local rep = tonumber(key:match("^rep:(%d+)$"))
+    if rep then
+        local names = ns.factionNames or {}
+        local name = (names[Sendit.Locale.Code()] or {})[rep] or (names.enUS or {})[rep] or key
+        return ns.L.reputationWith:format(name)
+    end
     local labels = ns.groups[Sendit.Locale.Code()] or ns.groups.enUS
     return labels[key] or ns.groups.enUS[key] or key
 end
@@ -157,10 +164,11 @@ function DB.Search(query, group, status, faction)
     local id, out = tonumber(query), {}
     local terms = Terms(query)
     logTitles = ns.Progress.Log()
+    local rep = group and tonumber(group:match("^rep:(%d+)$"))
     for key, quest in pairs(ns.quests) do
         local groupKey = DB.GroupKey(key)
         local inGroup = not group or group == "all" or groupKey == group
-            or DB.InInstance(key, group)
+            or (rep and ns.Stats.Rewards(key, rep)) or (not rep and DB.InInstance(key, group))
         local state = status and status ~= "all" and ns.Progress.State(key)
         local inState = not state or state == status or
             (status == "unfinished" and (state == "pending" or state == "active"))

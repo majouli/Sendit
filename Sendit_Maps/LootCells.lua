@@ -5,7 +5,8 @@
   cells have the drop chance under them, the run panel's small ones in the tooltip.
   LootCells.Create(parent, size, compact) -> cell;  cell:SetItem(itemID, chance)
   cell:Paint(ratings) -> "now" (an upgrade) | "later" (one from a higher level) | nil
-  LootCells.Wanted() -> upgrades shown (worth rating them)
+  LootCells.Wanted() -> upgrades shown (worth rating them);  LootCells.Click(itemID) a modified click on an item
+  (shift: its chat link - into the chat typed, else a chat opened with it; others: the client's handler)
 ]]
 local _, ns = ...
 local T = Sendit.Theme
@@ -67,6 +68,31 @@ function Methods:Paint(ratings)
     return "now"
 end
 
+-- a modified click on an item: the chat link (into the chat being typed, else a chat opened with it), the dressing
+-- room and the like through the client's own handler; an item the client has not loaded links once it is there
+function LootCells.Click(itemID)
+    if not itemID then return end
+    local ok, _, link = pcall((C_Item or {}).GetItemInfo, itemID)
+    if not (ok and link) then
+        local item = Item and Item.CreateFromItemID and Item:CreateFromItemID(itemID)
+        if item and not item:IsItemEmpty() then
+            local chat = IsModifiedClick("CHATLINK")
+            item:ContinueOnItemLoad(function() if chat then LootCells.Link(itemID, item:GetItemLink()) end end)
+        end
+        return
+    end
+    if IsModifiedClick("CHATLINK") then return LootCells.Link(itemID, link) end
+    local handle = _G["HandleModifiedItemClick"]
+    if handle then pcall(handle, link) end
+end
+
+function LootCells.Link(itemID, link)
+    local util = _G["ChatFrameUtil"]
+    if type(util) == "table" and util.LinkItem then return pcall(util.LinkItem, itemID, link) end
+    local insert = _G["ChatEdit_InsertLink"]  -- clients before the chat util
+    if insert then pcall(insert, link) end
+end
+
 function LootCells.Create(parent, size, compact)
     local cell = CreateFrame("Button", nil, parent)
     for name, fn in pairs(Methods) do cell[name] = fn end
@@ -105,11 +131,6 @@ function LootCells.Create(parent, size, compact)
         GameTooltip:Show()
     end)
     cell:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    cell:SetScript("OnClick", function(self)
-        if not IsModifiedClick("CHATLINK") then return end
-        local ok, _, link = pcall((C_Item or {}).GetItemInfo, self.itemID)
-        local insert = _G["ChatEdit_InsertLink"]
-        if ok and link and insert then insert(link) end
-    end)
+    cell:SetScript("OnClick", function(self) LootCells.Click(self.itemID) end)
     return cell
 end

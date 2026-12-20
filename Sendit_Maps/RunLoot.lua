@@ -4,7 +4,8 @@
   killed boss greyed; a click on a boss shows its panel, a shift-click the way to it, a right-click marks it killed or
   not by hand (Kills.ByHand). The cells (LootCells) show the
   quality and an upgrade's gain (Sendit Upgrade, rated in the background); drop chance and gain in the tooltip. A
-  killed boss: a check on its portrait, its name struck through. Hovering a boss spotlights its pin on the map. A
+  killed boss: a check on its portrait, its name struck through. A boss that gives Reals: a coin on its portrait, grey
+  once taken today (Reals), its line in the tooltip. Hovering a boss spotlights its pin on the map. A
   living boss that drops an upgrade has its best gain and the green upgrade arrow beside its name - muted, with
   the level, for one from a higher level. The boss the way leads to (ns.Nav) has its row lit and its name in gold.
   An instance's loot is rated once (the window opened again, a setting changed: the ratings stay) until another
@@ -72,6 +73,12 @@ local function Head(parent)
     h.check:SetPoint("CENTER", h.ring, "BOTTOMRIGHT", -3, 3)
     h.check:SetTexture(CHECK)
     h.check:Hide()
+    h.reals = h:CreateTexture(nil, "OVERLAY")  -- Reals it gives today, grey once taken (Reals)
+    h.reals:SetSize(CHECK_SIZE, CHECK_SIZE)
+    h.reals:SetPoint("CENTER", h.ring, "TOPLEFT", 3, -3)
+    h.reals:SetTexture(ns.Reals.ICON)
+    pcall(h.reals.SetMask, h.reals, MASK)
+    h.reals:Hide()
     h.strike = T.Fill(h, "textMuted", "OVERLAY")
     h.strike:SetHeight(1)
     h.strike:SetPoint("LEFT", h.name, "LEFT", -1, 0)
@@ -84,6 +91,9 @@ local function Head(parent)
         if svc and svc.ShowModel then
             local dead = ns.Kills.Killed(self.mapId, nil, self.bossNpc) == true
             local hint = (ns.maps[self.mapId] and (L.routeTip .. "\n") or "") .. (dead and L.killUndoTip or L.killTip)
+            local boss = svc.Boss and svc.Boss(self.bossNpc)
+            local reals = ns.Reals.Line(self.bossNpc, boss and boss.enc)
+            if reals then hint = reals .. "\n" .. hint end
             svc.ShowModel(self, self.bossNpc, { small = true, hint = hint })
         end
     end)
@@ -259,6 +269,13 @@ function Methods:Paint()
         cap.strike:SetWidth(math.min(cap.name:GetStringWidth() or 0, cap.name:GetWidth() or 0) + 2)
         cap.strike:SetShown(dead)
         T.Paint(cap.ring, dead and "border" or (group.anywhere and "border" or "accent"))
+        local boss = group.npc and not group.anywhere and ns.BossLine.Info(group.npc)
+        local reals = boss and ns.Reals.Of(group.npc, boss.enc)
+        cap.reals:SetShown(reals ~= nil)
+        if reals then
+            cap.reals:SetDesaturated(reals.taken)
+            cap.reals:SetVertexColor(1, 1, 1, reals.taken and 0.5 or 1)
+        end
     end
     self:PaintSteps()
 end
@@ -382,6 +399,7 @@ function RunLoot.Create(content)
     events:RegisterEvent("GET_ITEM_INFO_RECEIVED")
     events:SetScript("OnEvent", function() if content:IsVisible() then loot:Paint() end end)
     ns.Kills.OnChange(function() if content:IsVisible() then loot:Paint() end end)
+    ns.Reals.OnChange(function() if content:IsVisible() then loot:Paint() end end)
     local upgrade = Sendit.Service("upgrade")
     if upgrade and upgrade.OnChange then  -- gear, level or spec changed: rate the loot again
         upgrade.OnChange(function()

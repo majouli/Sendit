@@ -49,6 +49,7 @@ function BossLook.About(id, e)
     if #parts > 0 then lines[1] = table.concat(parts, ", ") end
     local appear = ns.BossAppear.Of(id, e.npc, e.info)
     if appear then lines[#lines + 1] = appear.text end
+    lines[#lines + 1] = ns.Reals.Line(e.npc, e.info.enc)
     return #lines > 0 and table.concat(lines, "\n") or nil
 end
 

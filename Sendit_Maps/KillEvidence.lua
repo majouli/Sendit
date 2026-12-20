@@ -5,6 +5,8 @@
               killed): LOCK_DELAY s after entering (the client fills it late; that read may end a run),
               LOCK_DELAY s after every won fight, and on UPDATE_INSTANCE_INFO
     won       ENCOUNTER_END with success, BOSS_KILL;  pulled  ENCOUNTER_START
+    won       an encounter that never ends (Forever's summoned bosses send no ENCOUNTER_END): combat over, the
+              player alive, a dead target seen in the fight and still no end RECHECK s later
     creature  a creature as target, under the mouse or a new nameplate (its GUID's copy key, dead or not);
               again when combat ends and RECHECK s later - unit values may be secret until then
     creature  + looted: LOOT_OPENED, the corpses' GUIDs (GetLootSourceInfo) - works solo
@@ -12,7 +14,7 @@
   Never the combat log or the death chat lines (forbidden to addons in this client). Every client value
   passes Plain (secret, missing or of another type = unknown); calls the client may refuse run in pcall.
   A timer set before the player entered somewhere else does nothing.
-  KillEvidence.LockLines() -> lines (the probe)
+  KillEvidence.LockLines() -> lines (the probe);  KillEvidence.Parse(guid) -> { npc, map, copy, unit } | nil (a creature's)
 ]]
 local _, ns = ...
 local KillEvidence = {}
@@ -80,12 +82,21 @@ local function Parse(guid)
     return { npc = tonumber(npc), map = tonumber(map), copy = server .. ":" .. copy, unit = npc .. "-" .. spawn }
 end
 
+KillEvidence.Parse = Parse
+
+local fight  -- the encounter running: { enc, name, dead = a dead target seen in it }
+
+local function Dead(unit)
+    local d = Pack(Call(UnitIsDead, unit))
+    return d[1] and Plain(d[2], "boolean") == true
+end
+
 local function Look(unit)
+    if fight and unit == "target" and Dead(unit) then fight.dead = true end  -- its GUID may be secret, not its death
     local r = Pack(Call(UnitGUID, unit))
     local e = Parse(r[1] and Plain(r[2], "string") or nil)
     if not e then return end
-    local d = Pack(Call(UnitIsDead, unit))
-    e.dead = d[1] and Plain(d[2], "boolean") == true
+    e.dead = Dead(unit)
     Apply("creature", e)
 end
 
@@ -130,7 +141,11 @@ end
 
 local function Encounter(event, enc, name, _, _, success)
     enc, name = Plain(enc, "number"), Plain(name, "string")
-    if event == "ENCOUNTER_START" then return Apply("pulled", { enc = enc, name = name }) end
+    if event == "ENCOUNTER_START" then
+        fight = { enc = enc, name = name }
+        return Apply("pulled", { enc = enc, name = name })
+    end
+    fight = nil
     if event == "ENCOUNTER_END" and Plain(success, "number") ~= 1 and Plain(success, "boolean") ~= true then return end
     Apply("won", { enc = enc, name = name })
     Later(LOCK_DELAY, function() Lock(false) end)
@@ -139,7 +154,7 @@ end
 local On = {}
 
 function On.PLAYER_ENTERING_WORLD()
-    stamp = stamp + 1
+    stamp, fight = stamp + 1, nil
     local id, zone = Where()
     Apply("enter", { id = id, zone = zone })
     if id then Later(LOCK_DELAY, function() Lock(true) end) end
@@ -157,8 +172,22 @@ function On.NAME_PLATE_UNIT_ADDED(_, unit)
     if Where() and Plain(unit, "string") then Look(unit) end
 end
 
+-- combat over in an encounter that sent no end: won once the player lives and a dead target was seen in it
+local function Unended()
+    local open = fight
+    if not open then return end
+    Later(RECHECK, function()
+        if fight ~= open then return end  -- its end came, or another fight began
+        local d = Pack(Call(UnitIsDeadOrGhost, "player"))
+        local alive = d[1] and Plain(d[2], "boolean") == false
+        fight = nil
+        if alive and open.dead then Apply("won", { enc = open.enc, name = open.name }) end
+    end)
+end
+
 function On.PLAYER_REGEN_ENABLED()
     Sweep()
+    Unended()
     Later(RECHECK, Sweep)
 end
 

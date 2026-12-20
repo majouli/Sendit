@@ -1,6 +1,7 @@
 --[[
   LootIcon: one boss drop - icon in a quality frame, drop chance below, item tooltip; counts glow
-  gold and breathe slowly while the boost runs (set filter: the set pieces it wants). Uncached items show a placeholder and are requested;
+  gold and breathe slowly while the boost runs (set filter: the set pieces it wants), and so does an item the
+  search hits (Find). Uncached items show a placeholder and are requested;
   items the server does not have (ns.Missing) stay a grey placeholder with a note.
   LootIcon.Create(parent) -> button;  button:Set(itemID, chance);  LootIcon.WIDTH / HEIGHT
 ]]
@@ -100,7 +101,7 @@ function Icon.Create(parent)
                 T.Paint(edge, "border")
             end
         end
-        local upgrade = ns.Boost.Item(itemID) ~= nil or ns.Sets.On() and ns.Sets.Hit(itemID)
+        local upgrade = ns.Boost.Item(itemID) ~= nil or ns.Sets.On() and ns.Sets.Hit(itemID) or ns.Find.Item(itemID)
         self.glow:SetShown(upgrade)
         if upgrade and not self.pulse:IsPlaying() then self.pulse:Play()
         elseif not upgrade then self.pulse:Stop() end

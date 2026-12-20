@@ -1,6 +1,7 @@
 --[[
   BossNav: one boss of the picked dungeon in the list, under its dungeon - a table of contents: portrait, number,
-  name, its best upgrade in gold; a click glides the page to its card; the boss being read is lit.
+  name, its best upgrade in gold; a click glides the page to its card; the boss being read is lit; a boss the
+  search hits (Find: its name or a drop) glows gold and breathes while the search stands.
   BossNav.Create(parent, onJump) -> row;  BossNav.Paint(row, e, width, current)   e = { boss, index }
   BossNav.HEIGHT
 ]]
@@ -11,6 +12,7 @@ ns.BossNav = Nav
 
 Nav.HEIGHT = 30
 local INDENT, FACE = 22, 24
+local PULSE = 0.7  -- seconds per half breath of a search hit
 
 local function Best(boss)
     local best
@@ -27,6 +29,22 @@ function Nav.Create(parent, onJump)
     r.bg = T.Fill(r, S.surface.list, "BACKGROUND")
     r.bg:SetAllPoints()
     T.Fill(r, "hover", "HIGHLIGHT"):SetAllPoints()
+    -- a search hit: its own frame, whose alpha breathes (a painted texture keeps its alpha)
+    r.hit = CreateFrame("Frame", nil, r)
+    r.hit:SetAllPoints()
+    r.hit:SetFrameLevel(r:GetFrameLevel())
+    T.Fill(r.hit, "accent", "BACKGROUND", nil, 0.22):SetAllPoints()
+    local line = T.Fill(r.hit, "accent", "ARTWORK")
+    line:SetPoint("TOPRIGHT")
+    line:SetPoint("BOTTOMRIGHT")
+    line:SetWidth(3)
+    r.breath = r.hit:CreateAnimationGroup()
+    r.breath:SetLooping("BOUNCE")
+    local fade = r.breath:CreateAnimation("Alpha")
+    fade:SetFromAlpha(1)
+    fade:SetToAlpha(0.3)
+    fade:SetDuration(PULSE)
+    fade:SetSmoothing("IN_OUT")
     r.edge = T.Fill(r, "accent", "ARTWORK")
     r.edge:SetPoint("TOPLEFT", INDENT - 8, 0)
     r.edge:SetPoint("BOTTOMLEFT", INDENT - 8, 0)
@@ -58,7 +76,10 @@ function Nav.Paint(r, e, width, current)
     r.gain:SetText(best and ("+" .. S.Pct(best) .. " %") or "")
     r.name:SetWidth(width - INDENT - FACE - 30 - (r.number:GetStringWidth() or 16) - (best and 54 or 0))
     T.Paint(r.bg, current and S.surface.rowSelected or S.surface.list)
-    T.Paint(r.name, current and "accent" or "text")
+    local hit = ns.Find.Boss(e.boss)
+    r.hit:SetShown(hit)
+    if hit and not r.breath:IsPlaying() then r.breath:Play() elseif not hit then r.breath:Stop() end
+    T.Paint(r.name, (current or hit) and "accent" or "text")
     T.Paint(r.number, best and "accent" or "textMuted")
     r.edge:SetShown(current)
     r:Show()

@@ -1,7 +1,7 @@
 --[[
   RunStats: time, gold and experience of an instance run, kept in the run record of Kills (a new run
   starts them anew). Time counts only while inside (run.spent + since run.since) and stops for good when
-  every boss of the map is down; gold and experience count what came in while inside (spending takes
+  every boss the run needs is down (BossTally); gold and experience count what came in while inside (spending takes
   nothing away). A run.since left by a crash is dropped (its end is unknown).
   RunStats.Get(id) -> { seconds, gold (copper), xp, done, running } | nil (no run of that instance yet)
   RunStats.OnChange(fn)  after gold, experience or the bosses changed
@@ -25,16 +25,10 @@ local function Read(fn, ...)
     return ok and Plain(v) and v or nil
 end
 
--- every boss of the map down: the clock stops
+-- every boss the run needs down: the clock stops
 local function AllDown(id, run)
-    local pins = ns.Spots.Of(id, "boss")
-    if not pins or #pins == 0 then return false end
-    local svc = Sendit.Service("dungeons")
-    for _, b in ipairs(pins) do
-        local info = svc and svc.Boss and svc.Boss(b.npc)
-        if not (info and info.rare) and not ns.Kills.Killed(id, info and info.enc, b.npc) then return false end
-    end
-    return true
+    local down, all = ns.BossTally.Count(id, function(npc, info) return ns.Kills.Killed(id, info.enc, npc) end)
+    return all > 0 and down >= all
 end
 
 -- the time inside so far goes into run.spent

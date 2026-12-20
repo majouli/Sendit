@@ -18,7 +18,7 @@
                (the client resets an empty instance); X: back into a finished run (run.ended) ends it;
                X -> inside (a new run when it had none)
     lock       killed names mark their bosses (Forever's lock lists the bosses but never one killed: it ends no run)
-    won        an encounter won: its ID and its boss by name are marked
+    won        an encounter won: its ID, its boss by name and the bosses fought in it (the boss's with) are marked
     pulled     an encounter of a boss already killed in this run: another copy - the run ends
     creature   after entering, until decided: one creature with the run's copy key keeps the run; AGREE
                different creatures with one other key are another copy - the run ends, the key is learned
@@ -30,7 +30,7 @@
   marks only add; evidence about the place (lock, won, pulled, creature) counts only inside an instance;
   an away run past AWAY_LIMIT is gone for every reader (Peek), not only on entering.
 
-  Kills.Killed(id, enc, npc) -> true | nil   (by encounter ID, NPC, or the NPC's encounter ID; the player's own
+  Kills.Killed(id, enc, npc) -> true | nil   (by encounter ID, NPC, or the NPC's encounter ID or with; the player's own
     word on an NPC first: Kills.ByHand(id, npc, killed), kept in run.hand = { [npc] = bool })
   Kills.OnChange(fn)          after a mark, a run ending, and every entering (also outside)
   Kills.OnLooted(fn(id, npc)) a boss's corpse was looted - the player stands at it
@@ -139,6 +139,7 @@ local function Killed(id, enc, npc)
         if run.npcs[npc] then return true end
         local info = BossInfo(npc)
         if info and type(info.enc) == "number" and info.enc ~= 0 and run.encs[info.enc] then return true end
+        if info and info.with and run.encs[info.with] then return true end
     end
     return nil
 end
@@ -193,8 +194,12 @@ function Handle.won(e)
     if not here then return false end
     local run = Open()
     local byId = Mark(run, "encs", e.enc)
-    local byName = Mark(run, "npcs", NpcByName(here, e.name))
-    return byId or byName
+    local changed = Mark(run, "npcs", NpcByName(here, e.name))
+    for _, b in ipairs(e.enc and ns.Spots.Of(here, "boss") or {}) do
+        local info = BossInfo(b.npc)
+        if info and info.with == e.enc then changed = Mark(run, "npcs", b.npc) or changed end
+    end
+    return byId or changed
 end
 
 -- e = { enc, name } of an encounter starting

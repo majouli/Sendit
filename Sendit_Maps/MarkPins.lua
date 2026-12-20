@@ -149,8 +149,13 @@ local function Pin(parent)
     pin.appear:SetSize(APPEAR, APPEAR)
     pin.appear:SetPoint("CENTER", pin, "TOPRIGHT", -2, -2)
     pcall(pin.appear.SetMask, pin.appear, MASK)
+    pin.reals = pin:CreateTexture(nil, "OVERLAY")  -- Reals it still gives today (Reals)
+    pin.reals:SetSize(APPEAR, APPEAR)
+    pin.reals:SetPoint("CENTER", pin, "BOTTOMLEFT", 2, 2)
+    pin.reals:SetTexture(ns.Reals.ICON)
+    pcall(pin.reals.SetMask, pin.reals, MASK)
     pin:SetScript("OnEnter", function(self)
-        Tip(self, self.title, self.killed and L.killed or (self.rare and L.rare or L.boss), self.appearText, L.bossTip,
+        Tip(self, self.title, self.killed and L.killed or (self.rare and L.rare or L.boss), self.appearText, self.realsText, L.bossTip,
             ns.maps[self.mapId] and L.routeTip or nil, self.killed and L.killUndoTip or L.killTip)
     end)
     pin:RegisterForClicks("LeftButtonUp", "RightButtonUp")
@@ -220,7 +225,10 @@ local function QuestMark(parent)
     return m
 end
 
+-- the client renders a portrait at a cost (milliseconds): a face already showing that display stays
 local function Face(tex, display)
+    if tex.display == display then return end
+    tex.display = display
     local fn = _G["SetPortraitTextureFromCreatureDisplayID"]
     if fn and display and display > 0 and pcall(fn, tex, display) then return end
     tex:SetTexture(SKULL)
@@ -257,6 +265,9 @@ local function Fill(pin, id, npc, info, x, y)
     pin.appearText = appear and appear.text
     pin.appear:SetShown(appear ~= nil)
     if appear then pin.appear:SetTexture(ns.BossAppear.BADGE[appear.badge]) end
+    local reals = ns.Reals.Of(npc, info.enc)
+    pin.realsText = ns.Reals.Line(npc, info.enc)
+    pin.reals:SetShown(reals ~= nil and not reals.taken)
     pin:Show()
 end
 

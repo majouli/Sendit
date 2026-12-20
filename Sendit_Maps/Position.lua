@@ -4,13 +4,13 @@
   (world), height, heading, age (s), speed, doubt (position standard deviation, yards) | nil).
   Position.New(id, map) -> pos;  pos:Read() -> state | nil (nothing known yet)
     state = { x, y (map pixels), wx, wy, wz (world), facing, outside (beyond the plan), room (group index), level,
-      walkLevel (a cave: the level of the floor walked on, when known) };
+      walkLevel (the level of the floor walked on, when known: Footing; wz is then that floor's height) };
     without a room map (a raid with drawn art only) just the world position and facing
   Facing: the client's (GetPlayerFacing); else the located heading turned back by the movement keys (ns.Motion);
   nil while no movement key is held (the arrow keeps its own and turns with the turn keys).
   Room and level come from Rooms (a filter over the rooms): steady in doorways, a doubtful fix changes neither.
   A cave's room map (map.cave) has no room and takes its level from the floor Caves picked; the layer walked on
-  (Footing) gives walkLevel and wz.
+  (Footing, caves and instances) gives walkLevel and wz.
   The client's height of 0 means it keeps the height to itself (assumption): rooms are then told on the ground.
 ]]
 local _, ns = ...
@@ -84,5 +84,7 @@ function Pos:Read()
         self.room = room
     end
     state.room, state.level = self.room, self.level
+    local walked, floor = ns.Footing.Get(self.id)
+    if walked then state.walkLevel, state.wz = walked, floor end  -- the floor walked on: steadier than the located height
     return state
 end

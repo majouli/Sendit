@@ -1,9 +1,9 @@
 --[[
   JournalPanel: the Journal over the map window's map - where you were, when, how long, what it brought and with whom.
-  On top four tiles over the runs shown (runs, time, gold, bosses), then the filters: the span (today, 7 days, all),
+  On top four tiles over the runs shown (runs, time, gold, bosses; a fifth with the Reals they brought), then the filters: the span (today, 7 days, all),
   the state (all, complete, not finished, left), a search over places and players, and the places most visited as
   chips (a click: only that place). Below, one card per run, newest first: the instance's loading screen fading in at
-  its left, place and day, its state as a pill, time, gold, experience (not at the top level), bosses down, the group
+  its left, place and day, its state as a pill, time, gold, bosses down, Reals got, experience (not at the top level), the group
   as class-coloured names with their role's glyph (passers-by as a count). On a card the bin deletes it - a second
   click within CONFIRM s, the first only arms it. Opened by the book in the window's header; the book again closes it.
   JournalPanel.Create(parent) -> panel;  panel:Toggle();  panel:Refresh()
@@ -125,7 +125,7 @@ local function Card(parent)
     T.NoShadow(c.pillText)
     c.pillText:SetPoint("CENTER", 0, 0)
     c.stats = {}
-    for i = 1, 4 do c.stats[i] = Stat(c) end
+    for i = 1, 5 do c.stats[i] = Stat(c) end
     c.members = {}
     c.more = T.Text(c, "small", "textMuted")
     c.bin = ns.IconButton.Create(c, "trash", function() return c.armed and L.journalDeleteSure or L.journalDelete end)
@@ -185,8 +185,9 @@ local function Card(parent)
         local shown = {
             { ns.Fmt.Clock(e.seconds or 0), L.journalTime },
             { ns.Fmt.Gold(e.gold or 0), L.journalGold },
-            { #(e.bosses or {}) .. ((e.total or 0) > 0 and (" / " .. e.total) or ""), L.journalBosses },
+            { (e.total or 0) > 0 and ((e.down or 0) .. " / " .. e.total) or #(e.bosses or {}), L.journalBosses },
         }
+        if (e.reals or 0) > 0 then shown[#shown + 1] = { ("|T%d:0|t "):format(ns.Reals.ICON) .. e.reals, L.journalReals } end
         if not e.max and (e.xp or 0) > 0 then shown[#shown + 1] = { ns.Fmt.Short(e.xp), L.journalXp } end
         local x = left
         for i, s in ipairs(self.stats) do
@@ -262,7 +263,7 @@ function JournalPanel.Create(parent)
     p.sub = T.Text(p, "small", "textMuted")
     p.sub:SetPoint("BOTTOMLEFT", p.title, "BOTTOMRIGHT", 12, 1)
     p.tiles = {}
-    for i = 1, 4 do p.tiles[i] = Tile(p) end
+    for i = 1, 5 do p.tiles[i] = Tile(p) end
     p.spans = W.Segmented(p, Options(SPANS), function() return p.span end, function(v) p.span = v; p:Refresh() end)
     p.spans:SetPoint("TOPLEFT", PAD, -PAD - 102)
     p.states = W.Segmented(p, Options(STATES), function() return p.state end, function(v) p.state = v; p:Refresh() end)
@@ -302,13 +303,17 @@ function JournalPanel.Create(parent)
             end
         end
         self.sub:SetText(L.journalSub:format(#all))
-        local seconds, gold, bosses = 0, 0, 0
+        local seconds, gold, bosses, reals = 0, 0, 0, 0
         for _, e in ipairs(shown) do
             seconds, gold, bosses = seconds + (e.seconds or 0), gold + (e.gold or 0), bosses + #(e.bosses or {})
+            reals = reals + (e.reals or 0)
         end
-        local tw = ((self:GetWidth() or 640) - 2 * PAD - 3 * 10) / 4
-        for i, v in ipairs({ { L.journalRuns, tostring(#shown) }, { L.journalTime, ns.Fmt.Clock(seconds) },
-                             { L.journalGold, ns.Fmt.Gold(gold) }, { L.journalBosses, tostring(bosses) } }) do
+        local values = { { L.journalRuns, tostring(#shown) }, { L.journalTime, ns.Fmt.Clock(seconds) },
+                         { L.journalGold, ns.Fmt.Gold(gold) }, { L.journalBosses, tostring(bosses) } }
+        if reals > 0 then values[5] = { L.journalReals, ("|T%d:0|t "):format(ns.Reals.ICON) .. reals } end
+        local tw = ((self:GetWidth() or 640) - 2 * PAD - (#values - 1) * 10) / #values
+        self.tiles[5]:SetShown(reals > 0)
+        for i, v in ipairs(values) do
             local t = self.tiles[i]
             t:ClearAllPoints()
             t:SetPoint("TOPLEFT", PAD + (i - 1) * (tw + 10), -PAD - 36)

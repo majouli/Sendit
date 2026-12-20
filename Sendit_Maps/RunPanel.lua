@@ -1,6 +1,6 @@
 --[[
   RunPanel: the panel beside the map window for the instance shown - this run (time, gold, experience,
-  bosses down; RunStats), a search field (RunSearch: the parts show only what matches, the ones without a hit fold, the
+  bosses down and the Reals still to take today there; RunStats, Reals), a search field (RunSearch: the parts show only what matches, the ones without a hit fold, the
   map fades the bosses and quests not found; Enter: the way to the first boss found, Escape clears), below it parts that fold (account: db.runOpen) in one scrolling list: the run picked
   as boss cards (RunRoute; only where runs exist), the instance's quests from the "quests" service as rows (RunQuests) -
   under a heading the log's quests only an item from here makes part of - and its loot (RunLoot). The boss panel lies over it while a boss is shown. A tab on its outer edge folds the
@@ -30,6 +30,16 @@ local function Tile(parent)
     t.value:SetPoint("RIGHT", -6, 0)
     t.sub = T.Text(t, "caption", "textDim")
     t.sub:SetPoint("TOPLEFT", t.value, "BOTTOMLEFT", 0, -1)
+    t.sub:SetPoint("RIGHT", -6, 0)
+    t.sub:SetWordWrap(false)
+    t:EnableMouse(true)
+    t:SetScript("OnEnter", function(self)  -- t.tip: what the tile's numbers mean (nil: no tooltip)
+        if not self.tip then return end
+        GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+        GameTooltip:SetText(self.tip, 1, 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    t:SetScript("OnLeave", function() GameTooltip:Hide() end)
     return t
 end
 
@@ -116,16 +126,12 @@ function Methods:PaintRun()
     self.gold.sub:SetText(stats and stats.gold > 0 and L.perHour:format(Gold(math.floor(stats.gold / hours))) or "")
     self.xp.value:SetText(stats and Short(stats.xp) or "-")
     self.xp.sub:SetText(stats and stats.xp > 0 and L.perHour:format(Short(stats.xp / hours)) or "")
-    local down, all = 0, 0
-    local svc = Sendit.Service("dungeons")
-    for _, b in ipairs(self.id and ns.Spots.Of(self.id, "boss") or {}) do
-        local info = svc and svc.Boss and svc.Boss(b.npc)
-        if info and not info.rare then
-            all = all + 1
-            if ns.Kills.Killed(self.id, info.enc, b.npc) then down = down + 1 end
-        end
-    end
+    local id = self.id
+    local down, all = ns.BossTally.Count(id, function(npc, info) return ns.Kills.Killed(id, info.enc, npc) end)
     self.bosses.value:SetText(all > 0 and ("%d / %d"):format(down, all) or "-")
+    local left, worth = ns.Reals.Instance(self.id)
+    self.bosses.sub:SetText(worth > 0 and L.runReals:format(("|T%d:0|t"):format(ns.Reals.ICON), left, worth) or "")
+    self.bosses.tip = worth > 0 and L.runRealsTip:format(left, worth) or nil
     self.ticking = stats ~= nil and stats.running and not stats.done
 end
 
@@ -430,6 +436,7 @@ function RunPanel.Create(window)
         self:PaintRun()
     end)
     ns.RunStats.OnChange(function() if panel:IsShown() then panel:PaintRun() end end)
+    ns.Reals.OnChange(function() if panel:IsShown() then panel:PaintRun() end end)
     -- the run's cards follow kills, skips, picks and the ways measured; the yards left follow the way
     local function Route(id) if panel:IsShown() and (id == nil or id == panel.id) then panel:PaintRoute() end end
     ns.Kills.OnChange(function() Route() end)

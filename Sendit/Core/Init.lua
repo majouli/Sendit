@@ -13,7 +13,7 @@
     Sendit.OnSettingsChanged(fn) / SettingsChanged()
     Sendit.Provide(name, api) / Service(name) -> api | nil (nil: module off or missing)
     Sendit.Locale, Theme, Widgets, Options, Profiles, ItemRatings, GearSlots, BoostDialog, AuctionDock,
-    Safe (secret values, pcall), ItemQuality (quality colours), Perf (a module's slow frames), Glyphs (pictograms)
+    Safe (secret values, pcall), TextMatch (search fields: words in any case), ItemQuality (quality colours), Perf (a module's slow frames), Glyphs (pictograms)
     Sendit:AddQuickToggle (minimap menu) / Sendit:AddLauncher (app bar) / Sendit:AddNews (What's new, Core/News.lua)
   Everything else on `Sendit` is internal. Registration works before and after ADDON_LOADED.
 ]]

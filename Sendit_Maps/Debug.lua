@@ -87,6 +87,7 @@ end
 events:SetScript("OnEvent", function(_, event, ...)
     if event == "PLAYER_LOGIN" then
         if On() then SenditMapsDebug.on = false end
+        if type(SenditMapsDebug) == "table" then SenditMapsDebug.restrict = nil end  -- a dropped Lab switch
         return
     end
     if not On() then return end

@@ -3,6 +3,62 @@
 ]]
 Sendit:AddNews({
     {
+        version = "1.17.0", icon = "Interface\\AddOns\\Sendit_Dungeons\\Media\\Icon",
+        enUS = {
+            "Dungeons: search for items",
+            "Type an item, a slot or an armor type into the search and the bosses that drop it light up in the list, the matching loot glows and the page jumps to the first one.",
+            "/sd, then the search at the top left.",
+        },
+        deDE = {
+            "Dungeons: Suche nach Items",
+            "Tippe ein Item, einen Platz oder eine Rüstungsart in die Suche: Die Bosse, die es fallen lassen, leuchten in der Liste, passende Beute glüht und die Seite springt zum ersten.",
+            "/sd, dann die Suche oben links.",
+        },
+        frFR = {
+            "Donjons : chercher des objets",
+            "Tapez un objet, un emplacement ou un type d'armure : les boss qui le donnent s'allument dans la liste, le butin trouvé brille et la page saute au premier.",
+            "/sd, puis la recherche en haut à gauche.",
+        },
+        esES = {
+            "Mazmorras: busca objetos",
+            "Escribe un objeto, una ranura o un tipo de armadura: los jefes que lo sueltan se iluminan en la lista, el botín encontrado brilla y la página salta al primero.",
+            "/sd, luego la búsqueda arriba a la izquierda.",
+        },
+        ruRU = {
+            "Подземелья: поиск предметов",
+            "Введите предмет, слот или тип брони: боссы, с которых он падает, подсвечиваются в списке, найденная добыча светится, а страница переходит к первому.",
+            "/sd, затем поиск слева вверху.",
+        },
+    },
+    {
+        version = "1.17.0", icon = "Interface\\AddOns\\Sendit_Quests\\Media\\Icon",
+        enUS = {
+            "Quests: an overview first",
+            "Quests opens on what matters now: quests ready to turn in and where, what to do next, your reputation, the regions and the history of your turn-ins with what they paid.",
+            "/sq",
+        },
+        deDE = {
+            "Quests: zuerst der Überblick",
+            "Quests öffnet mit dem, was jetzt zählt: fertige Quests und wo du sie abgibst, was als Nächstes dran ist, dein Ruf, die Gebiete und deine Abgaben mit dem, was sie gebracht haben.",
+            "/sq",
+        },
+        frFR = {
+            "Quêtes : d'abord la vue d'ensemble",
+            "Quêtes s'ouvre sur l'essentiel : les quêtes à rendre et où, quoi faire ensuite, votre réputation, les régions et l'historique de vos quêtes rendues avec ce qu'elles ont rapporté.",
+            "/sq",
+        },
+        esES = {
+            "Misiones: primero el resumen",
+            "Misiones abre con lo que importa ahora: misiones listas para entregar y dónde, qué hacer después, tu reputación, las regiones y el historial de entregas con lo que te dieron.",
+            "/sq",
+        },
+        ruRU = {
+            "Задания: сначала обзор",
+            "Задания открываются с главного: что сдать и где, что делать дальше, ваша репутация, регионы и история сданных заданий с наградами.",
+            "/sq",
+        },
+    },
+    {
         version = "1.15.0", icon = "Interface\\AddOns\\Sendit_Dungeons\\Media\\Icon",
         enUS = {
             "Dungeons: a page for every dungeon",

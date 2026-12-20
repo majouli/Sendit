@@ -3,8 +3,8 @@
   was clicked. A banner on top: the dungeon's loading-screen art, darkened toward the card, the boss's 3D model
   turning slowly on it, framed whole ("down this run" over it once dead). Under it the name, creature type, level and
   rank (BossFacts: Sendit Dungeons) and the wing. A scrolling body: how it comes when it does not simply stand there
-  (BossAppear) in a framed note, a "watch out" note where one is written (BossFacts), its abilities one under the
-  other - icon, name and the client's own description of the spell (a spell the client lacks is left out) - and its
+  (BossAppear) in a framed note, the Reals it gives today or when again (Reals), a "watch out" note where one is
+  written (BossFacts), its abilities one under the other - icon, name and the client's own description of the spell (a spell the client lacks is left out) - and its
   loot as rows - icon, name in its quality's colour, slot and type, drop chance, what it gains you (Sendit Upgrade,
   when on) - the parts BossRows lays out. At the foot the way there (again: off) and the dungeon browser. Opaque,
   above the run panel.
@@ -99,6 +99,7 @@ function Methods:PaintBody(keep)
     local appear = self.mapId and ns.BossAppear.Of(self.mapId, npc, info)
     Note(self.note, appear and appear.text, appear and ns.BossAppear.BADGE[appear.badge])
     Note(self.watch, ns.BossFacts.Tip(npc), WATCH)
+    Note(self.reals, ns.Reals.Line(npc, info and info.enc, true), ns.Reals.ICON)
     -- abilities: the ones the client has
     local shown = 0
     self.spellHead:Hide()
@@ -273,6 +274,7 @@ function BossPanel.Create(window)
     local content = panel.body.content
     panel.note = ns.BossRows.Note(content, "warning")
     panel.watch = ns.BossRows.Note(content, "danger")
+    panel.reals = ns.BossRows.Note(content, "accent")
     panel.spellHead = ns.BossRows.Caption(content)
     panel.lootHead = ns.BossRows.Caption(content)
     panel.empty = T.Text(content, "note", "textMuted")
@@ -304,6 +306,7 @@ function BossPanel.Create(window)
     end)
     ns.Nav.OnChange(function() if panel:IsShown() then panel:PaintState() end end)
     ns.Kills.OnChange(function() if panel:IsShown() then panel:PaintState() end end)
+    ns.Reals.OnChange(function() if panel:IsShown() and panel.npc then panel:PaintBody(true) end end)
     panel:Place()  -- anchored once, right away; later only moved
     return panel
 end

@@ -2,7 +2,9 @@
   Window: the dungeon browser - list left (level order; with the boost the upgrades first, biggest first, then the
   other dungeons for your level, dimmed - while it still rates every dungeon of the filter stays listed), the picked
   dungeon right (loading-screen banner; its story, one card per boss, then the Stage's foot). Under the picked
-  dungeon in the list its bosses as a table of contents (BossNav): a click glides to the card, the one being read lit. While the boost rates, the list repaints at most every
+  dungeon in the list its bosses as a table of contents (BossNav): a click glides to the card, the one being read lit.
+  The search (Find) hits dungeons, bosses and items: hit bosses glow in the list, hit items on the cards, a new
+  search glides to the first hit boss; items that arrive later and hit bring the list again. While the boost rates, the list repaints at most every
   THROTTLE s and the cards every DETAIL s; an arriving item repaints only its own icons.
   Window:Open(text) / OpenAt(id, bossIndex) / Search(text, keep[, listOnly]) / Pick(id) / Refresh([listOnly]) /
   BoostChanged() / Hide()
@@ -24,6 +26,7 @@ local DETAIL = 4    -- seconds between card repaints while the boost rates items
 function Window:Pick(id)
     picked, reading = id, nil
     ns.Boost.Prefer(id)
+    ns.Find.Prefer(DB.Get(id))
     if frame then frame.detailScroll:SetVerticalScroll(0) end
     self:Refresh()
 end
@@ -215,6 +218,7 @@ function Window:Search(text, keep, listOnly)
     local still = false
     for _, d in ipairs(results) do if d.id == picked then still = true break end end
     if not still and not keep then picked = results[1] and results[1].id or nil end
+    ns.Find.Prefer(picked and DB.Get(picked))
     if keep then
         local max = math.max(0, Entries() - frame.resultScroll:GetHeight())
         frame.resultScroll:SetVerticalScroll(math.min(frame.resultScroll:GetVerticalScroll() or 0, max))
@@ -222,7 +226,24 @@ function Window:Search(text, keep, listOnly)
         frame.resultScroll:SetVerticalScroll(0)
     end
     self:Refresh(listOnly)
+    if not keep and ns.Find.Active() then  -- a new search: the picked dungeon's page at its first boss hit
+        local d = picked and DB.Get(picked)
+        for i, boss in ipairs(d and d.bosses or {}) do
+            if ns.Find.Boss(boss) then Jump(i) break end
+        end
+    end
 end
+
+-- an item that arrived and hits the search: the list again (at most every FOUND s), the place kept
+local FOUND, finding = 0.5, false
+ns.Find.OnItem(function()
+    if finding or not frame or not frame:IsShown() then return end
+    finding = true
+    C_Timer.After(FOUND, function()
+        finding = false
+        if frame:IsShown() and ns.Find.Active() then Window:Search(query, true) end
+    end)
+end)
 
 -- while items are rated, at most one list repaint per THROTTLE seconds and one card repaint per DETAIL
 local waiting, detailAt = false, 0

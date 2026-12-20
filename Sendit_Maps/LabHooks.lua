@@ -4,7 +4,7 @@
   IsRunning(), Get(), OnFix(fn(fix)), Center(id), Yaw();  Motion: Offset(), Turning();  Here() -> instance map ID | nil
   Kills: OnEvidence(fn(kind, evidence, changed)), OnChange(fn), Killed(id, enc, npc);  Goal() -> npc of the way's goal,
   npc of the run's next boss | nil;  OnView(fn(kind, ...)) - the map window's level changes and why, the player's floor,
-  the arrow's goal and where it is drawn (ViewLog)
+  the arrow's goal and where it is drawn (ViewLog);  Nav: OnChange(fn), Goal(), Way(id), Here() - the way shown
 ]]
 local _, ns = ...
 
@@ -22,6 +22,12 @@ Sendit.Provide("mapsLab", {
         Killed = function(...) return ns.Kills.Killed(...) end,
     },
     OnView = function(fn) ns.ViewLog.On(fn) end,
+    Nav = {  -- Nav loads after this file
+        OnChange = function(fn) ns.Nav.OnChange(fn) end,
+        Goal = function() return ns.Nav.Goal() end,
+        Way = function(id) return ns.Nav.Way(id) end,
+        Here = function() return ns.Nav.Here() end,
+    },
     Goal = function()
         local g, id = ns.Nav.Goal(), ns.Catalog.Here()
         return g and g.npc, id and ns.RunGoal.Next(id)

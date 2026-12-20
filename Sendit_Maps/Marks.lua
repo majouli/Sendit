@@ -129,7 +129,7 @@ function Methods:Show(id, map, level, onLevel)
         if info and (level == 0 or not b.levels or #b.levels == 0 or Has(b.levels, level)) then
             shown = shown + 1
             self.pinned[b.npc] = true
-            P.Fill(self:Pool("pins", P.Pin, shown, 620), id, b.npc, info, b.x, b.y)
+            P.Fill(self:PinFor(b.npc, shown), id, b.npc, info, b.x, b.y)
         end
     end
     self:EndPins(shown)
@@ -139,6 +139,20 @@ function Methods:Show(id, map, level, onLevel)
     end)
     self.stale = true
     self.view:Apply()
+end
+
+-- pin i for a boss: the pin that showed it before (its portrait already rendered), else a fresh one - a pin of
+-- another boss moves back, so every boss keeps its own pin
+function Methods:PinFor(npc, i)
+    local list = self.pins
+    for k = i, #list do
+        if list[k].npc == npc then
+            list[i], list[k] = list[k], list[i]
+            return self:Pool("pins", P.Pin, i, 620)
+        end
+    end
+    if list[i] then table.insert(list, i, false) end
+    return self:Pool("pins", P.Pin, i, 620)
 end
 
 -- the drawn map: the entrance and the bosses (stairs are drawn on it) - a boss at Blizzard's hand-set spot on
@@ -179,7 +193,7 @@ function Methods:ShowArt(id, floor)
         if not info or placed[npc] then return end
         placed[npc] = true
         shown = shown + 1
-        P.Fill(self:Pool("pins", P.Pin, shown, 620), id, npc, info, px, py)
+        P.Fill(self:PinFor(npc, shown), id, npc, info, px, py)
     end
     for _, p in ipairs(ns.Art.Pins(id, floor)) do Put(p[1], p[2], p[3]) end
     local setElsewhere, drawn = {}, {}  -- a boss set onto another floor shows only there; the wings Blizzard drew

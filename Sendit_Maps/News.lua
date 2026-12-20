@@ -3,6 +3,62 @@
 ]]
 Sendit:AddNews({
     {
+        version = "1.17.0", icon = "Interface\\AddOns\\Sendit_Maps\\Media\\Icon", tour = "maps-1.17.0",
+        enUS = {
+            "Find any dungeon, boss or item",
+            "The list of dungeons and raids has a search now: type a boss, an item or a quest and you see where it is, a click takes you to that boss. Filters keep what fits your level, where Reals still wait today or where your quests are.",
+            "Map (M): the list on the left.",
+        },
+        deDE = {
+            "Jeden Dungeon, Boss oder Gegenstand finden",
+            "Die Liste der Dungeons und Schlachtzüge hat jetzt eine Suche: Tippe einen Boss, ein Item oder eine Quest und du siehst, wo es steckt, ein Klick bringt dich zu dem Boss. Filter zeigen, was zu deinem Level passt, wo heute noch Reales warten oder wo deine Quests sind.",
+            "Karte (M): die Liste links.",
+        },
+        frFR = {
+            "Trouvez n'importe quel donjon, boss ou objet",
+            "La liste des donjons et raids a une recherche : tapez un boss, un objet ou une quête et vous voyez où il se trouve, un clic vous mène au boss. Des filtres gardent ce qui va à votre niveau, où des réaux attendent encore aujourd'hui ou où sont vos quêtes.",
+            "Carte (M) : la liste à gauche.",
+        },
+        esES = {
+            "Encuentra cualquier mazmorra, jefe u objeto",
+            "La lista de mazmorras y bandas tiene búsqueda: escribe un jefe, un objeto o una misión y verás dónde está, un clic te lleva a ese jefe. Los filtros dejan lo de tu nivel, donde hoy aún esperan reales o donde están tus misiones.",
+            "Mapa (M): la lista de la izquierda.",
+        },
+        ruRU = {
+            "Любое подземелье, босс или предмет",
+            "В списке подземелий и рейдов появился поиск: введите босса, предмет или задание - и увидите, где это, щелчок ведёт к боссу. Фильтры оставят то, что подходит по уровню, где сегодня ещё ждут реалы или где ваши задания.",
+            "Карта (M): список слева.",
+        },
+    },
+    {
+        version = "1.17.0", icon = "Interface\\AddOns\\Sendit_Maps\\Media\\Icon",
+        enUS = {
+            "Daily Reals on the map",
+            "A coin sits on every boss that still gives you Reals today. Its tooltip and boss card say how many, or when you get them again, and the run panel and journal count what you took.",
+            "Map (M) in a dungeon.",
+        },
+        deDE = {
+            "Tägliche Reales auf der Karte",
+            "Eine Münze sitzt auf jedem Boss, der dir heute noch Reales gibt. Tooltip und Bosskarte sagen wie viele oder wann wieder, und Run-Panel und Journal zählen, was du geholt hast.",
+            "Karte (M) im Dungeon.",
+        },
+        frFR = {
+            "Les réaux du jour sur la carte",
+            "Une pièce marque chaque boss qui vous donne encore des réaux aujourd'hui. Son infobulle et sa fiche disent combien, ou quand ils reviennent, et le panneau de sortie et le journal comptent ce que vous avez pris.",
+            "Carte (M) dans un donjon.",
+        },
+        esES = {
+            "Reales diarios en el mapa",
+            "Una moneda marca cada jefe que hoy aún te da reales. Su descripción y su ficha dicen cuántos o cuándo vuelven, y el panel de la visita y el diario cuentan lo que te llevaste.",
+            "Mapa (M) en una mazmorra.",
+        },
+        ruRU = {
+            "Ежедневные реалы на карте",
+            "Монета отмечает каждого босса, который сегодня ещё даёт реалы. Подсказка и карточка босса скажут, сколько или когда снова, а панель похода и журнал считают полученное.",
+            "Карта (M) в подземелье.",
+        },
+    },
+    {
         version = "1.16.0", icon = "Interface\\AddOns\\Sendit_Maps\\Media\\Icon", tour = "maps-1.16.0",
         enUS = {
             "A journal of your runs",

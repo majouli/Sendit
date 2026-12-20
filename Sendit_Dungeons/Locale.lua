@@ -14,7 +14,7 @@ local keys = {
 }
 local rows = {
     enUS = {
-        "Dungeons, bosses, loot", "Dungeon or boss…", "Dungeon browser",
+        "Dungeons, bosses, loot", "Dungeon, boss or item…", "Dungeon browser",
         "Dungeons, their bosses and what they drop, in a separate window - with the gear boost.", "Open",
         "No dungeon found.", "Pick a dungeon on the left.",
         "Level %d-%d", "Level ?", "%d players", "Raid", "Dungeon", "%d bosses",
@@ -28,7 +28,7 @@ local rows = {
         ".", "Drag to resize", "your level", "above your level", "below your level", "No drops of its own - only world drops (random green items)", "All levels", "from level %d", "World bosses", "Open world", "No upgrade for you", "Rare", "Anywhere in the instance", "Map",
     },
     deDE = {
-        "Dungeons, Bosse, Beute", "Dungeon oder Boss…", "Dungeon-Browser",
+        "Dungeons, Bosse, Beute", "Dungeon, Boss oder Item…", "Dungeon-Browser",
         "Dungeons, ihre Bosse und was sie fallen lassen, in einem eigenen Fenster - mit Gear-Boost.", "Öffnen",
         "Kein Dungeon gefunden.", "Wähle links einen Dungeon.",
         "Stufe %d-%d", "Stufe ?", "%d Spieler", "Schlachtzug", "Dungeon", "%d Bosse",
@@ -42,7 +42,7 @@ local rows = {
         ",", "Ziehen zum Ändern der Größe", "deine Stufe", "über deiner Stufe", "unter deiner Stufe", "Keine eigene Beute - nur Welt-Drops (zufällige grüne Items)", "Alle Stufen", "ab Stufe %d", "Weltbosse", "Offene Welt", "Kein Upgrade für dich", "Selten", "Überall in der Instanz", "Karte",
     },
     frFR = {
-        "Donjons, boss, butin", "Donjon ou boss…", "Navigateur de donjons",
+        "Donjons, boss, butin", "Donjon, boss ou objet…", "Navigateur de donjons",
         "Les donjons, leurs boss et leur butin, dans une fenêtre à part - avec le boost d'équipement.", "Ouvrir",
         "Aucun donjon trouvé.", "Choisissez un donjon à gauche.",
         "Niveau %d-%d", "Niveau ?", "%d joueurs", "Raid", "Donjon", "%d boss",
@@ -56,7 +56,7 @@ local rows = {
         ",", "Glisser pour redimensionner", "votre niveau", "au-dessus de votre niveau", "sous votre niveau", "Pas de butin propre - seulement des objets mondiaux (verts aléatoires)", "Tous les niveaux", "dès le niveau %d", "Boss mondiaux", "Monde ouvert", "Aucune amélioration pour vous", "Rare", "Partout dans l'instance", "Carte",
     },
     esES = {
-        "Mazmorras, jefes, botín", "Mazmorra o jefe…", "Explorador de mazmorras",
+        "Mazmorras, jefes, botín", "Mazmorra, jefe u objeto…", "Explorador de mazmorras",
         "Las mazmorras, sus jefes y lo que sueltan, en una ventana aparte - con el impulso de equipo.", "Abrir",
         "No se encontró ninguna mazmorra.", "Elige una mazmorra a la izquierda.",
         "Nivel %d-%d", "Nivel ?", "%d jugadores", "Banda", "Mazmorra", "%d jefes",
@@ -70,7 +70,7 @@ local rows = {
         ",", "Arrastra para cambiar el tamaño", "tu nivel", "por encima de tu nivel", "por debajo de tu nivel", "Sin botín propio - solo objetos del mundo (verdes aleatorios)", "Todos los niveles", "desde nivel %d", "Jefes del mundo", "Mundo abierto", "Ninguna mejora para ti", "Raro", "En cualquier parte de la instancia", "Mapa",
     },
     ruRU = {
-        "Подземелья, боссы, добыча", "Подземелье или босс…", "Обзор подземелий",
+        "Подземелья, боссы, добыча", "Подземелье, босс или предмет…", "Обзор подземелий",
         "Подземелья, их боссы и добыча в отдельном окне - с улучшением снаряжения.", "Открыть",
         "Подземелье не найдено.", "Выберите подземелье слева.",
         "Уровень %d-%d", "Уровень ?", "%d игроков", "Рейд", "Подземелье", "Боссов: %d",
