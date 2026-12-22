@@ -3,7 +3,9 @@
   the time and the reward item picked (a secure post-hook on GetQuestReward: the picked choice's item) - the
   overview's measured part. Only plain numbers are kept. Listeners (Ledger.OnTurnIn) get each new entry.
   SenditQuestsLedger (per character) = { version = 1, since = time,
-                                         quests = { [id] = { xp, money, level, at, choice = itemID | nil } } }
+    quests = { [id] = { xp, money, level, at, choice = itemID | nil (the last turn-in),
+                        times, xpAll, moneyAll (every turn-in counted since times was kept: a repeatable's sum),
+                        before = true (turned in before counting began: times and sums leave those out) } } }
   Ledger.Get(id) -> entry | nil;  Ledger.Since() -> time | nil;  Ledger.Recent(n) -> { { id, xp, money, level, at } }
   Ledger.OnTurnIn(fn(id, entry))
 ]]
@@ -37,6 +39,11 @@ function Ledger.Record(id, xp, money)
     local entry = { xp = Number(xp) or 0, money = Number(money) or 0,
         level = Number(Sendit.Safe.Call(UnitLevel, "player")), at = time(), choice = picked[id] }
     picked[id] = nil
+    local old = db.quests[id]
+    entry.times = (old and old.times or 0) + 1
+    entry.xpAll = (old and old.xpAll or 0) + entry.xp
+    entry.moneyAll = (old and old.moneyAll or 0) + entry.money
+    entry.before = old and (old.before or old.times == nil) or nil
     db.quests[id] = entry
     for _, fn in ipairs(listeners) do fn(id, entry) end
 end

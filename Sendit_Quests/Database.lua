@@ -1,9 +1,10 @@
 --[[
   Database: search and chain graphs.
   Search: all words must match - a number = the quest's ID or any linked item / NPC / object ID
-  (Data/Search.lua); * and ? are wildcards; else text in names (suite language and English),
+  (Data/Search.lua, each with its kind: DB.Hit names why a quest was found); * and ? are wildcards; else text in names (suite language and English),
   objectives, place and linked names (Data/Search_<locale>.lua).
-  Chains: edges from prerequisite to dependent (Kahn order, cycles flagged, missing quests kept);
+  Chains: edges from prerequisite to dependent (Kahn order, cycles flagged, missing quests kept), walked only
+  through this character's quests (race / class; another faction's chain: that faction's);
   exclusive / group siblings are no edges. Only the suite language's texts stay loaded.
   Groups: the filter's places, categories and instances (dungeon / raid: Data/Groups.lua groupKinds);
   an instance also lists the quests whose objectives are inside it (questInstances: every instance one of its
@@ -121,12 +122,30 @@ local function Terms(query)
     return terms
 end
 
+-- the kind of the linked ID a number matched in the quest: "item" | "npc" | "object" | nil (none: its own ID or text)
+local KINDS = { { "i", "item" }, { "n", "npc" }, { "o", "object" } }
+local function Linked(key, text)
+    if ns.quests ~= bundled then return nil end
+    local ids = ns.searchIds[key] or ""
+    for _, k in ipairs(KINDS) do
+        if ids:find(" " .. k[1] .. text .. " ", 1, true) then return k[2] end
+    end
+    return nil
+end
+
+-- why a search for a number found this quest, when not by its own ID: { kind, id } | nil
+function DB.Hit(key, query)
+    local id = tonumber(strtrim(query or ""))
+    if not id or key == id then return nil end
+    local kind = Linked(key, tostring(id))
+    return kind and { kind = kind, id = id } or nil
+end
+
 local function Matches(key, terms)
     for _, t in ipairs(terms) do
         local ok
         if t.id then
-            ok = key == t.id or (ns.quests == bundled and (ns.searchIds[key] or ""):find(" " .. t.text .. " ", 1, true) ~= nil)
-                or Haystack(key):find(t.text, 1, true) ~= nil
+            ok = key == t.id or Linked(key, t.text) ~= nil or Haystack(key):find(t.text, 1, true) ~= nil
         elseif t.pattern then
             ok = Haystack(key):find(t.pattern) ~= nil
         else
@@ -185,10 +204,10 @@ function DB.Search(query, group, status, faction)
     end
     table.sort(out, function(a, b)
         if a == b then return false end
+        if a == id then return true end  -- the quest with the typed ID first, before the log's
+        if b == id then return false end
         local activeA, activeB = logTitles[a] ~= nil or ns.Progress.State(a) == "active", logTitles[b] ~= nil or ns.Progress.State(b) == "active"
         if activeA ~= activeB then return activeA end
-        if a == id then return true end
-        if b == id then return false end
         local an, bn = Fold(DB.Name(a)), Fold(DB.Name(b))
         if (an == query) ~= (bn == query) then return an == query end
         return an == bn and a < b or an < bn
@@ -222,8 +241,9 @@ function DB.Links(id, direction)
     return out
 end
 
--- known prerequisites { all, any }: the explicit lists, else every recorded link before it
--- (a previous quest's "next", a parent quest)
+-- known prerequisites { all, any }: the explicit lists, else the recorded links before it (a previous quest's
+-- "next"): any one of them leads here (alternative starts, a repeatable that gives the item), so they are "any";
+-- a breadcrumb (a quest that only points here) is never a prerequisite
 function DB.Prerequisites(id)
     local q = ns.quests[id]
     if q and (q.preQuestGroup or q.preQuestSingle) then
@@ -233,11 +253,29 @@ function DB.Prerequisites(id)
         if #any == 1 then all[#all + 1], any = any[1], {} end
         return { all = all, any = any }
     end
-    return { all = DB.Links(id, "before"), any = {} }
+    local any = {}
+    for _, p in ipairs(DB.Links(id, "before")) do
+        local pq = ns.quests[p]
+        if not (pq and pq.breadcrumbFor == id) and not (q and q.parentQuest == p) then any[#any + 1] = p end
+    end
+    if #any == 1 then return { all = any, any = {} } end
+    return { all = {}, any = any }
+end
+
+-- the quests a chain walk may enter from the start: this character's own (race / class) when the start is,
+-- else the start's faction (a look at another faction's chain)
+local function Kin(start)
+    if ns.Track.Allowed(start) then return ns.Track.Allowed end
+    local side = DB.Faction(start)
+    return function(key)
+        local s = DB.Faction(key)
+        return not side or not s or s == side
+    end
 end
 
 function DB.Chain(id)
     if not before then Index() end
+    local kin = Kin(id)
     local members, queue = { [id] = true }, { id }
     local pos = 1
     while pos <= #queue do
@@ -245,7 +283,7 @@ function DB.Chain(id)
         pos = pos + 1
         for _, links in ipairs({ before[current] or {}, after[current] or {} }) do
             for key in pairs(links) do
-                if not members[key] then members[key], queue[#queue + 1] = true, key end
+                if not members[key] and kin(key) then members[key], queue[#queue + 1] = true, key end
             end
         end
     end
@@ -260,9 +298,11 @@ function DB.Chain(id)
         local key = table.remove(ready, 1)
         rows[#rows + 1] = { id = key, depth = depth[key] }
         for nextID in pairs(after[key] or {}) do
-            depth[nextID] = math.max(depth[nextID], depth[key] + 1)
-            degree[nextID] = degree[nextID] - 1
-            if degree[nextID] == 0 then ready[#ready + 1] = nextID end
+            if degree[nextID] then
+                depth[nextID] = math.max(depth[nextID], depth[key] + 1)
+                degree[nextID] = degree[nextID] - 1
+                if degree[nextID] == 0 then ready[#ready + 1] = nextID end
+            end
         end
         members[key] = nil
     end

@@ -82,6 +82,9 @@ ns.GuideRoutes = {
         stops = { 261306, 261316, 261311, 261319 },
         tips = { [261316] = "thanesMagmatus", [261319] = "thanesDurgen" },
     },
+    [3001] = {  -- The Shaper's Terrace: the order a full group ran it in (the user's run, 2026-12-21)
+        stops = { 261974, 253201, 262297, 261813, 262081, 261812, 261811, 272561, 262127, 261809 },
+    },
 }
 
 local Guide = {}

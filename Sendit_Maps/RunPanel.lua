@@ -1,6 +1,7 @@
 --[[
-  RunPanel: the panel beside the map window for the instance shown - this run (time, gold, experience,
-  bosses down and the Reals still to take today there; RunStats, Reals), a search field (RunSearch: the parts show only what matches, the ones without a hit fold, the
+  RunPanel: the panel beside the map window for the instance shown - this run (time, gold, experience, bosses down;
+  RunStats) and the Reals still to take today there (Reals): at the top level a tile of their own in place of the
+  experience, below it a line under the bosses, a search field (RunSearch: the parts show only what matches, the ones without a hit fold, the
   map fades the bosses and quests not found; Enter: the way to the first boss found, Escape clears), below it parts that fold (account: db.runOpen) in one scrolling list: the run picked
   as boss cards (RunRoute; only where runs exist), the instance's quests from the "quests" service as rows (RunQuests) -
   under a heading the log's quests only an item from here makes part of - and its loot (RunLoot). The boss panel lies over it while a boss is shown. A tab on its outer edge folds the
@@ -18,6 +19,12 @@ local WIDTH, PAD, HEAD, GUTTER = 290, 14, 26, 12  -- GUTTER: room for the scroll
 local EXTRA_HEAD = 20  -- the heading over the log's other quests
 
 local Clock, Gold, Short = ns.Fmt.Clock, ns.Fmt.Gold, ns.Fmt.Short
+local Plain, Call = Sendit.Safe.Plain, Sendit.Safe.Call
+
+local function AtTop()
+    local level = Plain(Call(UnitLevel, "player"), "number")
+    return level ~= nil and level >= (Plain(Call(GetMaxPlayerLevel), "number") or 60)
+end
 
 local function Tile(parent)
     local t = CreateFrame("Frame", nil, parent)
@@ -124,14 +131,27 @@ function Methods:PaintRun()
     local hours = stats and math.max(stats.seconds, 60) / 3600
     self.gold.value:SetText(stats and Gold(stats.gold) or "-")
     self.gold.sub:SetText(stats and stats.gold > 0 and L.perHour:format(Gold(math.floor(stats.gold / hours))) or "")
-    self.xp.value:SetText(stats and Short(stats.xp) or "-")
-    self.xp.sub:SetText(stats and stats.xp > 0 and L.perHour:format(Short(stats.xp / hours)) or "")
     local id = self.id
+    local left, worth = ns.Reals.Instance(id)
+    local icon = ("|T%d:0|t"):format(ns.Reals.ICON)
+    local top, xp = AtTop(), self.xp
+    xp.key = top and "runRealsTile" or "runXp"
+    xp.label:SetText(L[xp.key])
+    if top then  -- still to take of all here, green once all are taken; that they are daily: the tooltip
+        xp.value:SetText(worth > 0 and ("%s %d / %d"):format(icon, left, worth) or "-")
+        T.Paint(xp.value, worth > 0 and left == 0 and "success" or "text")
+        xp.sub:SetText("")
+        xp.tip = worth > 0 and L.runRealsTip:format(left, worth) or nil
+    else
+        xp.value:SetText(stats and Short(stats.xp) or "-")
+        T.Paint(xp.value, "text")
+        xp.sub:SetText(stats and stats.xp > 0 and L.perHour:format(Short(stats.xp / hours)) or "")
+        xp.tip = nil
+    end
     local down, all = ns.BossTally.Count(id, function(npc, info) return ns.Kills.Killed(id, info.enc, npc) end)
     self.bosses.value:SetText(all > 0 and ("%d / %d"):format(down, all) or "-")
-    local left, worth = ns.Reals.Instance(self.id)
-    self.bosses.sub:SetText(worth > 0 and L.runReals:format(("|T%d:0|t"):format(ns.Reals.ICON), left, worth) or "")
-    self.bosses.tip = worth > 0 and L.runRealsTip:format(left, worth) or nil
+    self.bosses.sub:SetText(not top and worth > 0 and L.runReals:format(icon, left, worth) or "")
+    self.bosses.tip = not top and worth > 0 and L.runRealsTip:format(left, worth) or nil
     self.ticking = stats ~= nil and stats.running and not stats.done
 end
 

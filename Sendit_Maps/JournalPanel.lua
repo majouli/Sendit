@@ -1,12 +1,14 @@
 --[[
   JournalPanel: the Journal over the map window's map - where you were, when, how long, what it brought and with whom.
   On top four tiles over the runs shown (runs, time, gold, bosses; a fifth with the Reals they brought), then the filters: the span (today, 7 days, all),
-  the state (all, complete, not finished, left), a search over places and players, and the places most visited as
-  chips (a click: only that place). Below, one card per run, newest first: the instance's loading screen fading in at
+  the state (all, complete, not finished, left), then a place dropdown (JournalPanel.Places: every place of the span with
+  its runs, dungeons and raids apart, each most visited first; a place gone from the span falls back to all) beside a
+  search over places and players. Below, one card per run, newest first: the instance's loading screen fading in at
   its left, place and day, its state as a pill, time, gold, bosses down, Reals got, experience (not at the top level), the group
   as class-coloured names with their role's glyph (passers-by as a count). On a card the bin deletes it - a second
   click within CONFIRM s, the first only arms it. Opened by the book in the window's header; the book again closes it.
   JournalPanel.Create(parent) -> panel;  panel:Toggle();  panel:Refresh()
+  JournalPanel.Places(counts{id = runs}, total) -> dropdown options { { "all" | id, text } | { heading = true } }
 ]]
 local _, ns = ...
 local T, W = Sendit.Theme, Sendit.Widgets
@@ -14,7 +16,7 @@ local L = ns.L
 local JournalPanel = {}
 ns.JournalPanel = JournalPanel
 
-local PAD, CARD_H, CARD_GAP, CHIPS, ART_W = 20, 112, 10, 6, 150
+local PAD, CARD_H, CARD_GAP, ART_W, PLACE_W = 20, 112, 10, 150, 280
 local MEMBERS = 5      -- names on a card, the rest a count
 local CONFIRM = 3      -- s a bin stays armed
 local DAY = 24 * 3600
@@ -250,6 +252,24 @@ local function Options(list)
     return o
 end
 
+function JournalPanel.Places(counts, total)
+    local svc = Sendit.Service("dungeons")
+    local groups = { [false] = {}, [true] = {} }
+    for id, n in pairs(counts) do
+        local info = svc and svc.Map and svc.Map(id)
+        local g = groups[info and info.raid == true or false]
+        g[#g + 1] = { id = id, n = n, name = ns.Catalog.Name(id) or "?" }
+    end
+    local out = { { "all", L.journalPlaces:format(total) } }
+    for _, raid in ipairs({ false, true }) do
+        local g = groups[raid]
+        table.sort(g, function(a, b) return a.n > b.n or a.n == b.n and a.name < b.name end)
+        if g[1] then out[#out + 1] = { "", raid and L.raids or L.dungeons, heading = true } end
+        for _, t in ipairs(g) do out[#out + 1] = { t.id, ("%s  (%d)"):format(t.name, t.n) } end
+    end
+    return out
+end
+
 function JournalPanel.Create(parent)
     local p = CreateFrame("Frame", nil, parent)
     p:SetAllPoints()
@@ -268,10 +288,13 @@ function JournalPanel.Create(parent)
     p.spans:SetPoint("TOPLEFT", PAD, -PAD - 102)
     p.states = W.Segmented(p, Options(STATES), function() return p.state end, function(v) p.state = v; p:Refresh() end)
     p.states:SetPoint("LEFT", p.spans, "RIGHT", 12, 0)
+    p.places = W.Dropdown(p, PLACE_W, function() return p.placeOptions or JournalPanel.Places({}, 0) end,
+        function() return p.only or "all" end,
+        function(v) p.only = v ~= "all" and v or nil; p:Refresh() end)
+    p.places:SetPoint("TOPLEFT", PAD, -PAD - 140)
     p.search = W.Search(p, L.journalSearch, function() p:Refresh() end)
-    p.search:SetPoint("TOPRIGHT", -PAD, -PAD - 102)
-    p.search:SetPoint("LEFT", p.states, "RIGHT", 12, 0)
-    p.chips = {}
+    p.search:SetPoint("TOPRIGHT", -PAD, -PAD - 140)
+    p.search:SetPoint("LEFT", p.places, "RIGHT", 12, 0)
     p.list = W.ScrollArea(p)
     p.list:SetPoint("TOPLEFT", PAD, -PAD - 178)
     p.list:SetPoint("BOTTOMRIGHT", -PAD + 8, PAD)
@@ -293,10 +316,16 @@ function JournalPanel.Create(parent)
         self.spans:Refresh()
         self.states:Refresh()
         local words = (self.search:GetText() or ""):lower()
-        local all, shown, counts = ns.Journal.Entries(), {}, {}
+        local all, shown, counts, inSpan = ns.Journal.Entries(), {}, {}, 0
         for _, e in ipairs(all) do
             local span = InSpan(e, self.span)
-            if span then counts[e.id] = (counts[e.id] or 0) + 1 end
+            if span then counts[e.id], inSpan = (counts[e.id] or 0) + 1, inSpan + 1 end
+        end
+        if self.only and not counts[self.only] then self.only = nil end
+        self.placeOptions = JournalPanel.Places(counts, inSpan)
+        self.places:Refresh()
+        for _, e in ipairs(all) do
+            local span = InSpan(e, self.span)
             local stateOk = self.state == "all" or e.state == self.state or (self.state == "open" and e.state == "live")
             if span and stateOk and (not self.only or e.id == self.only) and Matches(e, words) then
                 shown[#shown + 1] = e
@@ -320,34 +349,6 @@ function JournalPanel.Create(parent)
             t:SetWidth(tw)
             t.label:SetText(v[1]:upper())
             t.value:SetText(v[2])
-        end
-        -- the places most often visited in the span: a chip each, the one picked lit
-        local top = {}
-        for id, n in pairs(counts) do top[#top + 1] = { id = id, n = n } end
-        table.sort(top, function(a, b) return a.n > b.n or a.n == b.n and a.id < b.id end)
-        local cx = PAD
-        for i = 1, CHIPS do
-            local t = top[i]
-            local chip = self.chips[i]
-            if t and not chip then
-                chip = W.Chip(self, function(b)
-                    self.only = self.only ~= b.id and b.id or nil
-                    self:Refresh()
-                end)
-                chip.chevron:Hide()
-                self.chips[i] = chip
-            end
-            if chip then
-                chip:SetShown(t ~= nil)
-                if t then
-                    chip.id = t.id
-                    chip:SetLabel((ns.Catalog.Name(t.id) or "?") .. "   " .. t.n, self.only == t.id)
-                    chip:SetWidth(chip.text:GetStringWidth() + 24)
-                    chip:ClearAllPoints()
-                    chip:SetPoint("TOPLEFT", self, "TOPLEFT", cx, -PAD - 140)
-                    cx = cx + chip:GetWidth() + 8
-                end
-            end
         end
         local content = self.list.content
         content:SetWidth(self.list:GetWidth() - 14)

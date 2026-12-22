@@ -52,27 +52,8 @@ local function Floors(n)  -- the level column's model of n drawn floors
     return floorLevels[n]
 end
 
-local function Place(p)
-    if mode == "art" then
-        local f, x, y = ns.Art.FromRooms(current, p[2], p[3], p[1], p[4])
-        if f == level then return x, y, true end
-    else
-        return p[2], p[3], level == 0 or p[1] == level
-    end
-end
-
--- any point of a way on the level / floor shown: a drawn floor maps a point of another floor through its own box
-local function PlaceAny(p)
-    if mode ~= "art" then return p[2], p[3], level == 0 or p[1] == level end
-    local f, x, y = ns.Art.FromRooms(current, p[2], p[3], p[1], p[4])
-    if f == level then return x, y, true end
-    local map = ns.maps[current]
-    if not map then return nil end
-    local wx, wy = ns.Art.FromTiles(map, p[2], p[3])
-    if not wx then return nil end
-    local ax, ay = ns.Art.At(current, level, wx, wy)
-    return ax, ay, false
-end
+-- any point of a way on the level / floor shown (Art.PlaceAny): the stretches on other levels show dimmed
+local function PlaceAny(p) return ns.Art.PlaceAny(current, mode == "art", level, p) end
 
 -- the way to the goal and the ready-made run picked (TourBar, the whole run on every level) on the level shown
 local function DrawRouteNow()
@@ -80,7 +61,7 @@ local function DrawRouteNow()
     local way = current and ns.Nav.Way(current)
     if not way then return route:Hide() end
     route:SetColor(ns.TourBar.GoalColor(current))
-    route:Show(way, Place)
+    route:Show(way, PlaceAny)
 end
 
 local function DrawRoute() return ns.Perf.Time("route lines", DrawRouteNow) end
@@ -277,7 +258,7 @@ local function Create()
     view = ns.View.Create(frame.viewport, canvas)
     marks = ns.Marks.Create(view)
     player = ns.Arrow.Create(view)
-    route = ns.RouteLine.Create(view)
+    route = ns.RouteLine.Create(view, { all = true })
     tours = ns.TourBar.Create(frame.mapArea, view, function() if current then SetLevel(level) end end)
     tours:SetPoint("BOTTOMRIGHT", -10, 10)
     tours:SetFrameLevel(frame.viewport:GetFrameLevel() + 700)
@@ -393,7 +374,12 @@ local function TrackArt(s)
     if back then follow = true end
     if floor ~= level and (follow or moved) then SetLevel(floor, back and "back" or "fix") end
     follow = false
-    if floor == level then player:Target(px, py, s.facing) else player:Hide() end
+    if floor == level then
+        player:SetTurn(ns.Art.Turn(current, floor))
+        player:Target(px, py, s.facing)
+    else
+        player:Hide()
+    end
     local count = #ns.Art.Floors(current)
     Status(count > 1 and L.hereLevel:format(floor) or L.here)
     if moved then levels:Set(Floors(count), level, lastLevel, true) end
@@ -408,6 +394,7 @@ local function Track(s, id)
         if room then room = nil; PaintRoom() end
         return
     end
+    player:SetTurn(0, 1)
     player:Target(s.x, s.y, s.facing)
     local count = #ns.maps[current].levels
     local moved = s.level ~= nil and s.level ~= lastLevel

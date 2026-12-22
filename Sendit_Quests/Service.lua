@@ -3,10 +3,12 @@
   Rewarding(itemID) -> { { id, name, level, faction = "alliance" | "horde" | nil, choice, done }, ... }
                        lowest level first; nil when no quest rewards it. done = already turned in.
   ForInstance(mapID) -> { { id, name, level, minLevel, state, why, progress, step, steps }, ... } | nil (none known):
-                       the quests of an instance (its area or objectives inside it) this character may do; a chain
+                       the quests of an instance (its area or objectives inside it) this character may do (Eligibility:
+                       no quest whose way is closed or whose requirement fails); a chain
                        of them (an earlier / next quest among them) is one entry, its step to do now (step / steps).
                        state "ready" (in the log, done: turn it in), "active" (in the log), "open" (can be taken),
-                       "later" (why = "level" | "quest": an earlier quest is missing), "done" (turned in; a chain:
+                       "later" (why = "level" | "quest": an earlier quest is missing | "unclear": a requirement the
+                       client cannot confirm, or progress unknown), "done" (turned in; a chain:
                        all of it); in that order, then by level. progress = the log's objective texts ("3/8 ...").
                        goal = what to do in short (open / later). A quest only an item from inside makes part of
                        (a turn-in, a craft) only while in the log, extra = true, after the others; one name once.
@@ -14,12 +16,31 @@
              ("open") at its giver, one in the log ("active") at its first objective (else its turn-in), one done
              ("ready") at its turn-in
   Name(id) -> the quest's name in the suite's language | nil (unknown quest)
+  ItemObjectives(itemID) -> read-only quest IDs collecting this item, or nil
+  State(id) -> active | done | pending | unknown for this character
   Open(id)   the browser at that quest
   PinGiver(id) -> notice text: our map pin on the quest giver (or that it has no known place)
 ]]
 local _, ns = ...
 local DB = ns.Database
 local index
+local objectives
+
+local function ItemObjectives(itemID)
+    if not objectives then
+        objectives = {}
+        for id, q in pairs(ns.quests) do
+            for _, item in ipairs(q.objectives and q.objectives.items or {}) do
+                local key = item[1]
+                if type(key) == "number" then
+                    objectives[key] = objectives[key] or {}
+                    table.insert(objectives[key], id)
+                end
+            end
+        end
+    end
+    return objectives[itemID]
+end
 
 local function Index()
     if index then return index end
@@ -59,24 +80,6 @@ end
 local function Faction()
     local side = ns.Read(UnitFactionGroup, "player")
     return type(side) == "string" and side:lower() or nil
-end
-
-local function DoneAll(list)
-    for _, p in ipairs(list) do if ns.Progress.State(p) ~= "done" then return false end end
-    return true
-end
-
-local function DoneAny(list)
-    if #list == 0 then return true end
-    for _, p in ipairs(list) do if ns.Progress.State(p) == "done" then return true end end
-    return false
-end
-
-local function Excluded(q)
-    for _, other in ipairs(q.exclusiveTo or {}) do
-        if ns.Progress.State(other) == "done" then return true end
-    end
-    return false
 end
 
 local function Objectives(id)
@@ -129,10 +132,14 @@ local function Entry(id, q, level)
     if state == "active" then
         local api = C_QuestLog
         state = api and ns.Read(api.IsComplete, id) == true and "ready" or "active"
-    elseif state ~= "done" then
-        local pre = DB.Prerequisites(id)
-        why = minLevel > level and "level" or not (DoneAll(pre.all) and DoneAny(pre.any)) and "quest" or nil
-        state = why and "later" or "open"
+    elseif state ~= "done" then  -- the journal's answer (Style.Show): only "next" can be taken
+        local show = ns.Style.Show(id, DB.Prerequisites(id))
+        if show == "done" then
+            state = "done"
+        else
+            why = minLevel > level and "level" or show == "locked" and "quest" or show ~= "next" and "unclear" or nil
+            state = why and "later" or "open"
+        end
     end
     return { id = id, name = DB.Name(id), level = q.questLevel or minLevel, minLevel = minLevel, state = state,
         why = why, progress = (state == "active" or state == "ready") and Objectives(id) or nil }
@@ -208,9 +215,8 @@ local function ForInstance(mapID)
     level = type(level) == "number" and level or 0
     local ids = {}
     for _, id in ipairs(QuestsIn(key)) do
-        local q = ns.quests[id]
         local other = DB.Faction(id)
-        if (not other or not side or other == side) and ns.Track.Allowed(id) and not Excluded(q) then ids[#ids + 1] = id end
+        if (not other or not side or other == side) and ns.Eligibility.Counts(id) then ids[#ids + 1] = id end
     end
     table.sort(ids)
     local out = {}
@@ -256,7 +262,7 @@ local function Points()
         local q = ns.quests[id]
         local other = q and DB.Faction(id)
         if q and (not other or not side or other == side) and ns.Progress.State(id) ~= "done"
-            and ns.Track.Allowed(id) and not Excluded(q) then
+            and ns.Eligibility.Counts(id) then
             local e = Entry(id, q, level)
             local at = (e.state == "open" and p.g) or (e.state == "ready" and p.f) or (e.state == "active" and (p.t or p.f))
             if at then out[#out + 1] = { id = id, name = e.name, state = e.state, ui = at[1], x = at[2], y = at[3] } end
@@ -266,6 +272,11 @@ local function Points()
 end
 
 Sendit.Provide("quests", {
+    ItemObjectives = ItemObjectives,
+    State = function(id)
+        if ns.disabled or not ns.quests[id] then return "unknown" end
+        return ns.Progress.State(id)
+    end,
     Rewarding = Rewarding,
     ForInstance = ForInstance,
     Name = function(id) return ns.quests[id] and DB.Name(id) or nil end,

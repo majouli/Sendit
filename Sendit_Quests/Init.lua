@@ -1,5 +1,5 @@
 --[[
-  Init: registers Quests; ns.Read (safe client call). Account: window size, boost and route settings.
+  Init: registers Quests; ns.Read (safe client call). Account: window size, boost, route and zone hint settings.
   /sq [name or ID] opens the browser, /sq boost prints the boost diagnostics.
 ]]
 local _, ns = ...
@@ -21,7 +21,8 @@ end
 ns.module = Sendit:RegisterModule({
     key = "quests", title = "Quests", addon = "Sendit_Quests",
     icon = "Interface\\AddOns\\Sendit_Quests\\Media\\Icon",
-    accountDefaults = { width = 960, height = 720, boostMin = 1, boostLocked = true, boostAhead = 0, route = true },
+    accountDefaults = { width = 960, height = 720, boostMin = 1, boostLocked = true, boostAhead = 0, route = true,
+        zoneHints = true },
 })
 SLASH_SENDITQUESTS1 = "/sq"
 SlashCmdList.SENDITQUESTS = function(query)

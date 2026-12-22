@@ -4,7 +4,7 @@
   compact map. A kill, a skip or a new order moves it on.
   A goal of the player's own wins and stays until its boss dies; once the run's goal ends (reached, or dropped by a click on its ring) no
   new one comes until the next kill, pick or change of the run.
-  RunGoal.Next(id) -> npc of the run's next boss | nil
+  RunGoal.Next(id) -> npc of the run's next boss | nil;  RunGoal.Visit() the tracker started or stopped (tests)
 ]]
 local _, ns = ...
 local RunGoal = {}
@@ -49,7 +49,12 @@ local function Again() quiet = false; Update() end
 ns.Kills.OnChange(Again)
 ns.TourBar.OnPick(Again)
 ns.RunPlan.OnChange(Again)
-ns.Tracker.OnRun(function() quiet = false; mine = nil; Update() end)
+-- a start or stop (the tracker restarts on entering): the run's goal goes with it, else it would pass for the player's own
+function RunGoal.Visit()
+    if Ours(ns.Nav.Goal()) then ns.Nav.Clear() end
+    quiet = false; mine = nil; Update()
+end
+ns.Tracker.OnRun(function() RunGoal.Visit() end)
 ns.BossOrder.OnChange(function() Update() end)
 ns.Nav.OnChange(function()
     if mine and not ns.Nav.Goal() then mine, quiet = nil, true end  -- the run's goal ended

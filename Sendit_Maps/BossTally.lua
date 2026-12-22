@@ -1,6 +1,7 @@
 --[[
   BossTally: how many of an instance's bosses a run needs and how many of them are down. Rares never count; OPTIONAL
-  bosses (summoned by a quest item, a random one of several, spared or locked away) count neither; a ONE_OF group
+  bosses (summoned by a quest item, met only in an event or for a quest, a random one of several, spared or
+  locked away) count neither; a ONE_OF group
   (only one of them comes per run) counts as one boss, down when any of it is.
   OPTIONAL = { [instance map ID] = { [npcID] = true } };  ONE_OF = { [instance map ID] = { { npcID, ... }, ... } }
   BossTally.Count(id, killed[, wings]) -> down, all   killed(npc, info) -> boolean; wings = { [dungeon id] = true }:
@@ -14,17 +15,22 @@ ns.BossTally = BossTally
 local OPTIONAL = {
     [36] = { [3586] = true },                                        -- Miner Johnson: a rare spawn
     [48] = { [12876] = true },                                       -- Baron Aquanis: a Horde quest summons him
-    [129] = { [7354] = true },                                       -- Ragglesnout: a rare spawn
+    [90] = { [7361] = true },                                        -- Grubbis: only in the escort event
+    [109] = { [8580] = true },                                       -- Atal'alarion: only after the statue puzzle
+    [129] = { [7354] = true, [7355] = true },                        -- Ragglesnout (a rare spawn), Tuten'kash (the gong)
     [209] = { [7273] = true },                                       -- Gahz'rilla: the mallet summons her
-    [229] = { [10584] = true, [16042] = true, [10264] = true, [16080] = true },  -- Urok Doomhowl (the pike),
-        -- Lord Valthalak and Mor Grayhoof (summoned), Solakar Flamewreath (the Father Flame's event)
-    [230] = { [8929] = true, [9443] = true, [16059] = true, [9476] = true },  -- Moira (spared), a random dark
-        -- keeper, Theldren (the banner), Doomgrip (the vault's lockers)
+    [229] = { [10584] = true, [16042] = true, [10264] = true, [16080] = true, [10899] = true },  -- Urok Doomhowl
+        -- (the pike), Lord Valthalak and Mor Grayhoof (summoned), Solakar Flamewreath (the Father Flame's event),
+        -- Goraluk Anvilcrack (a quest's boss off the way)
+    [230] = { [8929] = true, [9443] = true, [16059] = true, [9476] = true, [9543] = true, [9499] = true,
+        [9537] = true },  -- Moira (spared), a random dark keeper, Theldren (the banner), Doomgrip (the vault's
+        -- lockers), Ribbly (a quest's), Plugger (only when the ale is taken), Hurley (only when his ale is drunk)
     [289] = { [10506] = true, [14516] = true, [16118] = true },      -- Kirtonos, Darkreaver, Kormok: summoned
-    [329] = { [10393] = true, [10809] = true, [11120] = true, [11121] = true, [16101] = true, [11143] = true },
-        -- Skul, Stonespine (rare spawns), the two smiths (the plans), Jarien (summoned), Malown (the mailboxes)
-    [429] = { [11467] = true, [16097] = true, [14506] = true },      -- Tsu'zee (a rare spawn), Isalien,
-        -- Lord Hel'nurath (summoned)
+    [329] = { [10393] = true, [10809] = true, [11120] = true, [11121] = true, [16101] = true, [11143] = true, [11082] = true },
+        -- Skul, Stonespine (rare spawns), the two smiths (the plans), Jarien (summoned), Malown (the mailboxes),
+        -- the Stratholme Courier (a walking key carrier)
+    [429] = { [11467] = true, [16097] = true, [14506] = true, [14324] = true },  -- Tsu'zee (a rare spawn), Isalien,
+        -- Lord Hel'nurath (summoned), Cho'Rush the Observer (gives up when King Gordok dies)
     [3001] = { [261993] = true },                                    -- King Op: a rare that does not come every run
 }
 

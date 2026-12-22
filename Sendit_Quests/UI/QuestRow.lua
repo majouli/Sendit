@@ -74,14 +74,17 @@ function Row.Create(parent, onClick)
     return b
 end
 
--- "Chain 2 of 5" and what the whole chain gives; "" and nil without links
+-- "Chain 2 of 5" on the way to its goal (Plan) and what that way gives; "" and nil without links
 function Row.ChainLine(id)
     local rows = DB.Chain(id)
     if #rows <= 1 then return "", nil end
-    return L.chainLine:format(ns.Progress.Summary(rows).done, #rows), ns.Rewards.Chain(rows)
+    local way = ns.Plan.Path(ns.Plan.Goal(id))
+    local counts = ns.Progress.Summary(way)
+    return L.chainLine:format(counts.done, counts.total), ns.Rewards.Chain(way)
 end
 
-function Row.Paint(b, id, width, selected)
+-- hit: DB.Hit - the NPC / item / object a searched number matched, said in the meta line
+function Row.Paint(b, id, width, selected, hit)
     b.questID = id
     b:SetWidth(width)
     local q = ns.quests[id]
@@ -108,8 +111,10 @@ function Row.Paint(b, id, width, selected)
     b.meta:SetWidth(width - 48)
     local need = ns.Boost.NeedsLevel(q)  -- a preview quest: not takeable yet
     local _, _, _, warn = S.Hex("danger")
+    local _, _, _, dim = S.Hex("textMuted")
     b.meta:SetText(DB.GroupName(DB.GroupKey(id)) .. "  ·  " .. ns.Style.Label(state)
-        .. (need and ("  ·  " .. warn .. L.needsLevel:format(need) .. "|r") or ""))
+        .. (need and ("  ·  " .. warn .. L.needsLevel:format(need) .. "|r") or "")
+        .. (hit and ("  ·  " .. dim .. L["hit_" .. hit.kind]:format(hit.id) .. "|r") or ""))
     local has = ns.MiniRewards.Render(b.rewards, width - 48, ns.Rewards.Get(id))
     b.preview:SetShown(not has)
     if not has then

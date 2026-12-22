@@ -14,19 +14,12 @@ ns.LiveMap = LiveMap
 
 local Methods = {}
 
--- the way to the goal on the level / floor shown
+-- the whole way to the goal: on the level / floor shown, the stretches on other levels dimmed (Art.PlaceAny)
 function Methods:DrawRoute()
     local way = self.shown and ns.Nav.Way(self.shown)
     if not way then return self.route:Hide() end
     self.route:SetColor(ns.TourBar.GoalColor(self.shown))
-    self.route:Show(way, function(p)
-        if self.art then
-            local f, x, y = ns.Art.FromRooms(self.shown, p[2], p[3], p[1], p[4])
-            if f == self.level then return x, y, true end
-        else
-            return p[2], p[3], (self.level or 0) == 0 or p[1] == self.level
-        end
-    end)
+    self.route:Show(way, function(p) return ns.Art.PlaceAny(self.shown, self.art, self.level, p) end)
 end
 
 function Methods:ShowMarks()
@@ -122,6 +115,7 @@ function Methods:Track(s, id)
             ns.Perf.Time("compact marks", self.ShowMarks, self)
             ns.Perf.Time("compact route", self.DrawRoute, self)
         end
+        self.player:SetTurn(ns.Art.Turn(id, floor))
         return self.player:Target(px, py, s.facing)
     end
     if not s or s.outside or not s.x then return self.player:Hide() end
@@ -136,6 +130,7 @@ function Methods:Track(s, id)
             ns.Perf.Time("compact route", self.DrawRoute, self)
         end
     end
+    self.player:SetTurn(0, 1)
     self.player:Target(s.x, s.y, s.facing)
 end
 
@@ -153,7 +148,7 @@ function LiveMap.Create(parent, zoom)
         if not live.free then live.view:CenterOn(x, y) end
     end)
     live.view.onPan = function() SetFree(live, true) end
-    live.route = ns.RouteLine.Create(live.view)
+    live.route = ns.RouteLine.Create(live.view, { all = true })
     local function Visible() return live.shown and parent:IsVisible() end
     ns.Tracker.On(function(s, id) if parent:IsVisible() then live:Track(s, id) end end, "liveMap")
     ns.Kills.OnChange(function() if Visible() then live:ShowMarks() end end)  -- cross out the dead

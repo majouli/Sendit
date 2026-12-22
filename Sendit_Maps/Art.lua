@@ -24,6 +24,10 @@
   Art.FromRooms(id, x, y, level[, z]) -> floor index, x, y (art pixels) | nil  a room-map spot on the drawn map (a
     cave: its level is the floor); z the spot's own height (feet), else its room's; a spot in none of a fully
     roomed map's rooms lies on no floor (Blackrock Spire's upper wing: Blizzard drew only the lower)
+  Art.Turn(id, floor) -> turn, sign  a world facing f shows on that floor as turn + sign * f (a hand-drawn floor's
+    frame may lie turned or mirrored against the world; Blizzard's floors: 0, 1)
+  Art.PlaceAny(id, art, level, p) -> x, y, here | nil  a way's point { level, x, y, z } on the level / floor shown (art:
+    a drawn floor; a point of another floor goes through this floor's box) - here: it lies on that level
   Art.Player(id) -> floor index, x, y | nil  the player through the client's own map API: its floor
     (C_Map.GetBestMapForUnit) and its world -> map transform for Forever (C_Map.GetMapPosFromWorldPos)
   The client's map API comes first everywhere (its art layers, its transform); Data/Art.lua (the retail
@@ -402,6 +406,27 @@ function Art.FromRooms(id, x, y, level, z)
         return nil
     end
     return Art.Locate(id, wx, wy, z and z + 1 or Art.Height(map, x, y, level), true)
+end
+
+function Art.Turn(id, f)
+    local floor = Art.Floors(id) and Art.Floors(id)[f]
+    local t = floor and floor.frame
+    if not t then return 0, 1 end
+    local nx, ny = t[1] * floor.w, t[4] * floor.h  -- world north on the art (x right, y down)
+    local wx, wy = t[2] * floor.w, t[5] * floor.h  -- world west
+    return math.atan2(-nx, -ny), (nx * wy - ny * wx < 0) and 1 or -1
+end
+
+function Art.PlaceAny(id, art, level, p)
+    if not art then return p[2], p[3], (level or 0) == 0 or p[1] == level end
+    local f, x, y = Art.FromRooms(id, p[2], p[3], p[1], p[4])
+    if f == level then return x, y, true end
+    local map = ns.maps[id]
+    if not map then return nil end
+    local wx, wy = Art.FromTiles(map, p[2], p[3])
+    if not wx then return nil end
+    local ax, ay = Art.At(id, level, wx, wy)
+    return ax, ay, false
 end
 
 -- ArtCanvas: one floor's art as a canvas the View can zoom and move (same calls as Canvas)

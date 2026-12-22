@@ -371,18 +371,21 @@ ns.OnReady(function()
     -- Battle.net ids and tokens are only valid in their session
     for _, c in pairs(Convs()) do c.kname, c.bnID = nil, nil end
     W.Purge()
-    ns.Listen("CHAT_MSG_WHISPER", function(_, text, sender, ...)
-        local guid = select(10, ...)
-        W.Add(false, text, sender, guid)
+    local Hidden = ns.WhisperFilters.Hidden  -- another addon's chat filter hides it (ns.db.addonFilters)
+    ns.Listen("CHAT_MSG_WHISPER", function(event, text, sender, ...)
+        if Hidden(event, text, sender, ...) then return end
+        W.Add(false, text, sender, (select(10, ...)))
     end)
-    ns.Listen("CHAT_MSG_WHISPER_INFORM", function(_, text, target, ...)
-        local guid = select(10, ...)
-        W.Add(true, text, target, guid)
+    ns.Listen("CHAT_MSG_WHISPER_INFORM", function(event, text, target, ...)
+        if Hidden(event, text, target, ...) then return end
+        W.Add(true, text, target, (select(10, ...)))
     end)
-    ns.Listen("CHAT_MSG_BN_WHISPER", function(_, text, sender, ...)
+    ns.Listen("CHAT_MSG_BN_WHISPER", function(event, text, sender, ...)
+        if Hidden(event, text, sender, ...) then return end
         W.Add(false, text, sender, nil, select(11, ...) or false)
     end)
-    ns.Listen("CHAT_MSG_BN_WHISPER_INFORM", function(_, text, target, ...)
+    ns.Listen("CHAT_MSG_BN_WHISPER_INFORM", function(event, text, target, ...)
+        if Hidden(event, text, target, ...) then return end
         W.Add(true, text, target, nil, select(11, ...) or false)
     end)
 end)

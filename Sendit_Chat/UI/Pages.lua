@@ -26,7 +26,7 @@ O:Register({
     module = ns.module,
     title = "Chat",
     subtitle = Tx("PAGE_SUB"),
-    resetKeys = { "fontSize", "bgAlpha", "border", "locked", "splitWhispers", "whisperAlert", "slashWhisper", "friendsPanel", "friendsCharClick", "lootStyle",
+    resetKeys = { "fontSize", "bgAlpha", "border", "locked", "splitWhispers", "whisperAlert", "slashWhisper", "addonFilters", "friendsPanel", "friendsCharClick", "lootStyle",
                   "lootCards", "lootCardQuality", "keepHistory", "shortChannels", "mentions", "rollSummary", "rollArena" },
     build = O.SettingsPage(function(L, c)
         L:Section(Tx("SEC_WINDOWS"))
@@ -66,6 +66,8 @@ O:Register({
         end, get, set))
         get, set = Bind("slashWhisper")
         L:Row(Tx("SLASH_WHISPER"), Tx("SLASH_WHISPER_DESC"), W.Switch(c, get, set))
+        get, set = Bind("addonFilters")
+        L:Row(Tx("ADDON_FILTERS"), Tx("ADDON_FILTERS_DESC"), W.Switch(c, get, set))
         get, set = Bind("friendsPanel")
         L:Row(Tx("FRIENDS_PANEL"), Tx("FRIENDS_PANEL_DESC"), W.Switch(c, get, set))
         get, set = Bind("friendsCharClick")

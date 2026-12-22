@@ -62,22 +62,25 @@ function Window:RenderResults()
         rowPool[used] = row
         row:ClearAllPoints()
         row:SetPoint("TOPLEFT", 0, -(i - 1) * ROW)
-        ns.QuestRow.Paint(row, results[i], frame.metrics.left, root == results[i])
+        ns.QuestRow.Paint(row, results[i], frame.metrics.left, root == results[i], DB.Hit(results[i], query))
     end
     for i = used + 1, #rowPool do rowPool[i]:Hide() end
 end
 
+-- the way to the picked quest's goal (Plan): what the head counts and the total sums
+local function Way() return root and ns.Plan.Path(ns.Plan.Goal(root)) or {} end
+
 local function ChainHead()
-    local counts = ns.Progress.Summary(chain)
+    local counts = ns.Progress.Summary(Way())
     frame.chainTitle:SetText(root and DB.Name(root) or "")
     frame.back:SetShown(#chain > 0)
     frame.back.text:SetText(L.tabHome)
     frame.back:SetWidth(frame.back.text:GetStringWidth() + 30)
     local note = Window.cycle and L.cycle or (#chain == 1 and L.isolated or nil)
-    frame.summary:SetText(root and (L.summary:format(counts.done, #chain) .. (note and ("   " .. note) or "")) or "")
+    frame.summary:SetText(root and (L.summary:format(counts.done, counts.total) .. (note and ("   " .. note) or "")) or "")
     T.Paint(frame.summary, Window.cycle and "warning" or "textDim")
     frame.progress:SetShown(#chain > 1)
-    frame.progressFill:SetWidth(math.max(1, frame.progress:GetWidth() * counts.done / math.max(1, #chain)))
+    frame.progressFill:SetWidth(math.max(1, frame.progress:GetWidth() * counts.done / math.max(1, counts.total)))
     frame.progressFill:SetShown(counts.done > 0)
 end
 
@@ -85,7 +88,7 @@ local function ChainTotal(y)
     local f = frame.total
     f:SetShown(#chain > 1)
     if #chain <= 1 then return y end
-    local data = ns.Rewards.Chain(chain)
+    local data = ns.Rewards.Chain(Way())
     local width = frame.metrics.right - 2 * S.space.inner
     f:ClearAllPoints()
     f:SetPoint("TOPLEFT", S.space.inner, -(y + S.space.section))

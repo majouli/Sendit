@@ -1,7 +1,7 @@
 --[[
   Style: the journal's tokens and number formats (colours are Sendit.Theme roles).
   Style.size / space / font / surface;  Style.Number(n) / Money(copper) / XP(n) - nil when unknown
-  Style.Show(id, prev) -> done | active | next | locked | open | unknown;  Style.Role(state)
+  Style.Show(id, prev) -> done | active | next | locked | open | unknown | gone;  Style.Role(state)
   Style.Hex(role) / Label(state) / Threshold() / Upgrade(boost) / UpgradeDetail(boost)
 ]]
 local _, ns = ...
@@ -26,6 +26,7 @@ Style.surface = {
 
 local ROLES = {
     done = "success", active = "warning", next = "accent", locked = "textMuted", open = "textDim", unknown = "textMuted",
+    gone = "textMuted",
 }
 function Style.Role(state) return ROLES[state] or "textDim" end
 
@@ -35,7 +36,8 @@ function Style.Hex(role)
     return r, g, b, ("|cff%02x%02x%02x"):format(byte(r), byte(g), byte(b))
 end
 
-local LABELS = { done = "done", active = "active", next = "stepNext", locked = "locked", open = "pending", unknown = "unknown" }
+local LABELS = { done = "done", active = "active", next = "stepNext", locked = "locked", open = "pending", unknown = "unknown",
+    gone = "notNeeded" }
 function Style.Label(state)
     local _, _, _, hex = Style.Hex(Style.Role(state))
     return hex .. ns.L[LABELS[state] or "unknown"] .. "|r"
@@ -94,12 +96,18 @@ function Style.XP(n)
     return Style.Number(n) .. " " .. ns.L.xp
 end
 
--- progress first, then what the chain's known prerequisites say
+-- progress first, then whether its way is closed (gone) or a requirement fails (locked), then what the chain's
+-- known prerequisites say; a requirement the client cannot confirm keeps it "open", never "next"
+local function Ready(id) return ns.Eligibility.Unclear(id) and "open" or "next" end
+
 function Style.Show(id, prev)
     local state = ns.Progress.State(id)
     if state ~= "pending" then return state end
+    if ns.Eligibility.Implied(id) then return "done" end
+    if ns.Eligibility.Gone(id) then return "gone" end
+    if ns.Eligibility.Blocked(id) then return "locked" end
     local all, any = prev and prev.all or {}, prev and prev.any or {}
-    if #all == 0 and #any == 0 then return "next" end
+    if #all == 0 and #any == 0 then return Ready(id) end
     for _, p in ipairs(all) do
         local s = ns.Progress.State(p)
         if s == "unknown" then return "open" end
@@ -109,10 +117,10 @@ function Style.Show(id, prev)
         local unknown = false
         for _, p in ipairs(any) do
             local s = ns.Progress.State(p)
-            if s == "done" then return "next" end
+            if s == "done" then return Ready(id) end
             if s == "unknown" then unknown = true end
         end
         return unknown and "open" or "locked"
     end
-    return "next"
+    return Ready(id)
 end

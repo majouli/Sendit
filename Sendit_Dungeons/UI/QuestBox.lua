@@ -53,7 +53,7 @@ local function Set(q, d, width)
     local y, used = 36, 0
     for i = 1, math.min(#list, MAX) do
         local e = list[i]
-        local state = STATE[e.state] or STATE.open
+        local state = STATE[e.state] or STATE.later  -- a state it does not know is never "to take"
         used = used + 1
         local r = q.rows[used] or Row(q)
         q.rows[used] = r

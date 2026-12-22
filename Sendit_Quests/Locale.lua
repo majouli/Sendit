@@ -500,8 +500,40 @@ local overview = {  -- the overview (start page)
         regionActive = "%d в журнале", regionDone = "%d из %d выполнено", regionClick = "Щелчок: показать задания",
     },
 }
+-- a quest whose way is closed for this character (Eligibility.Gone)
+local notNeeded = { enUS = "Not needed", deDE = "Entfällt", frFR = "Inutile", esES = "Innecesaria", ruRU = "Не нужно" }
+-- zone hints (ZoneCard) and their switch (Page)
+local hintKeys = { "hintTitle", "hintTake", "hintContinue", "hintTurnIn", "hintGoal", "hintMap", "hintSetting",
+    "hintSettingDesc" }
+local hintTexts = {
+    enUS = { "Worth doing here", "Take “%s” here.", "“%s” continues here.", "Turn in “%s” here.",
+        "At the end of the chain: %s", "Show on map", "Zone hints",
+        "On entering a zone, one quiet card when a step towards a key or attunement can be done right there." },
+    deDE = { "Lohnt sich hier", "Nimm hier „%s“ an.", "„%s“ geht hier weiter.", "Gib „%s“ hier ab.",
+        "Am Ende der Reihe: %s", "Auf der Karte zeigen", "Hinweise beim Gebietswechsel",
+        "Beim Betreten eines Gebiets eine ruhige Karte, wenn dort ein Schritt zu einem Schlüssel oder einer Freischaltung möglich ist." },
+    frFR = { "Ça vaut le coup ici", "Prenez « %s » ici.", "« %s » continue ici.", "Rendez « %s » ici.",
+        "Au bout de la suite : %s", "Voir sur la carte", "Conseils de zone",
+        "En entrant dans une zone, une carte discrète quand une étape vers une clé ou une harmonisation est possible sur place." },
+    esES = { "Merece la pena aquí", "Acepta «%s» aquí.", "«%s» continúa aquí.", "Entrega «%s» aquí.",
+        "Al final de la cadena: %s", "Ver en el mapa", "Avisos de zona",
+        "Al entrar en una zona, una tarjeta discreta cuando allí puedes avanzar hacia una llave o una sintonización." },
+    ruRU = { "Стоит сделать здесь", "Возьмите здесь «%s».", "«%s» продолжается здесь.", "Сдайте здесь «%s».",
+        "В конце цепочки: %s", "Показать на карте", "Подсказки при смене зоны",
+        "При входе в зону — одна неброская карточка, если прямо здесь можно продвинуться к ключу или допуску." },
+}
+-- why a searched number found a quest: the NPC / item / object of that ID (QuestRow meta line)
+local hits = {
+    enUS = { "NPC %d", "Item %d", "Object %d" },
+    deDE = { "NPC %d", "Gegenstand %d", "Objekt %d" },
+    frFR = { "PNJ %d", "Objet %d", "Objet interactif %d" },
+    esES = { "PNJ %d", "Objeto %d", "Objeto interactivo %d" },
+    ruRU = { "НИП %d", "Предмет %d", "Объект %d" },
+}
 for code, values in pairs(rows) do
-    tables[code] = { boostArmor = armorTexts[code] }
+    tables[code] = { boostArmor = armorTexts[code], notNeeded = notNeeded[code],
+        hit_npc = hits[code][1], hit_item = hits[code][2], hit_object = hits[code][3] }
+    for i, key in ipairs(hintKeys) do tables[code][key] = hintTexts[code][i] end
     tables[code].dungeon, tables[code].raid = instanceKinds[code][1], instanceKinds[code][2]
     local f = factionTexts[code]
     tables[code].alliance, tables[code].horde, tables[code].bothFactions = f[1], f[2], f[3]

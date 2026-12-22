@@ -3,6 +3,118 @@
 ]]
 Sendit:AddNews({
     {
+        version = "1.18.0", icon = "Interface\\AddOns\\Sendit_Quests\\Media\\Icon",
+        enUS = {
+            "Quests: a tip where you stand",
+            "Walk into a zone where a step towards a dungeon key or an attunement waits and a small card tells you: take it here, it goes on here or turn it in here. Once per step, never in combat or on a flight.",
+            "Turn it off in Sendit, Quests.",
+        },
+        deDE = {
+            "Quests: ein Tipp, wo du gerade stehst",
+            "Betrittst du ein Gebiet, in dem ein Schritt zu einem Dungeon-Schlüssel oder einer Freischaltung wartet, sagt dir eine kleine Karte: hier annehmen, hier geht's weiter oder hier abgeben. Einmal pro Schritt, nie im Kampf oder im Flug.",
+            "Abschalten in Sendit, Quests.",
+        },
+        frFR = {
+            "Quêtes : un conseil là où vous êtes",
+            "Entrez dans une zone où une étape vers une clé de donjon ou une harmonisation vous attend et une petite carte vous le dit : à prendre ici, ça continue ici ou à rendre ici. Une fois par étape, jamais en combat ni en vol.",
+            "À désactiver dans Sendit, Quêtes.",
+        },
+        esES = {
+            "Misiones: un consejo donde estás",
+            "Entra en una zona donde espera un paso hacia una llave de mazmorra o una sintonización y una pequeña tarjeta te lo dice: acéptala aquí, sigue aquí o entrégala aquí. Una vez por paso, nunca en combate ni en vuelo.",
+            "Se desactiva en Sendit, Misiones.",
+        },
+        ruRU = {
+            "Задания: подсказка там, где вы стоите",
+            "Входите в зону, где ждёт шаг к ключу подземелья или допуску, - маленькая карточка подскажет: взять здесь, продолжить здесь или сдать здесь. Один раз на шаг, никогда в бою или в полёте.",
+            "Отключается в Sendit, Задания.",
+        },
+    },
+    {
+        version = "1.18.0", icon = "Interface\\AddOns\\Sendit_Quests\\Media\\Icon",
+        enUS = {
+            "Quests: only what is still yours to do",
+            "Quests you no longer need say so, and chains count only your own way to the goal, so a finished key chain reads done. Profession quests check your skill, the worthwhile chains are the ones you can do now, and a search by number tells you why a quest showed up.",
+            "/sq",
+        },
+        deDE = {
+            "Quests: nur, was für dich noch offen ist",
+            "Quests, die du nicht mehr brauchst, sagen das, und Ketten zählen nur deinen Weg zum Ziel, eine fertige Schlüsselkette steht also auf erledigt. Berufsquests prüfen deine Stufe, die lohnenden Ketten sind die, die du jetzt schaffst, und bei einer Suche nach einer Zahl steht da, warum eine Quest kam.",
+            "/sq",
+        },
+        frFR = {
+            "Quêtes : seulement ce qui reste à faire",
+            "Les quêtes dont vous n'avez plus besoin le disent, et les suites ne comptent que votre chemin vers le but : une suite de clé finie apparaît terminée. Les quêtes de métier vérifient votre niveau, les suites rentables sont celles faisables maintenant, et une recherche par numéro dit pourquoi une quête apparaît.",
+            "/sq",
+        },
+        esES = {
+            "Misiones: solo lo que aún te toca",
+            "Las misiones que ya no necesitas lo dicen, y las cadenas solo cuentan tu camino al objetivo, así una cadena de llave terminada aparece hecha. Las misiones de profesión miran tu nivel, las cadenas rentables son las que puedes hacer ya, y al buscar un número verás por qué salió una misión.",
+            "/sq",
+        },
+        ruRU = {
+            "Задания: только то, что ещё ваше",
+            "Ненужные задания так и помечены, а цепочки считают только ваш путь к цели, поэтому законченная цепочка ключа выглядит выполненной. Задания профессий проверяют ваш навык, выгодные цепочки - те, что можно сделать сейчас, а поиск по номеру объясняет, почему задание нашлось.",
+            "/sq",
+        },
+    },
+    {
+        version = "1.18.0", icon = "Interface\\AddOns\\Sendit_Quests\\Media\\Icon",
+        enUS = {
+            "New: Quest Items",
+            "Your bags know your quests: a red cross on quest items you no longer need, a gold plus where you carry more than your quests want, and the tooltip names the quests. Nothing is ever deleted for you.",
+            "Your bags.",
+        },
+        deDE = {
+            "Neu: Quest Items",
+            "Deine Taschen kennen deine Quests: ein rotes Kreuz auf Questgegenständen, die du nicht mehr brauchst, ein goldenes Plus, wo du mehr trägst, als deine Quests wollen, und der Tooltip nennt die Quests. Gelöscht wird nie etwas für dich.",
+            "Deine Taschen.",
+        },
+        frFR = {
+            "Nouveau : Objets de quête",
+            "Vos sacs connaissent vos quêtes : une croix rouge sur les objets de quête dont vous n'avez plus besoin, un plus doré là où vous en portez plus que vos quêtes n'en veulent, et l'infobulle nomme les quêtes. Rien n'est jamais supprimé à votre place.",
+            "Vos sacs.",
+        },
+        esES = {
+            "Nuevo: Objetos de misión",
+            "Tus bolsas conocen tus misiones: una cruz roja en los objetos de misión que ya no necesitas, un más dorado donde llevas más de lo que piden tus misiones, y la descripción nombra las misiones. Nunca se borra nada por ti.",
+            "Tus bolsas.",
+        },
+        ruRU = {
+            "Новое: Предметы заданий",
+            "Сумки знают ваши задания: красный крест на ненужных предметах заданий, золотой плюс там, где их больше, чем нужно, а подсказка называет задания. Ничего не удаляется за вас.",
+            "Ваши сумки.",
+        },
+    },
+    {
+        version = "1.18.0", icon = "Interface\\AddOns\\Sendit_Chat\\Media\\Icon",
+        enUS = {
+            "Chat: whispers other addons hide",
+            "Some addons hide whispers from the chat, a group finder for example. Turn this on and those whispers stay out of Messages and the bubble too.",
+            "Sendit, Chat: Addons may hide whispers.",
+        },
+        deDE = {
+            "Chat: Flüstern, das andere Addons ausblenden",
+            "Manche Addons blenden Flüstern im Chat aus, etwa eine Gruppensuche. Schalte das ein, dann bleibt solches Flüstern auch aus Nachrichten und der Blase draußen.",
+            "Sendit, Chat: Addons dürfen Flüstern ausblenden.",
+        },
+        frFR = {
+            "Discussion : chuchotements masqués par d'autres addons",
+            "Certains addons masquent des chuchotements dans le chat, un outil de recherche de groupe par exemple. Activez ceci et ces chuchotements restent aussi hors de Messages et de la bulle.",
+            "Sendit, Discussion : Les addons peuvent masquer des chuchotements.",
+        },
+        esES = {
+            "Chat: susurros que ocultan otros addons",
+            "Algunos addons ocultan susurros en el chat, un buscador de grupo por ejemplo. Actívalo y esos susurros tampoco llegan a Mensajes ni a la burbuja.",
+            "Sendit, Chat: Los addons pueden ocultar susurros.",
+        },
+        ruRU = {
+            "Чат: шёпот, скрытый другими аддонами",
+            "Некоторые аддоны скрывают шёпот в чате, например поиск группы. Включите это - и такой шёпот не попадёт ни в Сообщения, ни в пузырь.",
+            "Sendit, Чат: Аддоны могут скрывать шёпот.",
+        },
+    },
+    {
         version = "1.17.0", icon = "Interface\\AddOns\\Sendit_Dungeons\\Media\\Icon",
         enUS = {
             "Dungeons: search for items",

@@ -15,8 +15,8 @@ ns.TourRules = {
     [10363] = { final = true, after = { 10430 } }, [16042] = { skip = true },
     -- Blackrock Depths: the Emperor after Magmus; the princess stays out of a run
     [9019] = { final = true, after = { 9938 } }, [8929] = { skip = true },
-    -- Dire Maul
-    [11492] = { final = true }, [11486] = { final = true }, [11501] = { final = true },
+    -- Dire Maul (North: Cho'Rush stands by the king's throne and dies or gives up with him - no stop of his own)
+    [11492] = { final = true }, [11486] = { final = true }, [11501] = { final = true }, [14324] = { skip = true },
     -- Scholomance: Gandling's door after the six bosses of the rooms around him; Kirtonos is summoned
     [1853] = { final = true, after = { 10901, 10507, 10502, 10504, 11261, 10505 } }, [10506] = { skip = true },
     -- Stratholme: the Baron after Ramstein, Ramstein after the three ziggurats; event and rare bosses out

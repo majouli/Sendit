@@ -1,5 +1,6 @@
 --[[
-  Page: settings / search entry - opens the quest browser, switches the quest route (account: route).
+  Page: settings / search entry - opens the quest browser, switches the quest route (account: route) and the
+  zone hints (account: zoneHints).
 ]]
 local _, ns = ...
 local O, W = Sendit.Options, Sendit.Widgets
@@ -16,6 +17,12 @@ O:Register({
             function() return ns.module.db == nil or ns.module.db.route ~= false end,
             function(on)
                 if ns.module.db then ns.module.db.route = on and true or false end
+                Sendit.SettingsChanged()
+            end))
+        Lay:Row(Tx("hintSetting"), Tx("hintSettingDesc"), W.Switch(content,
+            function() return ns.module.db == nil or ns.module.db.zoneHints ~= false end,
+            function(on)
+                if ns.module.db then ns.module.db.zoneHints = on and true or false end
                 Sendit.SettingsChanged()
             end))
         Lay:EndSection()

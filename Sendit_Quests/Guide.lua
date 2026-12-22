@@ -19,14 +19,6 @@ local Read = ns.Read
 
 local function Done(id) return ns.Progress.State(id) == "done" end
 
-local function Excluded(id)
-    local q = ns.quests[id]
-    for _, other in ipairs(q and q.exclusiveTo or {}) do
-        if Done(other) then return true end
-    end
-    return false
-end
-
 local function Complete(id)
     local api = C_QuestLog
     return api ~= nil and Read(api.IsComplete, id) == true
@@ -60,7 +52,7 @@ function Guide.Steps(id)
     end
     for _, row in ipairs(ns.Database.Chain(id)) do
         local sid = row.id
-        if not Done(sid) and ns.Track.Allowed(sid) and not Excluded(sid) then
+        if not Done(sid) and ns.Eligibility.Counts(sid) then
             if ns.Progress.State(sid) ~= "active" then Add("g", sid) end
             if not Complete(sid) then Add("t", sid) end
             Add("f", sid)

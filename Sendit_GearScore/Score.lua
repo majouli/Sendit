@@ -1,7 +1,8 @@
 --[[
-  Score: the GearScore formula, unchanged, so numbers match other GearScore users:
+  Score: the GearScore formula in its Classic form, so numbers match what Classic players compare:
     item  = floor((ilvl - A) / B * SlotMOD * 1.8618 * QualityScale), >= 0; A, B per quality from
-            table "A" (ilvl > 120) or "B"; legendary = epic * 1.3, poor/common = uncommon * 0.005,
+            row "EPIC_LOW" (epic below ilvl 100), table "B" (epic < 168, rare < 148, uncommon < 138
+            or ilvl <= 120) or table "A"; legendary = epic * 1.3, poor/common = uncommon * 0.005,
             heirloom = rare at an item level from the unit level
     total = sum head..ranged (no shirt / tabard), floored; hunters: hands * 0.3164, ranged * 5.3224;
             two two-handers (Titan's Grip): both * 0.5;  item level = mean of the scored items
@@ -24,7 +25,17 @@ local HUNTER_MELEE, HUNTER_RANGED, TITAN_GRIP = 0.3164, 5.3224, 0.5
 local FORMULA = {
     A = { [4] = { 91.45, 0.65 }, [3] = { 81.375, 0.8125 }, [2] = { 73, 1 } },
     B = { [4] = { 26, 1.2 }, [3] = { 0.75, 1.8 }, [2] = { 8, 2 }, [1] = { 0, 2.25 } },
+    EPIC_LOW = { [4] = { 0.25, 1.6275 } },  -- without it an epic below ilvl 100 scores under a rare
 }
+
+local function Table(quality, ilvl)
+    if quality == 4 and ilvl < 100 then return FORMULA.EPIC_LOW end
+    if (quality == 4 and ilvl < 168) or (quality == 3 and ilvl < 148) or (quality == 2 and ilvl < 138)
+        or ilvl <= 120 then
+        return FORMULA.B
+    end
+    return FORMULA.A
+end
 
 local SLOT_MOD = {
     INVTYPE_RELIC = 0.3164, INVTYPE_TRINKET = 0.5625, INVTYPE_2HWEAPON = 2,
@@ -66,7 +77,7 @@ local function Base(quality, ilvl, level)
         quality, ilvl = 3, HeirloomLevel(level or 60)
     end
     if quality < 2 or quality > 4 then return nil end
-    local row = (ilvl > 120 and FORMULA.A or FORMULA.B)[quality]
+    local row = Table(quality, ilvl)[quality]
     return (ilvl - row[1]) / row[2], qualityScale, ilvl
 end
 

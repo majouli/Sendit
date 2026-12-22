@@ -1,6 +1,6 @@
 --[[
   Stats: this character's quest balance over the quests it may do (race / class mask, released content);
-  an alternative (exclusiveTo) of a done quest is no longer possible.
+  a quest whose way is closed for good (Eligibility.Gone) is no longer possible.
   Only what the game reported counts - never a figure from the data: a turn-in in the Ledger (what it paid, the
   level), else the figures the game showed for that quest on this account (Recorder: XP, money and the level
   then). A done quest without either is "not captured". At the level cap the game pays money instead of XP:
@@ -33,20 +33,18 @@ end
 
 local function Done(id) return ns.Progress.State(id) == "done" end
 
+-- done, or its way not closed for good (Eligibility.Gone: an alternative, its next step or target taken, ...)
 function Stats.Possible(id)
     if Done(id) then return true end
-    local q = ns.quests[id]
-    for _, other in ipairs(q and q.exclusiveTo or {}) do
-        if Done(other) then return false end
-    end
-    return true
+    return not ns.Eligibility.Gone(id)
 end
 
 local function Number(v) return type(v) == "number" and v or nil end
 
+-- a turn-in's pay, a repeatable's every counted turn-in summed (Ledger: xpAll / moneyAll)
 function Stats.Paid(id)
     local e = ns.Ledger.Get(id)
-    if e then return { xp = e.xp or 0, money = e.money or 0, level = e.level } end
+    if e then return { xp = e.xpAll or e.xp or 0, money = e.moneyAll or e.money or 0, level = e.level } end
     local seen = ns.Recorder.Seen(id)
     if seen and Number(seen.level) and (Number(seen.xp) or Number(seen.money)) then
         return { xp = Number(seen.xp) or 0, money = Number(seen.money) or 0, level = seen.level }
@@ -54,19 +52,22 @@ function Stats.Paid(id)
     return nil
 end
 
-local function Count(t, paid)
-    t.captured = t.captured + 1
+local function Count(t, paid, again)
+    if not again then t.captured = t.captured + 1 end
     t.xp, t.money = t.xp + paid.xp, t.money + paid.money
     if paid.level and paid.level >= CAP then
         t.capXP, t.capMoney = t.capXP + paid.xp, t.capMoney + paid.money
     end
 end
 
+-- one turn-in as it happens: a quest counted once, every turn-in's pay (a repeatable's again too)
 function Stats.Add(t, id, entry)
-    if t.counted[id] then return end
-    t.counted[id] = true
-    t.done = t.done + 1
-    Count(t, { xp = entry.xp or 0, money = entry.money or 0, level = entry.level })
+    local again = t.counted[id]
+    if not again then
+        t.counted[id] = true
+        t.done = t.done + 1
+    end
+    Count(t, { xp = entry.xp or 0, money = entry.money or 0, level = entry.level }, again)
 end
 
 local function Bonus()

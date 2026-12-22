@@ -108,6 +108,7 @@ local function Head(parent)
     h:SetScript("OnClick", function(self, button)
         if not self.bossNpc then return end
         if button == "RightButton" then
+            if not ns.RightClick.Meant() then return end
             return ns.Kills.ByHand(self.mapId, self.bossNpc, ns.Kills.Killed(self.mapId, nil, self.bossNpc) ~= true)
         end
         if IsShiftKeyDown() then return ns.Nav.ToBoss(self.mapId, self.bossNpc) end

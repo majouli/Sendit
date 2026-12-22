@@ -160,7 +160,10 @@ local function Pin(parent)
     end)
     pin:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     pin:SetScript("OnClick", function(self, button)
-        if button == "RightButton" then return ns.Kills.ByHand(self.mapId, self.npc, not self.killed) end
+        if button == "RightButton" then
+            if ns.RightClick.Meant() then ns.Kills.ByHand(self.mapId, self.npc, not self.killed) end
+            return
+        end
         if IsShiftKeyDown() then return ns.Nav.ToBoss(self.mapId, self.npc) end
         ns.Window.ShowBoss(self.npc)
     end)

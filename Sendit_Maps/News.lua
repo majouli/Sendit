@@ -3,6 +3,34 @@
 ]]
 Sendit:AddNews({
     {
+        version = "1.18.0", icon = "Interface\\AddOns\\Sendit_Maps\\Media\\Icon",
+        enUS = {
+            "Your run follows your group",
+            "Your group took another boss first? The run moves the nearest boss still to do to the top and the way leads there. The whole way shows on every level, the parts on other levels dimmed, and the journal has a list of places to pick from.",
+            "Map (M) in a dungeon.",
+        },
+        deDE = {
+            "Dein Lauf folgt deiner Gruppe",
+            "Deine Gruppe hat zuerst einen anderen Boss gelegt? Der Lauf holt den nächsten offenen Boss nach oben und der Weg führt dorthin. Der ganze Weg steht auf jeder Ebene, die Stücke auf anderen Ebenen gedimmt, und das Journal hat eine Ortsliste zum Auswählen.",
+            "Karte (M) im Dungeon.",
+        },
+        frFR = {
+            "Votre parcours suit votre groupe",
+            "Votre groupe a pris un autre boss d'abord ? Le parcours remonte le boss le plus proche encore à faire et le chemin y mène. Tout le chemin s'affiche à chaque niveau, les parties des autres niveaux atténuées, et le journal a une liste de lieux.",
+            "Carte (M) dans un donjon.",
+        },
+        esES = {
+            "Tu recorrido sigue a tu grupo",
+            "¿Tu grupo fue antes a otro jefe? El recorrido sube el jefe pendiente más cercano y el camino lleva allí. El camino entero se ve en cada nivel, los tramos de otros niveles atenuados, y el diario tiene una lista de lugares.",
+            "Mapa (M) en una mazmorra.",
+        },
+        ruRU = {
+            "Забег следует за группой",
+            "Группа сначала пошла к другому боссу? Забег поднимает ближайшего оставшегося босса наверх, и путь ведёт туда. Весь путь виден на каждом уровне, участки других уровней приглушены, а в журнале есть список мест.",
+            "Карта (M) в подземелье.",
+        },
+    },
+    {
         version = "1.17.0", icon = "Interface\\AddOns\\Sendit_Maps\\Media\\Icon", tour = "maps-1.17.0",
         enUS = {
             "Find any dungeon, boss or item",

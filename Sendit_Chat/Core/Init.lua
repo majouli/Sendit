@@ -20,6 +20,7 @@ ns.defaults = {  -- profile section
     locked = false,
     splitWhispers = true, -- whispers live in the messenger, not in the main chat
     slashWhisper = true,  -- "/w name " typed in Blizzard's chat input opens the messenger on name
+    addonFilters = false, -- whispers another addon's chat filter hides stay out of the messenger (WhisperFilters)
     friendsPanel = true,  -- the friends list beside the messenger (UI/FriendsPanel.lua)
     friendsCharClick = false, -- Battle.net friends in WoW: a click whispers the character
     whisperAlert = "toast", -- new whisper: "toast" (bubble above the chat), "open" (messenger), "off" (badge)

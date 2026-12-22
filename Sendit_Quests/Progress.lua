@@ -50,11 +50,14 @@ function P.Role(state)
         or state == "unknown" and "textMuted" or "textDim"
 end
 
+-- counts over the rows that count for this character (Eligibility.Counts): total = their number
 function P.Summary(rows)
-    local counts = { done = 0, active = 0, pending = 0, unknown = 0 }
+    local counts = { done = 0, active = 0, pending = 0, unknown = 0, total = 0 }
     for _, row in ipairs(rows) do
-        local state = P.State(row.id)
-        counts[state] = counts[state] + 1
+        if ns.Eligibility.Counts(row.id) then
+            local state = ns.Eligibility.Implied(row.id) and "done" or P.State(row.id)
+            counts[state], counts.total = counts[state] + 1, counts.total + 1
+        end
     end
     return counts
 end
