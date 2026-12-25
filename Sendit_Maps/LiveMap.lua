@@ -1,6 +1,6 @@
 --[[
   LiveMap: the instance map around the player as the compact map shows it - the window's
-  look (Catalog.Look), the player's level or floor, the bosses, the way to the goal - centred on the player and
+  look (Catalog.Look), the player's level or floor (FloorHere), the bosses, the way to the goal - centred on the player and
   following the Tracker while its parent is visible.
   Panning the view (view.onPan) frees it from the player until live:Follow(); a new map follows again.
   LiveMap.Create(parent, zoom) -> live;  live:Build(id);  live:Zoom(zoom);  live:Center();  live:Follow();
@@ -105,10 +105,8 @@ end
 function Methods:Track(s, id)
     if id ~= self.shown or self.style ~= ns.module.profile.mapStyle then self:Build(id) end
     if self.art then
-        local floor, px, py = ns.Art.Player(id, s and s.wx, s and s.wy)
-        if not floor and s and s.wx then floor, px, py = ns.Art.Locate(id, s.wx, s.wy, s.wz, nil, s.room) end
+        local floor, px, py = ns.FloorHere.Read(self.steady, id, s)
         if not floor then return self.player:Hide() end
-        floor, px, py = ns.Art.Hold(self.steady, id, floor, px, py, s)
         if floor ~= self.level then
             Level(self, floor)
             ns.Perf.Time("compact floor", self.drawn.Build, self.drawn, ns.Art.Floor(id, floor))
@@ -151,10 +149,12 @@ function LiveMap.Create(parent, zoom)
     live.route = ns.RouteLine.Create(live.view, { all = true })
     local function Visible() return live.shown and parent:IsVisible() end
     ns.Tracker.On(function(s, id) if parent:IsVisible() then live:Track(s, id) end end, "liveMap")
+    ns.Tracker.OnRun(function(id) if not id then live.player:Hide() end end)  -- stopped (left): no more ticks
     ns.Kills.OnChange(function() if Visible() then live:ShowMarks() end end)  -- cross out the dead
     ns.Reals.OnChange(function() if Visible() then live:ShowMarks() end end)
     ns.BossOrder.OnChange(function(id) if Visible() and live.shown == id then live:ShowMarks() end end)
     ns.CaveQuests.OnChange(function() if Visible() then live:ShowMarks() end end)
     ns.Nav.OnChange(function() if Visible() then live:DrawRoute() end end)
+    ns.UndrawnWing.OnChange(function(id) if live.shown == id then live:Build(id) end end)  -- the look changes there
     return live
 end

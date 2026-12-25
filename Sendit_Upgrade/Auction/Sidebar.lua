@@ -1,7 +1,8 @@
 --[[
   Sidebar: every filter of the upgrade scan in one narrow column - slots (with all / none), armor and
   weapon types the character can use, qualities, required level range, highest price in gold, least
-  gain in %. Each change calls onChange at once (filters only change what is shown, Auction/Rank.lua).
+  gain in %. Each change calls onChange at once (Auction/Rank.lua: what the filters hide is never rated, a wider
+  filter rates what it adds).
   Empty fields: from 1 / up to the own level / any price / any upgrade.
   Sidebar.Create(parent, onChange) -> bar;  bar:Layout(width) -> height;  bar:Refresh() -> true when a
   section changed its toggles (lay out again)

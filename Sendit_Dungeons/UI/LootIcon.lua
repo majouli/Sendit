@@ -1,9 +1,17 @@
 --[[
-  LootIcon: one boss drop - icon in a quality frame, drop chance below, item tooltip; counts glow
-  gold and breathe slowly while the boost runs (set filter: the set pieces it wants), and so does an item the
-  search hits (Find). Uncached items show a placeholder and are requested;
-  items the server does not have (ns.Missing) stay a grey placeholder with a note.
-  LootIcon.Create(parent) -> button;  button:Set(itemID, chance);  LootIcon.WIDTH / HEIGHT
+  LootIcon: one drop - icon in a quality frame, its chance label below, item tooltip. An upgrade while the boost
+  runs glows gold with a gold label (only the grid's best one breathes, and only with animations on); an item the
+  search hits (Find) or a target focuses (Focus) glows gold too and breathes. The label shows the chance
+  (Database.LootKind): a known one as its % (below 0.1 %: "<0.1%"), nothing known as "?", an equal split of a group
+  no label (the tooltip says the boss drops one of N). A wish star sits in its corner (WishStar); a right click puts
+  the item on the wishlist or takes it off (the tooltip says so). Uncached items show a placeholder and are
+  requested; items the server does not have (ns.Missing) stay a grey placeholder.
+  LootIcon.Create(parent) -> button;  button:Set(row, label, tip)   row = a Database.Loot row { itemID, chance, kind, n }
+    (row.owned: no star, the label in the success colour; row.open(itemID): what a left click does);
+    label / tip (optional): a text instead of the chance and a tooltip line;  button.best = true: it breathes
+  button:Relevel() (after SetParent: its layers in order again);  button:Clear() (back to the pool: no glow, no row)
+  LootIcon.Marks(itemID) -> { upgrade, hit, focus };  LootIcon.Label(row) -> label, tooltip line | nil
+  LootIcon.WIDTH / HEIGHT
 ]]
 local _, ns = ...
 local T, S = Sendit.Theme, ns.Style
@@ -33,10 +41,50 @@ local function Info(itemID)
 end
 Icon.Info = Info
 
+local TINY = 0.1  -- below this a chance is a world drop table's leftover: "<0.1%"
+
 local function Chance(v)
     if v <= 0 then return "?" end
+    if v < TINY then return "<" .. S.Pct(TINY) .. "%" end
     if v >= 10 then return tostring(math.floor(v + 0.5)) .. "%" end
     return S.Pct(v) .. "%"
+end
+
+function Icon.Label(row)
+    local L = ns.L
+    local chance = row[2] or 0
+    local kind, n = ns.Database.LootKind(row)
+    if kind == "split" and tonumber(n) then return "", L.oneOfTip:format(n) end  -- no figure to show: words in the tip
+    if kind == "unknown" or chance <= 0 then return "?", L.chanceUnknown end
+    local tip = chance < TINY and ("<" .. S.Pct(TINY)) or S.Pct(chance)
+    tip = L.chance:format(tip)
+    return Chance(chance), tip
+end
+
+local function Tip(self)
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    if ns.Missing.Is(self.itemID) then
+        GameTooltip:SetText(ns.L.notOnServer, T.Color("textMuted"))
+        GameTooltip:AddLine("ID " .. self.itemID, T.Color("textMuted"))
+        GameTooltip:Show()
+        return
+    end
+    GameTooltip:SetHyperlink("item:" .. self.itemID)
+    if self.tip then GameTooltip:AddLine(self.tip, T.Color("textDim")) end
+    local r = ns.Boost.Item(self.itemID)
+    if r then
+        if r.gate then GameTooltip:AddLine(ns.L.fromLevel:format(r.gate), T.Color("textDim")) end
+        GameTooltip:AddLine(S.Upgrade(r), T.Color("accent"))
+        GameTooltip:AddLine(ns.L.detailVs:format(r.label or "?"), 1, 1, 1, true)
+    end
+    if self.row and self.row.open then GameTooltip:AddLine(ns.L.wishOpenItem, T.Color("textMuted")) end
+    if ns.Wishlist then GameTooltip:AddLine(ns.L.wishClick, T.Color("textMuted")) end
+    GameTooltip:Show()
+end
+
+-- what the icon is for you: upgrade, search hit, focus (each glows gold)
+function Icon.Marks(itemID)
+    return { upgrade = ns.Boost.Item(itemID) ~= nil, hit = ns.Find.Item(itemID) == true, focus = ns.Focus.Is(itemID) }
 end
 
 function Icon.Create(parent)
@@ -55,39 +103,41 @@ function Icon.Create(parent)
     fade:SetDuration(PULSE)
     fade:SetSmoothing("IN_OUT")
     local box = CreateFrame("Frame", nil, b)
+    b.box = box
     box:SetSize(S.size.icon, S.size.icon)
     box:SetPoint("TOP")
-    box:SetFrameLevel(b.glow:GetFrameLevel() + 1)
     b.icon = box:CreateTexture(nil, "ARTWORK")
     b.icon:SetPoint("TOPLEFT", 1, -1)
     b.icon:SetPoint("BOTTOMRIGHT", -1, 1)
     b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
     b.edges = T.Border(box, "border")
     T.Fill(box, "hover", "HIGHLIGHT"):SetAllPoints()
-    b.chance = T.Text(b, "caption", "textMuted")
+    b.chance = T.Text(b, S.font.caption, "textMuted")
     b.chance:SetPoint("TOP", box, "BOTTOM", 0, -2)
-    b:SetScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        if ns.Missing.Is(self.itemID) then
-            GameTooltip:SetText(ns.L.notOnServer, 0.7, 0.7, 0.7)
-            GameTooltip:AddLine("ID " .. self.itemID, 0.5, 0.5, 0.5)
-            GameTooltip:Show()
-            return
-        end
-        GameTooltip:SetHyperlink("item:" .. self.itemID)
-        if self.dropChance > 0 then GameTooltip:AddLine(ns.L.chance:format(S.Pct(self.dropChance)), 0.7, 0.7, 0.7) end
-        local r = ns.Boost.Item(self.itemID)
-        if r then
-            local cr, cg, cb = S.Hex("accent")
-            if r.gate then GameTooltip:AddLine(ns.L.fromLevel:format(r.gate), 0.7, 0.7, 0.7) end
-            GameTooltip:AddLine(S.Upgrade(r), cr, cg, cb)
-            GameTooltip:AddLine(ns.L.detailVs:format(r.label or "?"), 1, 1, 1, true)
-        end
-        GameTooltip:Show()
-    end)
+    b.chance:SetWidth(Icon.WIDTH + S.size.iconGap - 2)
+    b.chance:SetWordWrap(false)
+    function b:Relevel()
+        local level = self:GetFrameLevel()
+        self.glow:SetFrameLevel(level + 1)
+        self.box:SetFrameLevel(level + 2)
+        if self.wishStar then self.wishStar:SetFrameLevel(level + 3) end
+    end
+    b:Relevel()
+    function b:Clear()
+        self.best, self.row, self.marks = nil, nil, nil
+        self.pulse:Stop()
+        self.glow:Hide()
+    end
+    b:SetScript("OnEnter", Tip)
     b:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    function b:Set(itemID, chance)
-        self.itemID, self.dropChance = itemID, chance
+    b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    b:SetScript("OnClick", function(self, button)
+        if button == "RightButton" and self.itemID and ns.Wishlist then ns.Wishlist.Toggle(self.itemID)
+        elseif button == "LeftButton" and self.itemID and self.row and self.row.open then self.row.open(self.itemID) end
+    end)
+    function b:Set(row, label, tip)
+        local itemID = row[1]
+        self.row, self.itemID, self.label, self.extra = row, itemID, label, tip
         local _, icon, quality = Info(itemID)
         self.icon:SetTexture(icon or "Interface\\Icons\\INV_Misc_QuestionMark")
         self.icon:SetVertexColor(1, 1, 1, icon and 1 or 0.35)
@@ -101,12 +151,19 @@ function Icon.Create(parent)
                 T.Paint(edge, "border")
             end
         end
-        local upgrade = ns.Boost.Item(itemID) ~= nil or ns.Sets.On() and ns.Sets.Hit(itemID) or ns.Find.Item(itemID)
-        self.glow:SetShown(upgrade)
-        if upgrade and not self.pulse:IsPlaying() then self.pulse:Play()
-        elseif not upgrade then self.pulse:Stop() end
-        self.chance:SetText(Chance(chance))
-        T.Paint(self.chance, upgrade and "accent" or "textMuted")
+        local marks = Icon.Marks(itemID)
+        self.marks = marks
+        local found = marks.hit or marks.focus
+        self.glow:SetShown(marks.upgrade or found)
+        local breathe = (found or marks.upgrade and self.best == true) and T.Animated()
+        if breathe and not self.pulse:IsPlaying() then self.pulse:Play()
+        elseif not breathe then self.pulse:Stop() end
+        local text, what = Icon.Label(row)
+        if label then text, what = label, tip end
+        self.tip = what
+        self.chance:SetText(text)
+        if ns.WishStar then ns.WishStar.Attach(self, not row.owned and itemID or nil) end
+        T.Paint(self.chance, row.owned and "success" or marks.upgrade and "accent" or "textMuted")
         self:Show()
     end
     return b

@@ -3,10 +3,10 @@
   (purpose, role, the guide's variant, points per tree, deepest talents, talents no sibling takes).
   treeNames = { [tree index] = client name }; talent(nodeID, rank) -> client name | nil, what it does | nil
   RouteText.Points(route) -> { n1, n2, n3 }
-  RouteText.Section(route, treeNames) -> "Protection" (· form)
-  RouteText.Name(route, treeNames) -> "Threat" | "Leveling · Solo" | "Hybrid with Holy" | "PvP"
-  RouteText.Use(route) -> "Tank · Dungeons & raids" | "From level 10 to 60" | "Damage · PvP"
-  RouteText.Title(route, treeNames) -> "Protection · Threat"
+  RouteText.Section(route, treeNames) -> "Protection" (", form")
+  RouteText.Name(route, treeNames) -> "Threat" | "Leveling, Solo" | "Hybrid with Holy" | "PvP"
+  RouteText.Use(route) -> "Tank, Dungeons & raids" | "From level 10 to 60" | "Damage, PvP"
+  RouteText.Title(route, treeNames) -> "Protection, Threat"
   RouteText.Tip(route, treeNames, talent) -> { { text, role }, ... } (role: Theme colour, {} = gap);
     what the build gains: its own talents (none: its deepest) with the client's effect text
 ]]
@@ -40,23 +40,23 @@ end
 function RouteText.Section(route, treeNames)
     local name = treeNames[route.tree] or ("#" .. route.tree)
     local form = route.form and C_Spell and ns.Call(C_Spell.GetSpellName, route.form)
-    return form and (name .. " · " .. form) or name
+    return form and (name .. ", " .. form) or name
 end
 
 function RouteText.Name(route, treeNames)
     local v = Variant(route, treeNames)
-    if route.use == "level" then return v and (L.leveling .. " · " .. v) or L.leveling end
-    if route.use == "pvp" then return v and (L.pvp .. " · " .. v) or L.pvp end
+    if route.use == "level" then return v and (L.leveling .. ", " .. v) or L.leveling end
+    if route.use == "pvp" then return v and (L.pvp .. ", " .. v) or L.pvp end
     return v or L.v_standard
 end
 
 function RouteText.Use(route)
     if route.use == "level" then return L.use_level end
-    return L["role_" .. route.role] .. " · " .. (route.use == "pvp" and L.pvp or L.group)
+    return L["role_" .. route.role] .. ", " .. (route.use == "pvp" and L.pvp or L.group)
 end
 
 function RouteText.Title(route, treeNames)
-    return RouteText.Section(route, treeNames) .. " · " .. RouteText.Name(route, treeNames)
+    return RouteText.Section(route, treeNames) .. ", " .. RouteText.Name(route, treeNames)
 end
 
 function RouteText.Tip(route, treeNames, talent)
@@ -74,7 +74,7 @@ function RouteText.Tip(route, treeNames, talent)
     for i, n in ipairs(RouteText.Points(route)) do
         if n > 0 then points[#points + 1] = (treeNames[i] or ("#" .. i)) .. " " .. n end
     end
-    if #points > 0 then lines[#lines + 1] = { L.tip_points .. ": " .. table.concat(points, " · "), "text" } end
+    if #points > 0 then lines[#lines + 1] = { L.tip_points .. ": " .. table.concat(points, ", "), "text" } end
     local nodes = route.own or route.core
     if nodes then
         lines[#lines + 1] = {}

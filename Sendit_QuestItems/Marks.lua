@@ -87,7 +87,7 @@ local function Register()
     if not registered and api and api.RegisterCornerWidget then
         registered = true
         refreshButtons = api.RequestItemButtonsRefresh
-        api.RegisterCornerWidget("Sendit · " .. ns.L.title, "sendit_quest_items", Corner, Make,
+        api.RegisterCornerWidget("Sendit: " .. ns.L.title, "sendit_quest_items", Corner, Make,
             { corner = "top_right", priority = 1 })
     end
     local eui = _G["EUI_Bags"]

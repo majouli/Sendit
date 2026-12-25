@@ -81,7 +81,7 @@ local function PlayerLines(guid)
     end
     local right = GREY .. L.itemLevel .. " " .. entry.ilvl
     local age = Age(entry.t)
-    if age then right = right .. "  ·  " .. age end
+    if age then right = right .. ", " .. age end
     local lines = { { LABEL .. Score.Colored(entry.score), right .. "|r" } }
     local spec, points = Talents.Summary(entry.trees)
     if spec then

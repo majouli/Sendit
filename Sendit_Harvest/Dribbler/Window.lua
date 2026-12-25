@@ -282,9 +282,9 @@ local function PaintActive()
     local ready, owned = DE.InBags(), Session.OwnedCount()
     local text = ready > 0 and L.dribDisenchant:format(ready) or L.dribNothing
     if Mail.Running() then
-        text = text .. "  ·  " .. L.dribMailTaking
+        text = text .. ", " .. L.dribMailTaking
     elseif owned > ready then
-        text = text .. "  ·  " .. L.dribInMail:format(owned - ready)
+        text = text .. ", " .. L.dribInMail:format(owned - ready)
     end
     f.deText:SetText(text)
     f.de:SetAlpha(ready > 0 and 1 or 0.5)

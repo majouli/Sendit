@@ -9,7 +9,7 @@
   Looks (Catalog.Look, profile mapStyle, also switched in the header): the rooms in the drawn look (default)
   or as pictures (levels, level changes, the portal, the player's room tinted), or the client's own drawn map
   (its floors in the level column; raids without room data always).
-  Inside the instance shown: the player's arrow (Tracker), the level / floor following the player when it
+  Inside the instance shown: the player's arrow (Tracker), the level / floor (FloorHere) following the player when it
   changes; a level browsed by hand stays until the player walks on MOVE yards RETURN s after. The way to the goal
   (Nav, RouteLine); a shift-click on the room map sets the goal there.
   Window.Tracking() -> on;  Window.Level() -> the level / floor shown (0: all)
@@ -359,14 +359,12 @@ local function Back(s, px, py)
 end
 
 local function TrackArt(s)
-    local floor, px, py = ns.Art.Player(current, s and s.wx, s and s.wy)  -- the client's own floor and transform
-    if not floor and s and s.wx then floor, px, py = ns.Art.Locate(current, s.wx, s.wy, s.wz, nil, s.room) end
+    local floor, px, py = ns.FloorHere.Read(steadyFloor, current, s)
     if not floor then
         player:Hide()
         Status(s and L.outside or (ns.Tracker.Locating() and L.locating or nil))
         return
     end
-    floor, px, py = ns.Art.Hold(steadyFloor, current, floor, px, py, s)
     local moved = floor ~= lastLevel
     lastLevel = floor
     if moved then ns.ViewLog.Floor(floor, px, py) end
@@ -414,6 +412,15 @@ local function Track(s, id)
     if moved then levels:Set(ns.maps[current], level, lastLevel) end
 end
 ns.Tracker.On(Track, "window")
+local tracked  -- the instance the Tracker runs in
+ns.Tracker.OnRun(function(id)  -- stopped (left): no more ticks, the arrow must go
+    local was = tracked
+    tracked = id
+    if id or not player then return end
+    player:Hide()
+    if Window.Shown() and was == current then Status(L.outside) end
+end)
+ns.UndrawnWing.OnChange(function(id) if Window.Shown() and current == id then Show(id) end end)  -- the look changes there
 
 function Window.ShowBoss(npc)
     if not Window.Shown() then Window.Open() end
@@ -423,16 +430,17 @@ function Window.Spotlight(npc) if marks then marks:Spotlight(npc) end end
 
 -- the level or floor a boss shows on in the look shown (nil: every level, or no spot here)
 local function LevelOf(npc)
-    if mode == "art" then
-        for f, floor in ipairs(ns.Art.Floors(current) or {}) do
-            for _, p in ipairs(floor.pins or {}) do if p[1] == npc then return f end end
-        end
-    end
     for _, b in ipairs(ns.Spots.Of(current, "boss")) do
         if b.npc == npc then
             local at = b.levels and b.levels[1]
-            if mode == "art" then return (ns.Art.FromRooms(current, b.x, b.y, at, b.z)) end
-            return at
+            if mode ~= "art" then return at end
+            local f = ns.Art.FromRooms(current, b.x, b.y, at, b.z)  -- as Marks.ShowArt places its pin
+            if f then return f end
+        end
+    end
+    if mode == "art" then  -- no spot that reads a floor: Blizzard's pin's floor
+        for f in ipairs(ns.Art.Floors(current) or {}) do
+            for _, p in ipairs(ns.Art.Pins(current, f)) do if p[1] == npc then return f end end
         end
     end
 end

@@ -1,17 +1,17 @@
 --[[
-  QuestLook: a quest's state as the game's own quest sign (the run panel's rows, the quest marks on the map):
+  QuestSign: a quest's state as the game's own quest sign (quest rows, quest marks on a map):
   "!" yellow to take, grey waiting (level, an earlier quest); "?" yellow to turn in, grey in the log not done.
-  QuestLook.Paint(tex, state) -> shown (false for "done": no sign)
+  Sendit.QuestSign.Paint(tex, state) -> shown (false for "done" and an unknown state: no sign)
 ]]
 local _, ns = ...
-local QuestLook = {}
-ns.QuestLook = QuestLook
+local QuestSign = {}
+ns.QuestSign = QuestSign
 
 local TAKE = "Interface\\GossipFrame\\AvailableQuestIcon"
 local TURN = "Interface\\GossipFrame\\ActiveQuestIcon"
 local LOOK = { open = { TAKE, false }, later = { TAKE, true }, ready = { TURN, false }, active = { TURN, true } }
 
-function QuestLook.Paint(tex, state)
+function QuestSign.Paint(tex, state)
     local look = LOOK[state]
     tex:SetShown(look ~= nil)
     if not look then return false end

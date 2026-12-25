@@ -1,13 +1,12 @@
 --[[
-  Advice: what this character should do next, for the overview - five lists of at most LIMIT entries over its
+  Advice: what this character should do next, for the overview - three lists of at most LIMIT entries over its
   possible quests that are not done, chains taken whole (quests linked by prerequisite / next / parent links):
-    class   chains of its own class's quests (spells, pets, mounts, class items), nearest level first
     keys    attunements and keys (KEYS: the chain's goal quest per faction) up to KEY_AHEAD levels ahead
     gear    the boost's best upgrades (only while it runs: Sendit Upgrade rates the items; Advice.Gear() at render)
-    chains  the richest chains it can do now: the most XP below the level cap, the most money at it
-    reputation  the richest chains for factions it has reputation with and is not exalted at
+    reputation  the chains richest in reputation for factions it has some standing with and is not exalted at
+  No standing list of class quests or of chains by XP / money: a class mask or a sum of rewards is no reason.
   An entry: { id = the quest to open (its next step), goal = the end of its way (Plan), steps, level, value, faction }
-  Chains rank by the data's XP / money figures (only to order them; no figure is shown) over the stretch doable now:
+  Reputation ranks by the data's amounts (only to order them; no figure is shown) over the stretch doable now:
   from its next step on while the steps are not above the level, at most WORTH steps of it - a long chain does not
   win by length, steps above the level add nothing. Its next step needs a known giver; battleground and repeatable
   quests are no chain to recommend. One entry per goal.
@@ -17,12 +16,10 @@ local _, ns = ...
 local Advice = {}
 ns.Advice = Advice
 local Read = ns.Read
-local LIMIT, KEY_AHEAD, CLASS_AHEAD, GREY = 5, 15, 10, 6
+local LIMIT, KEY_AHEAD = 5, 15
 local WORTH = 5  -- steps of the doable stretch a chain's value counts
 local BATTLEGROUNDS = { [2597] = true, [3277] = true, [3358] = true }  -- Alterac Valley, Warsong Gulch, Arathi Basin
-local CLASS_BITS = 2  -- more classes allowed: a general quest with a class list, no class quest
 local CAP = 60
-local WORD = 4294967296
 local EXALTED = 8
 -- the goal quest of each attunement / key chain, per faction where they differ
 local KEYS = {
@@ -76,19 +73,10 @@ local function Components(ids)
     return groups
 end
 
--- a quest for a few classes (a class quest), this one among them
-local function ClassQuest(q, class)
-    local mask = type(q.requiredClasses) == "number" and q.requiredClasses % WORD or 0
-    if mask == 0 or not class or math.floor(mask / 2 ^ (class - 1)) % 2 ~= 1 then return false end
-    local bits = 0
-    for bit = 0, 11 do bits = bits + math.floor(mask / 2 ^ bit) % 2 end
-    return bits <= CLASS_BITS
-end
-
 -- a chain's step to take now (lowest level first), its goal (Plan: the end of that step's way) and what is still
--- open on the way there - steps, XP, money, reputation
+-- open on the way there - steps, reputation
 local function Chain(members, level)
-    local c = { steps = 0, xp = 0, money = 0, rep = {} }
+    local c = { steps = 0, rep = {} }
     for _, id in ipairs(members) do
         if not Done(id) and ns.Style.Show(id, ns.Database.Prerequisites(id)) == "next" then
             local need = ns.quests[id].requiredLevel or 1
@@ -108,7 +96,6 @@ local function Chain(members, level)
             stretch = stretch + 1
             if stretch <= WORTH then
                 local r = q.rewards or {}
-                c.xp, c.money = c.xp + (r.xpAmount or 0), c.money + (r.money and r.money.bonus or 0)
                 for _, rep in ipairs(r.reputation or {}) do
                     if rep.amount > 0 then c.rep[rep.factionId] = (c.rep[rep.factionId] or 0) + rep.amount end
                 end
@@ -186,26 +173,15 @@ end
 
 function Advice.Build(factions)
     local level = Level()
-    local _, _, class = Read(UnitClass, "player")
-    local open, classOpen = {}, {}
+    local open = {}
     for _, id in ipairs(ns.Stats.Mine()) do
-        if not Done(id) and ns.Stats.Possible(id) and ns.Eligibility.Counts(id) then
-            open[#open + 1] = id
-            if ClassQuest(ns.quests[id], class) then classOpen[#classOpen + 1] = id end
-        end
+        if not Done(id) and ns.Stats.Possible(id) and ns.Eligibility.Counts(id) then open[#open + 1] = id end
     end
-    local lists = { class = {}, chains = {}, reputation = {}, keys = Keys(level) }
+    local lists = { reputation = {}, keys = Keys(level) }
     local wanted = Wanted(factions)
     local keyGoals = {}
     for _, key in ipairs(lists.keys) do keyGoals[key.goal] = key end
-    -- class chains among the class quests only: a class step must not pull in the zone's whole story
     for _ = 1, #ns.Stats.Mine() - #open do ns.Tally.Step() end  -- progress: one step per quest of the pass
-    for _, members in pairs(Components(classOpen)) do
-        local c = Chain(members, level)
-        if c.id and c.level <= level + CLASS_AHEAD then
-            lists.class[#lists.class + 1] = { id = c.id, goal = c.goal, steps = c.steps, level = c.level }
-        end
-    end
     for _, members in pairs(Components(open)) do
         for _ = 1, #members do ns.Tally.Step() end
         local c = Chain(members, level)
@@ -215,14 +191,6 @@ function Advice.Build(factions)
             key.id, key.steps, key.level = c.id, c.steps, c.level or key.level
         end
         if c.id and not key and Recommendable(c.id) then
-            local goal = ns.quests[c.goal]
-            if c.ready and (goal.questLevel or level) > level - GREY then
-                local value = level >= CAP and c.money or c.xp
-                if value > 0 then
-                    lists.chains[#lists.chains + 1] = { id = c.id, goal = c.goal, steps = c.steps, level = c.level,
-                        value = value, money = level >= CAP }
-                end
-            end
             if c.ready then
                 local best, amount = nil, 0
                 for fid, rep in pairs(c.rep) do
@@ -235,15 +203,7 @@ function Advice.Build(factions)
             end
         end
     end
-    table.sort(lists.class, function(a, b)
-        if a.level ~= b.level then return a.level < b.level end
-        return a.id < b.id
-    end)
-    lists.class = OnePerGoal(lists.class)
-    for i = #lists.class, LIMIT + 1, -1 do lists.class[i] = nil end
-    lists.chains = OnePerGoal(lists.chains)
     lists.reputation = OnePerGoal(lists.reputation)
-    Top(lists.chains, function(e) return e.value end)
     Top(lists.reputation, function(e) return e.value end)
     for _, key in ipairs(lists.keys) do
         key.locked = key.id == nil

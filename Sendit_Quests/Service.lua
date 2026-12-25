@@ -16,6 +16,7 @@
              ("open") at its giver, one in the log ("active") at its first objective (else its turn-in), one done
              ("ready") at its turn-in
   Name(id) -> the quest's name in the suite's language | nil (unknown quest)
+  Rewards(id) -> { { itemID, choice = one to pick of several }, ... } | nil (no item reward, unknown quest)
   ItemObjectives(itemID) -> read-only quest IDs collecting this item, or nil
   State(id) -> active | done | pending | unknown for this character
   Open(id)   the browser at that quest
@@ -57,6 +58,17 @@ local function Index()
         end
     end
     return index
+end
+
+local function Rewards(id)
+    local r = ns.quests[id] and ns.quests[id].rewards
+    local out = {}
+    for _, kind in ipairs({ "items", "choice" }) do
+        for _, e in ipairs(r and r[kind] or {}) do
+            if e.itemId then out[#out + 1] = { itemID = e.itemId, choice = kind == "choice" } end
+        end
+    end
+    return #out > 0 and out or nil
 end
 
 local function Done(id)
@@ -278,6 +290,7 @@ Sendit.Provide("quests", {
         return ns.Progress.State(id)
     end,
     Rewarding = Rewarding,
+    Rewards = Rewards,
     ForInstance = ForInstance,
     Name = function(id) return ns.quests[id] and DB.Name(id) or nil end,
     Points = Points,

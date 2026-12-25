@@ -178,7 +178,9 @@ function DB.Faction(id)
 end
 
 -- faction: "alliance" | "horde" hides the other faction's quests; nil / "all" shows both
-function DB.Search(query, group, status, faction)
+-- reward: a RewardKinds kind (bag, mount, ...) keeps the quests giving one; nil / "all" keeps all
+-- favorite: true keeps only the quests the player marked (Favorites)
+function DB.Search(query, group, status, faction, reward, favorite)
     query = Fold(strtrim(query or ""))
     local id, out = tonumber(query), {}
     local terms = Terms(query)
@@ -193,12 +195,14 @@ function DB.Search(query, group, status, faction)
             (status == "unfinished" and (state == "pending" or state == "active"))
         local side = faction and faction ~= "all" and DB.Faction(key)
         local inFaction = not side or side == faction
-        if inGroup and inState and inFaction and (query == "" or Matches(key, terms)) then
+        local inReward = not reward or reward == "all" or ns.RewardKinds.Has(key, reward)
+        local inFavorite = not favorite or ns.Favorites.Is(key)
+        if inGroup and inState and inFaction and inReward and inFavorite and (query == "" or Matches(key, terms)) then
             out[#out + 1] = key
         end
     end
     for key, title in pairs(logTitles) do
-        if not ns.quests[key] and (not group or group == "all" or group == "ungrouped")
+        if not ns.quests[key] and not favorite and (not reward or reward == "all") and (not group or group == "all" or group == "ungrouped")
             and (not status or status == "all" or status == "active" or status == "unfinished")
             and (query == "" or key == id or Fold(title):find(query, 1, true)) then out[#out + 1] = key end
     end

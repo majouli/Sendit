@@ -2,10 +2,17 @@
   RouteGrid: the grids Route walks - an instance's floors decoded from the client's room models (Walks: Data/Walk.lua),
   else its level outlines (one flat layer per level, the level changes joining them).
   Route.Grid(id) -> grid (kept: the instance the player is in and the last other map; not while the walk data may
-    still load);  Route.Release() lets them go
+    still load; grid.split: each layer's drawn floor, Art.NodeFloors; grid.art[layer]: the walk data's art field, one
+    char per layer in the order they are added - the drawn floor the client assigns the room the layer lies in, read
+    by Art.LayerFloor; a field of another length or with a stray char is ignored; grid.clear: each layer's wall
+    clearance (Route.Clearance), worked out a slice a frame once the grid is there - nil until then (searches begun
+    before it walk without the wall charge); walk floors only);  Route.Release() lets them go
+  Route.Clear(grid) works a grid's clearance out at once (tools, tests)
+  Route.Decoded(id) -> grid | nil  the grid when it is decoded already - never a decode, a warm-up or a load
   Route.Warm(id) -> decoded: the map's floors decoded a slice a frame (on entering an instance); Grid finishes it at once
   Route.Ready(id) -> grid | nil: never a decode at once (a hitch) - nil while it warms (a slice a frame), then
-    Route.OnWarm(fn(id)) tells; a map without walk data gets its outline grid (cheap)
+    Route.OnWarm(fn(id)) tells - also when Grid finishes a warm-up or decodes a map's walk floors at once; a map
+    without walk data gets its outline grid (cheap)
 ]]
 local _, ns = ...
 local Route = ns.Route
@@ -77,6 +84,16 @@ local function Decode(w, yards, pause)
             i = i + 1
             idx = idx + 1
         end
+    end
+    local art = w.art
+    if type(art) == "string" and #art == #g.z then
+        local a = {}
+        for n = 1, #art do
+            if pause and n % PAUSE_CELLS == 0 then pause() end
+            a[n] = B64[byte(art, n)]
+            if not a[n] then a = nil; break end
+        end
+        g.art = a
     end
     local j = w.jumps or {}
     for k = 1, #j - 3, 4 do
@@ -165,6 +182,34 @@ local function Outlines(map, yards)
 end
 
 local warming  -- { id, co }: a decode spread over frames (Route.Warm)
+local clearing -- { g, co }: a decoded grid's clearance worked out over frames
+local warmer
+local onWarm = {}
+
+-- a map's walk floors decoded (sliced, finished at once or decoded at once): its listeners hear it
+local function Warmed(id) for _, fn in ipairs(onWarm) do fn(id) end end
+
+-- a decoded grid's clearance, a slice a frame after the warm-up (never inside a decode at once); one at a time
+local function Clearing(g)
+    if not g or g.outline or g.clear then return end
+    if not clearing then
+        clearing = { g = g, co = coroutine.create(function() g.clear = Route.Clearance(g, coroutine.yield) end) }
+    end
+    warmer:Show()
+end
+
+-- after a clearance ended: a kept grid still without one (asked for while another worked) is next
+local function Next()
+    clearing = nil
+    for _, g in pairs(grids) do
+        if g and not g.outline and not g.clear then return Clearing(g) end
+    end
+end
+
+function Route.Clear(g)
+    if g and not g.outline and not g.clear then g.clear = Route.Clearance(g) end
+    if clearing and clearing.g == g then Next() end
+end
 
 local function Finish()
     local w = warming
@@ -183,8 +228,12 @@ local function Kept()
 end
 
 function Route.Grid(id)
-    if warming and warming.id == id then Finish() end
-    if grids[id] ~= nil then return grids[id] or nil end
+    local finished = warming and warming.id == id
+    if finished then Finish() end
+    if grids[id] ~= nil then
+        if finished then Clearing(grids[id] or nil); Warmed(id) end
+        return grids[id] or nil
+    end
     warming = nil
     grids = Kept()
     local map = ns.maps[id]
@@ -192,13 +241,16 @@ function Route.Grid(id)
     local yards = t and math.sqrt(t[1] ^ 2 + t[2] ^ 2) or 2  -- map pixels per yard
     local walk = ns.Walks.Of(id)
     local g = (walk and Decode(walk, yards)) or (map and Outlines(map, yards))
+    if g and walk then g.split = ns.Art.NodeFloors(id, g) end
     if walk or ns.Walks.Settled() then grids[id] = g or false end
+    if g and walk then Clearing(g); Warmed(id) end
     return g
 end
 
-function Route.Release() grids, warming = {}, nil end
+function Route.Release() grids, warming, clearing = {}, nil, nil end
 
-local onWarm = {}
+function Route.Decoded(id) return grids[id] or nil end
+
 function Route.OnWarm(fn) onWarm[#onWarm + 1] = fn end
 
 function Route.Ready(id)
@@ -210,11 +262,27 @@ end
 
 -- the decode of an instance's floors a slice a frame (WARM_MS), so the first way asked for finds them ready
 local WARM_MS = 3
-local warmer = CreateFrame("Frame")
+warmer = CreateFrame("Frame")
 warmer:Hide()
+local function Holds(g) for _, k in pairs(grids) do if k == g then return true end end end
 warmer:SetScript("OnUpdate", function(self)
     local w = warming
-    if not w then return self:Hide() end
+    if not w then
+        local c = clearing
+        if not c or not Holds(c.g) then
+            Next()
+            if not clearing then self:Hide() end
+            return
+        end
+        local clock = debugprofilestop
+        local began = clock and clock()
+        repeat
+            local ok, err = coroutine.resume(c.co)
+            if not ok then clearing = nil; self:Hide(); error(err, 0) end
+        until coroutine.status(c.co) == "dead" or (began and clock() - began >= WARM_MS)
+        if coroutine.status(c.co) == "dead" then Next() end
+        return
+    end
     local clock = debugprofilestop
     local began = clock and clock()
     repeat
@@ -227,8 +295,9 @@ warmer:SetScript("OnUpdate", function(self)
     until coroutine.status(w.co) == "dead" or (began and clock() - began >= WARM_MS)
     if coroutine.status(w.co) == "dead" then
         warming = nil
-        self:Hide()
-        for _, fn in ipairs(onWarm) do fn(w.id) end
+        Clearing(grids[w.id] or nil)
+        if not clearing then self:Hide() end
+        Warmed(w.id)
     end
 end)
 
@@ -242,6 +311,7 @@ function Route.Warm(id)
     warming = { id = id }
     warming.co = coroutine.create(function()
         local g = Decode(walk, yards, coroutine.yield)
+        if g then g.split = ns.Art.NodeFloors(id, g) end
         grids = Kept()
         grids[id] = g or false
     end)

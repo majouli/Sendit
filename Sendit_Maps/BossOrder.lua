@@ -3,7 +3,8 @@
   wings: the dungeons service's own dungeon, e.g. Blackrock Spire's lower and upper) counted on its own: with an
   encounter of their own where the instance's data has encounters (no rares, no arena champions or helpers of
   another's fight), counted by the way walked from the nearest entrance to the floor at the boss's height (Entrances,
-  Route: a search to each boss in turn, run a slice a frame, on a grid decoded a slice a frame - never at once). Until that is done: by the straight line from the
+  Route: a search to each boss in turn, run a slice a frame, its walks measured MEASURE_MS a frame, on a grid decoded a
+  slice a frame - never at once). Until that is done: by the straight line from the
   entrance; without an entrance: in the data's order. A boss no way reaches follows the reached ones by its line.
   BossOrder.Of(id) -> { [npc] = number } (the wing's first run's order once the walks are known, else by walk);  BossOrder.OnChange(fn(id)) the walked numbers of a map are ready
   BossOrder.Walks(id) -> { bosses = { { npc, wing, index, level, x, y, z }, ... }, entry = { [i] = yards from the
@@ -113,28 +114,39 @@ local function NextSearch(j)
 end
 
 -- a boss's search done: its walk from the nearest entrance (an instance of wings has one per wing) and the way from
--- every other boss to it (j.keep: the ways too, straightened, as Route.Way gives them)
-local function Measured(j, b, search)
+-- every other boss to it (j.keep: the ways too, straightened, as Route.Way gives them); timed: at most MEASURE_MS a
+-- call, then false - called again it goes on (j.mi: the next boss to measure from)
+local MEASURE_MS = 2
+local function Measured(j, b, search, timed)
     local g, dist = j.grid, search.dist
-    b.walk, b.entry, b.door, b.entryWay = nil, nil, nil, nil
-    for e, at in ipairs(j.doors) do
-        local n = at[4] and ns.Route.Near(g, 0, at[2], at[3], at[4], dist) or ns.Route.Near(g, at[1], at[2], at[3], nil, dist)
-        if n and dist[n] and (not b.walk or dist[n] < b.walk) then b.walk, b.entry, b.door = dist[n], dist[n] / g.yards, e end
+    local clock = timed and _G.debugprofilestop
+    local began = clock and clock()
+    if not j.mi then
+        b.walk, b.entry, b.door, b.entryWay = nil, nil, nil, nil
+        for e, at in ipairs(j.doors) do
+            local n = at[4] and ns.Route.Near(g, 0, at[2], at[3], at[4], dist) or ns.Route.Near(g, at[1], at[2], at[3], nil, dist)
+            if n and dist[n] and (not b.walk or dist[n] < b.walk) then b.walk, b.entry, b.door = dist[n], ns.Route.Yards(search, n), e end
+        end
+        if j.keep and b.door then
+            local at = j.doors[b.door]
+            b.entryWay = ns.Route.Way(search, at[4] and 0 or at[1], at[2], at[3], at[4])
+        end
+        b.from, b.ways, j.mi = {}, j.keep and {} or nil, 1
     end
-    if j.keep and b.door then
-        local at = j.doors[b.door]
-        b.entryWay = ns.Route.Way(search, at[4] and 0 or at[1], at[2], at[3], at[4])
-    end
-    b.from, b.ways = {}, j.keep and {} or nil
-    for i, o in ipairs(j.list) do
+    while j.list[j.mi] do
+        local i, o = j.mi, j.list[j.mi]
+        j.mi = i + 1
         if o ~= b then
             local m = ns.Route.Near(g, o.z and 0 or o.level, o.x, o.y, o.z, dist)
             if m and dist[m] then
-                b.from[i] = dist[m] / g.yards
+                b.from[i] = ns.Route.Yards(search, m)
                 if j.keep then b.ways[i] = ns.Route.Way(search, o.z and 0 or o.level, o.x, o.y, o.z) end
             end
         end
+        if began and clock() - began >= MEASURE_MS then return false end
     end
+    j.mi = nil
+    return true
 end
 
 local runner = CreateFrame("Frame")
@@ -148,9 +160,10 @@ local function Step(self)
             return Finish()
         end
     end
-    if job.search:Run(BUDGET) then
-        Measured(job, job.boss, job.search)
-        job.search = nil
+    if job.search.done then  -- measured the frames after the search's last slice
+        if Measured(job, job.boss, job.search, true) then job.search = nil end
+    else
+        job.search:Run(BUDGET)
     end
 end
 runner:SetScript("OnUpdate", function(self) ns.Perf.Time("boss order", Step, self) end)
@@ -198,7 +211,7 @@ ns.Route.OnWarm(function(id)
     Start(id, w.list, w.at)
 end)
 
--- the numbers of the wing's first run (the Sendit Route, else every boss in the shortest order keeping TourRules):
+-- the numbers of the wing's first run (every boss in the shortest order keeping TourRules):
 -- the order a group walks, not the distance from the door (bosses 80 yd left and 85 yd right were 1 and 2); bosses no
 -- run takes (events, summons) after them by their walk
 local function RunNumbers(id, byWalk)
@@ -207,7 +220,7 @@ local function RunNumbers(id, byWalk)
     local first, out, counted = {}, {}, {}
     for _, t in ipairs(tours) do
         local w = t.wing or 0
-        if not first[w] or (t.key == "sendit" and first[w].key ~= "sendit") then first[w] = t end
+        if not first[w] and not t.name then first[w] = t end  -- the player's own runs number nothing
     end
     for w, t in pairs(first) do
         for _, npc in ipairs(t.stops or {}) do
@@ -239,6 +252,7 @@ end
 
 function BossOrder.Measure(id)
     local g = ns.Route.Grid(id)
+    ns.Route.Clear(g)  -- as the game walks once the clearance is worked out
     local list = Bosses(id)
     local at = ns.Entrances.Of(id)[1]
     if not (g and at and #list > 1) then return nil end

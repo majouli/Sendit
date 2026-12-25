@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: Sendit
 ## Notes: Core of the Sendit suite: one window, one design and shared profiles for every Sendit module.
-## Version: 1.18.0
+## Version: 1.19.0
 ## X-License: GPL-3.0
 ## X-Curse-Project-ID: 1836843
 ## IconTexture: Interface\AddOns\Sendit\Media\Icon
@@ -36,6 +36,8 @@ UI\Theme.lua
 UI\Ornaments.lua
 UI\Widgets.lua
 UI\Chip.lua
+UI\QuestSign.lua
+UI\QuestRow.lua
 UI\Glyphs.lua
 UI\Grip.lua
 UI\Stacked.lua
@@ -55,6 +57,7 @@ UI\ThanksPage.lua
 UI\ModulePage.lua
 UI\MinimapButton.lua
 UI\AppBar.lua
+UI\XmasBanner.lua
 UI\NewsWindow.lua
 UI\TourView.lua
 News.lua

@@ -1,7 +1,8 @@
 --[[
   LogRoute: the quest route docked right of the quest log (right of its side tabs) - the chain of the
   quest hovered ("QuestMapLogTitleButton.OnEnter" callback) or picked in the log, that quest ringed
-  in gold, each row with its rewards; while a chain is followed, the guide's steps instead. Left click
+  in gold, each row with its rewards; while a chain is followed, the guide's steps instead - unless the quest
+  hovered or picked is not on the followed chain, then its own chain. Left click
   opens Sendit Quests (a guide step: the pin), right click the quest menu. Closed until the next pick;
   off in Sendit's Quests page (account: route). Our own named frame, parented to QuestMapFrame.
   LogRoute.Show(questID, hovered) / Refresh() / Hovered(...) / Panel() / Rows()
@@ -140,10 +141,18 @@ local function PaintSteps(steps)
     pcall(panel.scroll.SetVerticalScroll, panel.scroll, 0)
 end
 
+local function OnChain(followed, id)
+    if not id then return true end
+    for _, step in ipairs(DB.Chain(followed)) do
+        if step.id == id then return true end
+    end
+    return false
+end
+
 local function Paint()
     if not panel or not panel:IsVisible() then return end  -- shown inside a closed map; OnShow paints
     local followed = ns.Guide.Following()
-    if followed then return PaintSteps(ns.Guide.Steps(followed)) end
+    if followed and OnChain(followed, current) then return PaintSteps(ns.Guide.Steps(followed)) end
     local id = current or ns.Progress.Selected()
     local chain = id and DB.Chain(id) or {}
     panel.title:SetText(L.routeTitle)
@@ -160,7 +169,7 @@ local function Paint()
         r.name:SetText(DB.Name(step.id))
         T.Paint(r.name, step.id == id and "accent" or (state == "done" and "textDim" or "text"))
         r.level:SetText(q and q.questLevel and L.levelShort:format(q.questLevel) or "")
-        r.meta:SetText(S.Label(state) .. "  ·  " .. DB.GroupName(DB.GroupKey(step.id)))
+        r.meta:SetText(S.Label(state) .. ", " .. DB.GroupName(DB.GroupKey(step.id)))
         local mini = ns.MiniRewards.Render(r.mini, WIDTH - 70, ns.Rewards.Get(step.id)) and true or false
         r.mini:SetShown(mini)
         local height = TOP + 2 * LINE + (mini and MINI or 0) + BOTTOM

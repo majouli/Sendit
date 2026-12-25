@@ -3,7 +3,7 @@
   item the catalog does not know is read from the client - slot, item class, look, quality, levels - and
   kept in Sendit_WardrobeDB.learned in the bundled format (Catalog.Add), so it shows with its auction price.
   Learn.Run() after login and on every window open: in the background, BUDGET ms a step, at most REQUESTS
-  item loads a second (a request flood crashed the client); an item still without data WAIT s after each
+  item loads a second, within the suite's shared limit (Sendit.ItemLoader.Take; a request flood crashed the client); an item still without data WAIT s after each
   of TRIES requests waits for the next session.
   Learn.Restore() puts the kept items into the catalog (saved variables loaded)
   Learn.OnChange(fn) after looks were added
@@ -46,7 +46,7 @@ end
 local function Ask(id)
     local now = math.floor(GetTime())
     if now ~= second then second, asked = now, 0 end
-    if asked >= REQUESTS then return false end
+    if asked >= REQUESTS or not Sendit.ItemLoader.Take(nil, "wardrobe") then return false end
     asked = asked + 1
     if C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, id) end
     return true

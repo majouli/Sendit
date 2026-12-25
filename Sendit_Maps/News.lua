@@ -3,6 +3,34 @@
 ]]
 Sendit:AddNews({
     {
+        version = "1.19.0", icon = "Interface\\AddOns\\Sendit_Maps\\Media\\Icon",
+        enUS = {
+            "Your own route, a better way",
+            "Pick New route in the route menu, name it and add bosses with a plus. The way keeps off walls, never cuts corners and starts on the floor you walk on, and 30 bosses sit where groups really fight them. No route is picked for you as you walk in, choose one when you like.",
+            "Map (M) in a dungeon, the route menu.",
+        },
+        deDE = {
+            "Deine eigene Route, ein besserer Weg",
+            "Wähle Neue Route im Routenmenü, gib ihr einen Namen und füge Bosse mit einem Plus hinzu. Der Weg hält Abstand zu Wänden, schneidet nie Ecken und beginnt auf der Ebene, auf der du läufst, und 30 Bosse stehen dort, wo Gruppen sie wirklich bekämpfen. Beim Betreten wird keine Route mehr für dich gewählt, nimm eine, wann du willst.",
+            "Karte (M) im Dungeon, das Routenmenü.",
+        },
+        frFR = {
+            "Votre propre parcours, un meilleur chemin",
+            "Choisissez Nouveau parcours dans le menu des parcours, nommez-le et ajoutez des boss avec un plus. Le chemin s'écarte des murs, ne coupe jamais les angles et part de l'étage où vous marchez, et 30 boss sont là où les groupes les combattent vraiment. Plus aucun parcours n'est choisi pour vous en entrant, prenez-en un quand vous voulez.",
+            "Carte (M) dans un donjon, le menu des parcours.",
+        },
+        esES = {
+            "Tu propia ruta, un camino mejor",
+            "Elige Nueva ruta en el menú de rutas, ponle nombre y añade jefes con un más. El camino se aparta de las paredes, nunca corta esquinas y empieza en el piso por el que andas, y 30 jefes están donde los grupos de verdad luchan contra ellos. Al entrar ya no se elige ninguna ruta por ti, toma una cuando quieras.",
+            "Mapa (M) en una mazmorra, el menú de rutas.",
+        },
+        ruRU = {
+            "Свой маршрут, путь получше",
+            "Выберите Новый маршрут в меню маршрутов, дайте ему имя и добавьте боссов плюсом. Путь держится подальше от стен, не срезает углы и начинается на том уровне, где вы идёте, а 30 боссов стоят там, где группы на самом деле с ними сражаются. При входе маршрут больше не выбирается за вас, берите любой, когда захотите.",
+            "Карта (M) в подземелье, меню маршрутов.",
+        },
+    },
+    {
         version = "1.18.0", icon = "Interface\\AddOns\\Sendit_Maps\\Media\\Icon",
         enUS = {
             "Your run follows your group",

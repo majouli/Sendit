@@ -6,7 +6,10 @@
     maps: bosses, their names, quests to take / in the log / to turn in, level changes, entrance and exits, closed doors), worldDoors (entrance pins on the world map), mapStyle ("drawn": the rooms in the drawn look |
     "blizzard": the client's drawn maps where they exist | "rooms": the room pictures).
   Account: window = { point }, overlay = { point, zoom, size }.
-  Service "maps": Has(instanceMapID), Open(instanceMapID).
+  Service "maps": Has(instanceMapID), Open(instanceMapID);  Killed(instanceMapID, npc) -> true | nil (this run, Kills);
+    NextBoss(instanceMapID) -> npc | nil   the run picked's next boss (RunGoal), else the first living one by its pin's
+    number (BossOrder; nil: all down or no boss pinned);  Scripted(instanceMapID, npc) -> only a script or a drawn floor
+    brings it in (BossAppear)
 ]]
 local _, ns = ...
 
@@ -35,10 +38,24 @@ Sendit:AddLauncher({
     shown = function() return ns.Window.Shown() end,
 })
 
--- for the dungeon browser's map button
+-- the first living boss by its pin's number (wings: each counts on its own, the lower number first)
+local function FirstAlive(id)
+    local best, bestN
+    for npc, n in pairs(ns.BossOrder.Of(id) or {}) do
+        if ns.Kills.Killed(id, nil, npc) ~= true and (not bestN or n < bestN or (n == bestN and npc < best)) then
+            best, bestN = npc, n
+        end
+    end
+    return best
+end
+
+-- for the dungeon browser: its map button, the bosses killed in this run and the next one
 Sendit.Provide("maps", {
     Has = function(id) return ns.Catalog.Has(id) end,
     Open = function(id) ns.Window.Open(id) end,
+    Killed = function(id, npc) return ns.Kills.Killed(id, nil, npc) == true or nil end,
+    NextBoss = function(id) return ns.RunGoal.Next(id) or FirstAlive(id) end,
+    Scripted = function(id, npc) return ns.BossAppear.Scripted(id, npc) end,
 })
 
 SLASH_SENDITMAPS1 = "/maps"

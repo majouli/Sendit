@@ -70,7 +70,7 @@ function Timeline.Create(overlay, dock)
         if not self:IsShown() then return end
         local steps = s.steps or {}
         self.nextIndex = nil
-        self.title:SetText(L.route .. (s.routeName and (" · " .. s.routeName) or ""))
+        self.title:SetText(L.route .. (s.routeName and (": " .. s.routeName) or ""))
         local talents = {}
         for i, step in ipairs(steps) do
             local r = self.rows[i] or Row(self.scroll.content, i)

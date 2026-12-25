@@ -145,7 +145,7 @@ function Loot.Item(link)
         info.detail = Safe.Str(subType)
     elseif classID == 4 and type(slot) == "string" then
         local sub = Safe.Str(subType)
-        info.detail = (sub and sub ~= "" and sub ~= slot) and (slot .. " · " .. sub) or slot
+        info.detail = (sub and sub ~= "" and sub ~= slot) and (slot .. ", " .. sub) or slot
     else
         -- everything else: the client's sub category ("Stoff", "Fleisch", "Kräuter")
         local sub = Safe.Str(subType)

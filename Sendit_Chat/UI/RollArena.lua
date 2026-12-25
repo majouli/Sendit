@@ -296,7 +296,7 @@ local function Paint(b, what, changed)
     local foot = {}
     if more > 0 then foot[#foot + 1] = "+" .. more end
     if #passed > 0 then foot[#foot + 1] = ns.L.PASS .. ": " .. table.concat(passed, ", ") end
-    b.foot:SetText(table.concat(foot, "  ·  "))
+    b.foot:SetText(table.concat(foot, ", "))
     b.foot:SetShown(#foot > 0)
     local rows = math.min(#list, MAX_ROWS)
     b:SetHeight(HEAD + 4 + rows * ROW + (#foot > 0 and FOOT or 0) + PAD)

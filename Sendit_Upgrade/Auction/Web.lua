@@ -7,9 +7,10 @@
   constants).
   The app adds interval (the server's renewal cadence, s) and every (its own look, s): Web.Timing() ->
   interval, every (an hour and 5 minutes for older files).
-  Web.At() -> at, auctions | nil;  Web.Candidates() -> scan candidates (gear the character can wear),
-  keyed like Scan.Key of the real link;  Web.Decode(items, wearableOnly) -> the same from any such string
-  (the kept in-game scan is stored in it too)
+  Web.At() -> at, auctions | nil;  Web.Decode(items, wearableOnly) -> scan candidates (gear; wearableOnly: the
+  character can wear it), keyed like Scan.Key of the real link, from any such string (the kept in-game scan is
+  stored in it too);  Web.Decoder(items, wearableOnly) -> step(list, Spent): the same
+  a part at a time, appended to list until Spent() says the step's share is used; true once at the end
 ]]
 local _, ns = ...
 local Slots, Wearable = Sendit.GearSlots, ns.AuctionWearable
@@ -40,22 +41,28 @@ function Web.Timing()
     return d and tonumber(d.interval) or 3600, d and tonumber(d.every) or 300
 end
 
+function Web.Decoder(items, wearableOnly)
+    local lines = items:gmatch("(%d+):(%-?%d+):([%d%.]*):(%d+):(%d+)")
+    return function(list, Spent)
+        repeat
+            local a, b, bonuses, c, n = lines()
+            if not a then return true end
+            local id, suffix, buyout, count = tonumber(a) or 0, tonumber(b), tonumber(c), tonumber(n)
+            local _, _, _, equipLoc, icon = C_Item.GetItemInfoInstant(id)
+            if Slots.Group(equipLoc) and buyout > 0 and (not wearableOnly or Wearable.Can(id)) then
+                list[#list + 1] = {
+                    key = id .. ":" .. suffix .. (bonuses ~= "" and ":" .. bonuses or ""), itemID = id,
+                    link = Link(id, suffix, bonuses), buyout = buyout, icon = icon, equipLoc = equipLoc, count = count,
+                }
+            end
+        until Spent and Spent()
+        return false
+    end
+end
+
 function Web.Decode(items, wearableOnly)
     local list = {}
-    for a, b, bonuses, c, n in items:gmatch("(%d+):(%-?%d+):([%d%.]*):(%d+):(%d+)") do
-        local id, suffix, buyout, count = tonumber(a) or 0, tonumber(b), tonumber(c), tonumber(n)
-        local _, _, _, equipLoc, icon = C_Item.GetItemInfoInstant(id)
-        if Slots.Group(equipLoc) and buyout > 0 and (not wearableOnly or Wearable.Can(id)) then
-            list[#list + 1] = {
-                key = id .. ":" .. suffix .. (bonuses ~= "" and ":" .. bonuses or ""), itemID = id,
-                link = Link(id, suffix, bonuses), buyout = buyout, icon = icon, equipLoc = equipLoc, count = count,
-            }
-        end
-    end
+    Web.Decoder(items, wearableOnly)(list)
     return list
 end
 
-function Web.Candidates()
-    local d = Data()
-    return d and Web.Decode(d.items, true) or {}
-end

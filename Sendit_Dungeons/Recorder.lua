@@ -164,6 +164,8 @@ function Recorder.Apply(only)
             end
         end
     end
+    ns.Sources.Reset()
+    ns.Signals.Emit("recorder")
 end
 
 local events = CreateFrame("Frame")

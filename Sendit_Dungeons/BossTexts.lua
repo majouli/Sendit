@@ -6,6 +6,7 @@
 local _, ns = ...
 ns.bossTexts = {
     enUS = {
+        foughtWith = "Fought together with %s: once that fight is won, this boss is down too.",
         appearAfter = "Appears once certain other enemies or bosses are defeated.",
         appearArena = "One of the Ring of Law's fighters - chosen at random.",
         appearEvent = "Brought in by an event in the instance.",
@@ -90,6 +91,7 @@ ns.bossTexts = {
         tip_12118 = "Remove his curses at once; his two protectors take over minds - kill them first.",
     },
     deDE = {
+        foughtWith = "Wird zusammen mit %s bekämpft: Ist dieser Kampf gewonnen, ist auch dieser Boss besiegt.",
         appearAfter = "Erscheint, wenn bestimmte andere Gegner oder Bosse besiegt sind.",
         appearArena = "Einer der Kämpfer im Ring des Gesetzes – zufällig ausgewählt.",
         appearEvent = "Kommt durch ein Ereignis in der Instanz.",
@@ -174,6 +176,7 @@ ns.bossTexts = {
         tip_12118 = "Entfernt seine Flüche sofort; seine zwei Beschützer übernehmen Gedanken - tötet sie zuerst.",
     },
     frFR = {
+        foughtWith = "Combattu avec %s : une fois ce combat gagné, ce boss est vaincu lui aussi.",
         appearAfter = "Apparaît une fois certains ennemis ou boss vaincus.",
         appearArena = "Un des combattants de l'Arène de la Loi - tiré au hasard.",
         appearEvent = "Amené par un événement de l'instance.",
@@ -258,6 +261,7 @@ ns.bossTexts = {
         tip_12118 = "Retirez ses malédictions tout de suite ; ses deux protecteurs contrôlent les esprits - tuez-les en premier.",
     },
     esES = {
+        foughtWith = "Se combate junto a %s: al ganar ese combate, este jefe también cae.",
         appearAfter = "Aparece cuando ciertos enemigos o jefes han sido derrotados.",
         appearArena = "Uno de los luchadores del Círculo de la Ley, elegido al azar.",
         appearEvent = "Lo trae un evento de la instancia.",
@@ -342,6 +346,7 @@ ns.bossTexts = {
         tip_12118 = "Quita sus maldiciones enseguida; sus dos protectores controlan mentes: mátalos primero.",
     },
     ruRU = {
+        foughtWith = "Сражается вместе с %s: после победы в этом бою этот босс тоже повержен.",
         appearAfter = "Появляется после победы над определёнными врагами или боссами.",
         appearArena = "Один из бойцов Круга Закона - выбирается случайно.",
         appearEvent = "Появляется по событию в подземелье.",

@@ -82,7 +82,7 @@ function Style.Upgrade(boost)
     local text = "+" .. Pct(boost.pct) .. " % " .. (boost.label or "")
     if boost.secondaryPct and boost.secondaryPct <= TRADE_OFF then
         local _, _, _, red = Style.Hex("danger")
-        text = text .. "  ·  " .. red .. (boost.secondaryLabel or "") .. " " .. Pct(boost.secondaryPct) .. " %|r"
+        text = text .. ", " .. red .. (boost.secondaryLabel or "") .. " " .. Pct(boost.secondaryPct) .. " %|r"
     end
     return text
 end

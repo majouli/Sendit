@@ -9,6 +9,8 @@
     (between the rooms / in the open), whether the fix was taken. doubt, zDoubt: the position's standard deviation on the ground and in
     height (yards); dt: seconds since the last step, nil for the first. A fix doubtful beyond ROOM_DOUBT
     changes nothing.
+  Rooms.At(index, x, y, z | nil) -> room | nil  the room a still spot lies in (a fix without doubt or history: what a
+    filter's first step on it says; nil between the rooms)
   Rooms.Level(index, room, z | nil, current) -> the room's level for that height (first of its levels when
     the height is unknown), keeping current until another level fits LEVEL_SLACK yards better.
   Model: a room's floor is its box (map pixels) times its height range, the player anywhere on it alike;
@@ -233,6 +235,15 @@ function Filter:Step(x, y, z, doubt, zDoubt, dt)
     self.mass, self.base = post, 0
     self.room = best ~= 0 and best or nil
     return self.room, true
+end
+
+function Rooms.At(index, x, y, z)
+    local s, best, bestP = EDGE * index.scale, nil, index.open * ((z and index.zSpan) and 1 or (index.zSpan or 1))
+    for _, i in ipairs(index:Near(x, y) or {}) do
+        local p = Likelihood(index, i, x, y, z, s, Z_EDGE)
+        if p > bestP then best, bestP = i, p end
+    end
+    return best
 end
 
 local function Has(list, v)

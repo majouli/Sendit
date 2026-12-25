@@ -7,6 +7,7 @@
   BossTally.Count(id, killed[, wings]) -> down, all   killed(npc, info) -> boolean; wings = { [dungeon id] = true }:
     only the bosses of those wings
   BossTally.OneWing(id) -> true when every boss of the instance belongs to one dungeon (no wings to tell apart)
+  BossTally.Optional(id, npc) -> true for an OPTIONAL boss (ready-made runs leave it out too)
 ]]
 local _, ns = ...
 local BossTally = {}
@@ -26,8 +27,9 @@ local OPTIONAL = {
         [9537] = true },  -- Moira (spared), a random dark keeper, Theldren (the banner), Doomgrip (the vault's
         -- lockers), Ribbly (a quest's), Plugger (only when the ale is taken), Hurley (only when his ale is drunk)
     [289] = { [10506] = true, [14516] = true, [16118] = true },      -- Kirtonos, Darkreaver, Kormok: summoned
-    [329] = { [10393] = true, [10809] = true, [11120] = true, [11121] = true, [16101] = true, [11143] = true, [11082] = true },
-        -- Skul, Stonespine (rare spawns), the two smiths (the plans), Jarien (summoned), Malown (the mailboxes),
+    [329] = { [10393] = true, [10809] = true, [11120] = true, [11121] = true, [16101] = true, [11143] = true, [11082] = true,
+        [10558] = true },
+        -- Skul, Stonespine, Hearthsinger Forresten (rare spawns), the two smiths (the plans), Jarien (summoned), Malown (the mailboxes),
         -- the Stratholme Courier (a walking key carrier)
     [429] = { [11467] = true, [16097] = true, [14506] = true, [14324] = true },  -- Tsu'zee (a rare spawn), Isalien,
         -- Lord Hel'nurath (summoned), Cho'Rush the Observer (gives up when King Gordok dies)
@@ -47,6 +49,10 @@ end
 local function Info(npc)
     local svc = Sendit.Service("dungeons")
     return svc and svc.Boss and svc.Boss(npc)
+end
+
+function BossTally.Optional(id, npc)
+    return OPTIONAL[id] ~= nil and OPTIONAL[id][npc] == true
 end
 
 function BossTally.OneWing(id)

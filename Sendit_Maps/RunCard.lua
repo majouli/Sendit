@@ -8,8 +8,7 @@
   Mouse: drag (a boss still to do) = its place in the order (part:BeginDrag / part:EndDrag); click = to the top, the
   next boss (part:ToTop); right click = skip / take back (RunPlan); shift-click, or a click on the next / a done
   card = the boss and its loot (Window.ShowBoss). Its two buttons: killed by hand (Kills.ByHand), skip. Under the
-  mouse it lights its pin (Window.Spotlight) and its leg alone (TourBar.Focus); its tooltip leads with card.tip (the
-  Sendit Route's word at this boss) when set.
+  mouse it lights its pin (Window.Spotlight) and its leg alone (TourBar.Focus).
   RunCard.Create(part) -> card;  card:Look(state, colour, number);  card:Face(boss info);  card:Rails(into, onward);
   card:MoveTo(y, width) (slides from where it was, fades in when new);  card:Lift(on) while dragged
 ]]
@@ -218,7 +217,6 @@ end
 local function Tooltip(self)
     GameTooltip:SetOwner(self, "ANCHOR_LEFT")
     GameTooltip:SetText(self.name:GetText() or "", self.color[1], self.color[2], self.color[3])
-    if self.tip then GameTooltip:AddLine(self.tip, 1, 1, 1, true) end
     local r, g, b = T.Color("textDim")
     GameTooltip:AddLine(L["route_" .. self.state], r, g, b)
     if self.state == "open" then GameTooltip:AddLine(L.routeClick, r, g, b) end

@@ -42,6 +42,7 @@ function Picker.Create(parent, get, set)
                             menu.choose(self.key)
                             menu:Hide()
                         end)
+                        b:SetScript("OnShow", nil)  -- the button's own OnShow fits it to its text: rows keep one width
                         menu.pool[used] = b
                     end
                     b.key = menu.options[i][1]
@@ -81,7 +82,7 @@ function Picker.Create(parent, get, set)
         menu:Show()
         menu.search:SetFocus()
     end
-    button = Sendit.Widgets.Chip(parent, Open)
+    button = Sendit.Widgets.Chip(parent, Open, 200)
     function button:Refresh()
         self:SetLabel(DB.GroupName(get()), get() ~= "all")
     end

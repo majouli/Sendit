@@ -84,7 +84,7 @@ function Row.Paint(r, o, width)
     local parts = { L.dribItemLevel:format(o.itemLevel) }
     if o.reqLevel and o.reqLevel > 0 then parts[#parts + 1] = L.dribReq:format(o.reqLevel) end
     if o.auctions and o.auctions > 1 then parts[#parts + 1] = L.dribAuctions:format(o.auctions) end
-    r.meta:SetText(table.concat(parts, "  ·  "))
+    r.meta:SetText(table.concat(parts, ", "))
     r.price:SetText(o.buyout and Money(o.buyout) or L.dribFrom:format(Money(o.minPrice or 0)))
     local profit = Market.Profit(o)
     r.edge:SetShown(profit ~= nil and profit > 0)

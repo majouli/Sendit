@@ -1,5 +1,5 @@
 --[[
-  Sets: the set filter (account db.sets = nil | "all" | tier "0", "0.5", "1", "2", "3" | "other") - a set
+  Sets: the set filter (State sets, account db.sets = nil | "all" | tier "0", "0.5", "1", "2", "3" | "other") - a set
   piece (client ItemSet, ns.setItems) of the picked kind is a hit when the boost's armour types and slots
   want it and, while the boost runs, when it is an upgrade. T0.5 drops nowhere: its quests take T0 pieces.
   Sets.CHOICES;  Sets.Choice() / Sets.On() / Sets.Pick(choice | nil);  Sets.Tier(setID) -> "0".."3" | nil
@@ -22,13 +22,16 @@ for id = 210, 218 do TIERS[id] = "2" end
 for id = 521, 530 do TIERS[id] = "3" end
 
 function Sets.Tier(setID) return TIERS[setID] end
-function Sets.Choice() return ns.module.db and ns.module.db.sets or nil end
+function Sets.Choice() return ns.State.Get("sets") end
 function Sets.On() return Sets.Choice() ~= nil end
-function Sets.Invalidate() hits, counts = {}, {} end
+function Sets.Invalidate()
+    hits, counts = {}, {}
+    if ns.Facts then ns.Facts.Bump() end
+end
 
 function Sets.Pick(choice)
     if not ns.module.db then return end
-    ns.module.db.sets = choice
+    ns.State.Set("sets", choice)
     Sets.Invalidate()
 end
 

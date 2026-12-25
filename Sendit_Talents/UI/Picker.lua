@@ -47,7 +47,7 @@ local function Columns(routes, names, talentName)
             columns[#columns + 1] = column
         end
         column[#column + 1] = { route.key, text[route], use = RouteText.Use(route), points = RouteText.Points(route),
-            main = route.tree, label = section .. " · " .. text[route], tip = RouteText.Tip(route, names, talentName) }
+            main = route.tree, label = section .. ", " .. text[route], tip = RouteText.Tip(route, names, talentName) }
     end
     return columns
 end

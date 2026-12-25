@@ -1,10 +1,10 @@
 --[[
   Stats: this character's quest balance over the quests it may do (race / class mask, released content);
   a quest whose way is closed for good (Eligibility.Gone) is no longer possible.
-  Only what the game reported counts - never a figure from the data: a turn-in in the Ledger (what it paid, the
-  level), else the figures the game showed for that quest on this account (Recorder: XP, money and the level
-  then). A done quest without either is "not captured". At the level cap the game pays money instead of XP:
-  the cap's share is kept apart.
+  Only what the game paid this character counts - never a figure from the data, never what the quest window showed
+  on this account (another character's, or an offer): a turn-in in the Ledger (what it paid, the level). A done
+  quest without one has no figures. At the level cap the game pays money instead of XP: the cap's share is kept
+  apart.
   Reputation: per faction the quests reward, the client's live standing (Stats.Standing at render) and what
   the possible quests not done still give (the data's base amounts, Human +10 %, the racial).
   Stats.Mine() -> { id, ... }   Stats.Possible(id) -> bool   Stats.Paid(id) -> { xp, money, level } | nil
@@ -39,16 +39,10 @@ function Stats.Possible(id)
     return not ns.Eligibility.Gone(id)
 end
 
-local function Number(v) return type(v) == "number" and v or nil end
-
 -- a turn-in's pay, a repeatable's every counted turn-in summed (Ledger: xpAll / moneyAll)
 function Stats.Paid(id)
     local e = ns.Ledger.Get(id)
     if e then return { xp = e.xpAll or e.xp or 0, money = e.moneyAll or e.money or 0, level = e.level } end
-    local seen = ns.Recorder.Seen(id)
-    if seen and Number(seen.level) and (Number(seen.xp) or Number(seen.money)) then
-        return { xp = Number(seen.xp) or 0, money = Number(seen.money) or 0, level = seen.level }
-    end
     return nil
 end
 

@@ -1,14 +1,15 @@
 ## Interface: 16001
 ## Title: Sendit: Quests
 ## Notes: Search quests and explore their chains offline. Part of the Sendit suite.
-## Version: 1.18.0
+## Version: 1.19.0
 ## X-License: GPL-3.0
 ## X-Curse-Project-ID: 1836843
 ## IconTexture: Interface\AddOns\Sendit_Quests\Media\Icon
 ## Dependencies: Sendit
 ## SavedVariables: SenditQuestsSeen
-## SavedVariablesPerCharacter: SenditQuestsLedger, SenditQuestsHints
+## SavedVariablesPerCharacter: SenditQuestsLedger, SenditQuestsHints, SenditQuestsFavorites
 
+HintTexts.lua
 Locale.lua
 Init.lua
 Data\Quests.lua
@@ -31,6 +32,8 @@ Progress.lua
 Eligibility.lua
 Plan.lua
 Rewards.lua
+RewardKinds.lua
+Favorites.lua
 Track.lua
 Released.lua
 Guide.lua
@@ -41,6 +44,8 @@ Tally.lua
 Stats.lua
 Regions.lua
 Advice.lua
+ZoneLoot.lua
+ZoneGear.lua
 ZoneHints.lua
 LogCheck.lua
 UI\MapPin.lua
@@ -63,6 +68,7 @@ UI\DashHome.lua
 UI\DashFactions.lua
 UI\DashRegions.lua
 UI\DashHistory.lua
+UI\DashNearby.lua
 UI\Dashboard.lua
 UI\Window.lua
 UI\LogRoute.lua

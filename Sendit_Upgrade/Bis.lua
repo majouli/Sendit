@@ -3,7 +3,7 @@
   offline with this module's own model - a level-60 reference character, the items the server had, from
   dungeons, quests, crafting, reputation and the raids open then).
   Bis.Ranks(itemID, class) -> { { key = specKey, rank } } in the class's spec order | nil
-  Bis.Text(itemID, class, ownKey) -> "#1 Fury · #3 Arms" (the rated spec first) | nil
+  Bis.Text(itemID, class, ownKey) -> "#1 Fury, #3 Arms" (the rated spec first) | nil
 ]]
 local _, ns = ...
 local Bis = {}
@@ -30,5 +30,5 @@ function Bis.Text(itemID, class, ownKey)
     end)
     local parts = {}
     for _, r in ipairs(ranks) do parts[#parts + 1] = ("#%d %s"):format(r.rank, ns.L.specs[r.key] or r.key) end
-    return table.concat(parts, " · ")
+    return table.concat(parts, ", ")
 end

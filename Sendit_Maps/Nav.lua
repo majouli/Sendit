@@ -1,7 +1,8 @@
 --[[
   Nav: the goal the player set (shift-click on a boss or a spot of a room map) and the way to it. The
   search over the instance (Route) runs a slice per frame; the way starts at the player inside that
-  instance (their height picks the floor where floors lie above each other), else at the nearest entrance.
+  instance (on the layer walked on, Footing, else their height picks the floor where floors lie above each other),
+  else at the nearest entrance.
   Reaching the goal ends it; there is one goal at a time.
   Nav.Set(id, level, x, y[, npc, z]) (z: the goal's world height) / Nav.ToBoss(id, npc) / Nav.ToExit(id) -> found:
   the entrance the shortest walk from the player (a cave's exit; that walk searched a slice per frame too, the goal set once it is known) /
@@ -13,6 +14,8 @@
   Nav.LevelAt(id, x, y, prefer) -> the level whose floor holds a spot (prefer first);  Nav.Here() -> the player's
   last spot { id, level, x, y, wz } | nil
   Nav.OnChange(fn)  after the goal or the way changed
+  A way that grows at once while the spot barely moved (a fix jumping across a wall) waits a moment (WayHold). A way
+  ends at the goal: where the floors stop short of it, its last stretch goes straight there.
   Shut doors (Doors) stop the way; when no way goes round them it walks through them: Nav.Locked(id) -> { door, ... }
   the shut doors the way shown walks through (a key the bags lack, a boss alive). A kill or the bags changing plans
   the way again.
@@ -26,6 +29,8 @@ local REACH = 10    -- map pixels (five yards): the goal is reached
 local REWALK = 4    -- map pixels (two yards) the player moves before the way is drawn again from there
 
 local goal, search, way, length, from, locked
+local shownFrom, waiting  -- the fix the way shown starts at; a look again after a held way is due
+local hold = ns.WayHold.New()
 local choosing  -- the exit being chosen: { id, grid, around (the search from the player), exits }
 local here  -- the player's last spot: { id, level, x, y, wz }, kept with or without a goal
 local listeners = {}
@@ -42,14 +47,36 @@ end
 local driver = CreateFrame("Frame")
 driver:Hide()
 
+-- map pixels a yard on an instance's map
+local function PxPerYard(id)
+    local a = ns.maps[id].w2p
+    return a and math.max(math.abs(a[1]), math.abs(a[2])) or 1
+end
+
+-- a way that ends on the floor nearest the goal but short of it (the goal off the walk data's floors: a gate, a ledge)
+-- goes on straight to the goal; its end has the goal's height (a drawn map shows it on the goal's floor)
+local function ToGoal()
+    local last = way[#way]
+    local gap = math.sqrt((goal.x - last[2]) ^ 2 + (goal.y - last[3]) ^ 2)
+    if gap <= REACH then
+        if goal.z then way[#way] = { last[1], last[2], last[3], goal.z } end  -- it ends on the goal's own floor
+        return
+    end
+    way[#way + 1] = { goal.level, goal.x, goal.y, goal.z or last[4] }
+    length = length + gap / PxPerYard(goal.id)
+end
+
 -- the way from the player's last fix (none when no way joins it to the goal - never the entrance's instead), else
--- (no fix, outside) from the entrance with the shortest way
+-- (no fix, outside) from the entrance with the shortest way; it ends at the goal itself
 local function Walk()
     way, length, locked = nil, nil, nil
     if not (search and search.done) then return end
     local nodes
     if from then
-        way, length, nodes = ns.Route.Way(search, from[1], from[2], from[3], from[4])
+        local layer, walked = ns.Footing.Layer(goal.id)  -- the layer walked on: never the far side of a wall (unless the
+        -- located height lies on another floor stacked there: Route.Way)
+        way, length, nodes = ns.Route.Way(search, from[1], from[2], from[3], from[4], walked == search.grid and layer or nil,
+            from[5])
         if not way then ns.Trace("no way from the player", goal.id, from[1], from[2], from[3], from[4]) end
     else
         for _, p in ipairs(ns.Entrances.Of(goal.id)) do
@@ -63,18 +90,45 @@ local function Walk()
         return "again"
     end
     if way and not search.blocked then locked = ns.Doors.OnWay(goal.id, search.grid, nodes) end
+    if way and #way > 0 then ToGoal() end
+end
+
+local Rewalk
+
+-- the way just walked is shown, or (it grew at once while the spot barely moved) the one shown before stays and the
+-- way is looked at again a moment later
+local function Show(was, wasLength, wasLocked)
+    if was and way and wasLength and length then
+        local moved = shownFrom and from and math.sqrt((from[2] - shownFrom[2]) ^ 2 + (from[3] - shownFrom[3]) ^ 2)
+            / PxPerYard(goal.id)
+        if not hold:Take(GetTime(), moved, wasLength, length) then
+            way, length, locked = was, wasLength, wasLocked
+            if not waiting then
+                waiting = true
+                C_Timer.After(ns.WayHold.HOLD, function()
+                    waiting = false
+                    if search and search.done then Rewalk() end
+                end)
+            end
+            return false
+        end
+    end
+    shownFrom = from
+    return true
 end
 
 -- the way again from the last fix (a search through the shut doors first when none goes round them)
-local function Rewalk()
+function Rewalk()
+    local was, wasLength, wasLocked = way, length, locked
     if Walk() == "again" then return driver:Show() end
-    Changed()
+    if Show(was, wasLength, wasLocked) then Changed() end
 end
 
 driver:SetScript("OnUpdate", function(self)
     if not search or search:Run(SLICE) then
         if Walk() == "again" then return end
         self:Hide()
+        shownFrom = from
         Changed()
     end
 end)
@@ -84,15 +138,15 @@ local function Straight()
     way, length, locked = nil, nil, nil
     if not (goal and from) then return end
     way = { { from[1], from[2], from[3] }, { goal.level, goal.x, goal.y } }
-    local a = ns.maps[goal.id].w2p
-    local px = a and math.max(math.abs(a[1]), math.abs(a[2])) or 1  -- map pixels a yard
-    length = math.sqrt((goal.x - from[2]) ^ 2 + (goal.y - from[3]) ^ 2) / px
+    length = math.sqrt((goal.x - from[2]) ^ 2 + (goal.y - from[3]) ^ 2) / PxPerYard(goal.id)
 end
 
 function Nav.Set(id, level, x, y, npc, z)
     if not ns.maps[id] then return end
     ns.Trace("goal", id, level, x, y, npc, z)
     goal = { id = id, level = level, x = x, y = y, npc = npc, z = z, shut = Shut(id) }
+    hold:Reset()
+    shownFrom = nil
     if here and here.id == id then from = { here.level, here.x, here.y, here.wz } end
     local grid = ns.Route.Grid(id)
     if not grid then
@@ -208,7 +262,7 @@ ns.Tracker.On(function(s, id)
     if not goal or goal.id ~= id then return end
     if level == goal.level and (s.x - goal.x) ^ 2 + (s.y - goal.y) ^ 2 <= REACH * REACH then return Nav.Clear() end
     if from and from[1] == level and math.abs(from[2] - s.x) + math.abs(from[3] - s.y) < REWALK then return end
-    from = { level, s.x, s.y, s.wz }
+    from = { level, s.x, s.y, s.wz, s.fixZ }
     if goal.straight then
         Straight()
         return Changed()

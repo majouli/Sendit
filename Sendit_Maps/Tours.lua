@@ -1,13 +1,13 @@
 --[[
   Tours: ready-made runs through an instance - per wing the order of its bosses that walks least from the entrance
   (BossOrder.Walks: the walked yards between the entrance and every boss and between the bosses), keeping
-  TourRules (a boss after the ones it needs dead, the wing's last boss last, summoned ones out):
+  TourRules (a boss after the ones it needs dead, the wing's last boss last, summoned ones out) and leaving out the
+  bosses BossTally counts as optional (event, quest, rare or summoned ones):
     "all"  every boss a way reaches, ending at the wing's last boss (anywhere when it has none); the bosses no way
            from the entrance reaches (a gap in the walk data: a ladder, a lift) after the others, before the last boss,
            nearest first by the straight line - in tour.lost, they have no leg;
     "end"  to the wing's last boss with what it needs and only the bosses close to the way there (a detour of at most
            DETOUR of the entrance's way to it); left out when the wing has no last boss or it is the same run as "all";
-    "sendit" the Sendit Route (GuideRoutes): the order groups run the wing in, first of the wing's runs;
     "own:<name>" a run the player saved (OwnTours), after the instance's own runs, with its name.
   Up to EXACT bosses the order is the best there is (every subset tried, Held-Karp); more get a nearest-neighbour
   start improved by reversing stretches (2-opt) until nothing gains.
@@ -156,7 +156,7 @@ local function Nearest(w, from, list)
     return out
 end
 
--- a run in a given order (the wing's Sendit Route, a run the player saved): the bosses this instance has; one no way
+-- a run in a given order (a run the player saved): the bosses this instance has; one no way
 -- from the entrance reaches keeps its place without a leg (in lost) | nil (none of its bosses here)
 local function Ordered(w, key, wing, order, name)
     local at = {}
@@ -176,18 +176,18 @@ local function Ordered(w, key, wing, order, name)
             end
         end
     end
-    if #stops == 0 then return nil end
+    if #stops == 0 and not name then return nil end  -- the player's own may be empty (a new route)
     return { key = key, name = name, wing = wing ~= 0 and wing or nil, stops = stops, yards = yards, door = door, lost = lost }
 end
 
-local function Build(w)
+local function Build(w, id)
     local rules = ns.TourRules or {}
     local wings, keys, index, lost = {}, {}, {}, {}
     for i, b in ipairs(w.bosses) do
         local key = b.wing or 0
         if not wings[key] then wings[key], lost[key] = {}, {}; keys[#keys + 1] = key end
         local rule = rules[b.npc] or {}
-        if rule.skip then  -- summoned or event: no run counts it
+        if rule.skip or ns.BossTally.Optional(id, b.npc) then  -- summoned, event or optional: no run counts it
         elseif w.entry[i] then table.insert(wings[key], i); index[b.npc] = i
         else table.insert(lost[key], i) end
     end
@@ -212,7 +212,6 @@ local function Build(w)
             door = order[1] and w.door and w.door[order[1]] or nil, lost = missing }
     end
     for _, wing in ipairs(keys) do
-        local first = #tours + 1  -- the wing's Sendit Route goes before its others
         local list, last = wings[wing], nil
         for _, i in ipairs(list) do if (rules[w.bosses[i].npc] or {}).final then last = i end end
         local order, yards = Solve(w.entry, w.pair, pre, list, last)
@@ -237,9 +236,6 @@ local function Build(w)
             local o2, y2 = Solve(w.entry, w.pair, pre, near, last)
             if o2 and not (order and Same(o2, order)) then Add("end", wing, o2, y2) end
         end
-        local guide = ns.GuideRoutes and ns.GuideRoutes[wing]
-        local t = guide and Ordered(w, "sendit", wing, guide.stops)
-        if t then table.insert(tours, first, t) end
     end
     return tours
 end
@@ -261,7 +257,7 @@ function Tours.Of(id)
     local c = cache[id]
     local own = ns.OwnTours.Version()
     if not (c and c.walks == w and c.own == own) then
-        local built = c and c.walks == w and c.built or Build(w)
+        local built = c and c.walks == w and c.built or Build(w, id)
         c = { walks = w, own = own, built = built, tours = All(id, w, built) }
         cache[id] = c
         if Sendit.Debug.On() then

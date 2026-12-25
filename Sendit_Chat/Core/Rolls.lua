@@ -192,7 +192,7 @@ local function Names(list)
         local s = p.name .. (p.value and (" " .. p.value) or "") .. (p.kind and (" " .. KindName(p.kind)) or "")
         parts[#parts + 1] = (p.winner and "|cffffffff" or MUTED) .. s .. "|r"
     end
-    return table.concat(parts, MUTED .. " · |r")
+    return table.concat(parts, MUTED .. ", |r")
 end
 
 local function WinnerRoll(info, e)
@@ -252,7 +252,7 @@ function Rolls.OnEvent(_, text)
         elseif e.mine and e.mine ~= "pass" then
             local value = WinnerRoll(info, e)
             local note = L.LOST_TO:format(Rolls.First(info.who))
-            if value and e.myValue then note = note .. "  ·  " .. value .. " : " .. e.myValue end
+            if value and e.myValue then note = note .. ", " .. value .. " : " .. e.myValue end
             Card(info.link, { state = "lost", winner = info.who, note = note })
         else
             ns.Duels.Final(info.link, info.who)

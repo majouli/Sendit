@@ -8,7 +8,8 @@
     changes = { { slot, entry, pct } } (what each changed slot adds, Optimize/Share.lua), runs (model runs), pending }
     pool = { { link, price (copper; 0/nil = owned), count (auction: offers of that variant; owned: one entry
     per item; nil = 1) } }; opts = { budget (copper; nil = unlimited),
-    perSlot (candidates per slot, default 4), perPair (per list in paired moves, default 4) }
+    perSlot (candidates per slot, default 4), perPair (per list in paired moves, default 4), pause (called between
+    the pool's items: a caller in a coroutine may yield there; never inside a pcall) }
   Search: coordinate ascent from the worn set; rings, trinkets and both hands move as pairs (a two-hander
   against main hand + off hand). A unique item (Stats: item.unique) is never worn twice, any other item
   twice only with count >= 2, at twice its price. A budget: the price is weighed in (gain - lambda * cost, lambda bisected
@@ -79,8 +80,11 @@ local function Groups(kinds, perPair)
 end
 
 -- best set reachable by changing one group at a time: value - lambda * cost, the cost within cap
-local function Ascent(ev, groups, set, lambda, cap)
+local function Nothing() end
+
+local function Ascent(ev, groups, set, lambda, cap, pause)
     local eps = 1e-9 * math.max(1, math.abs(ev.base))
+    local Pause = pause or Nothing
     local function Score(s)
         local cost = Set.Cost(s)
         if cap and cost > cap then return nil end
@@ -91,6 +95,7 @@ local function Ascent(ev, groups, set, lambda, cap)
         for _, moves in ipairs(groups) do
             local best, bestScore = nil, now
             for _, move in ipairs(moves) do
+                Pause()
                 if not Set.Same(set, move) then
                     local s = Set.With(set, move)
                     local v = Score(s)
@@ -104,7 +109,7 @@ local function Ascent(ev, groups, set, lambda, cap)
     return set
 end
 
-local function Budget(ev, groups, free, budget)
+local function Budget(ev, groups, free, budget, pause)
     local cheapest
     for _, c in pairs(free) do
         if c.price > 0 and (not cheapest or c.price < cheapest) then cheapest = c.price end
@@ -114,7 +119,7 @@ local function Budget(ev, groups, free, budget)
     local best
     for i = 0, BISECTIONS do
         local lambda = i == 0 and hi or (lo + hi) / 2
-        local s = Ascent(ev, groups, best or ev.worn, lambda)
+        local s = Ascent(ev, groups, best or ev.worn, lambda, nil, pause)
         if Set.Cost(s) <= budget then
             hi = lambda
             if not best or Set.Value(ev, s) > Set.Value(ev, best) then best = s end
@@ -122,7 +127,7 @@ local function Budget(ev, groups, free, budget)
             lo = lambda
         end
     end
-    return Ascent(ev, groups, best or ev.worn, 0, budget)
+    return Ascent(ev, groups, best or ev.worn, 0, budget, pause)
 end
 
 function Optimize.Best(pool, opts)
@@ -132,8 +137,8 @@ function Optimize.Best(pool, opts)
     local ev = Set.New(ctx)
     local kinds, pending = Pool.Build(ev, pool or {}, opts)
     local groups = Groups(kinds, opts.perPair or 4)
-    local set = Ascent(ev, groups, ev.worn, 0)
-    if opts.budget and Set.Cost(set) > opts.budget then set = Budget(ev, groups, set, opts.budget) end
+    local set = Ascent(ev, groups, ev.worn, 0, nil, opts.pause)
+    if opts.budget and Set.Cost(set) > opts.budget then set = Budget(ev, groups, set, opts.budget, opts.pause) end
     local value = Set.Value(ev, set)
     local out = { status = "ok", set = {}, buys = {}, cost = Set.Cost(set), abs = value - ev.base,
                   pct = ev.base > 1e-6 and (value / ev.base - 1) * 100 or nil, unit = ctx.spec.primary.key,

@@ -1,8 +1,9 @@
 --[[
   Eligibility: whether this character may still take a quest it has neither done nor in its log - one answer
   for every view (Style.Show, Advice, Guide, chains).
-  E.Implied(id) -> bool: a named prerequisite (preQuest lists) of its next step, which is done or in the log -
-    the client lacks its flag, the game had it done.
+  E.Implied(id) -> bool: a named prerequisite (preQuest lists) of its next step, which is done, in the log or
+    implied itself (a turned-in goal closes the whole way behind it) - the client lacks its flag, the game had it
+    done.
   E.Gone(id) -> reason | nil: the way past it is closed for good -
     "next" its next step (nextQuestInChain) is done or in the log; "breadcrumb" the quest it leads to is;
     "exclusive" an alternative is; "parent" the quest it helps (parentQuest) is done; "maxLevel" above its level.
@@ -36,11 +37,19 @@ local function Named(list, id)
     return false
 end
 
+local DEPTH = 64  -- steps followed forward at most (a cycle in the links ends there)
 function E.Implied(id)
-    local q = ns.quests[id]
-    local nq = q and q.nextQuestInChain and ns.quests[q.nextQuestInChain]
-    return nq ~= nil and not Taken(id) and Taken(q.nextQuestInChain)
-        and (Named(nq.preQuestSingle, id) or Named(nq.preQuestGroup, id))
+    local current = id
+    if Taken(current) then return false end
+    for _ = 1, DEPTH do
+        local q = ns.quests[current]
+        local after = q and q.nextQuestInChain
+        local nq = after and ns.quests[after]
+        if not (nq and (Named(nq.preQuestSingle, current) or Named(nq.preQuestGroup, current))) then return false end
+        if Taken(after) then return true end
+        current = after
+    end
+    return false
 end
 
 function E.Gone(id)

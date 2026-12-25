@@ -1,8 +1,9 @@
 --[[
   Service "dungeons": where an item drops, for other modules (the wardrobe's sources).
   Drops(itemID) -> { { id, boss = index, chance, dungeon = name, bossName, raid, min, max }, ... }
-                   biggest chance first; nil when no boss drops it
-  Open(id, bossIndex)   the browser at that dungeon, scrolled to the boss
+                   biggest chance first; nil when no boss drops it (Sources: recorded drops included)
+  Open(id, bossIndex) | Open(target)   the browser at that dungeon, scrolled to the boss; a Router target
+                   ({ dungeon, page, boss, item }: an item alone opens its likeliest source, its icon focused)
   Boss(npcID) -> { id, boss = index, enc (encounter ID, 0: none), with (the encounter it is fought in | nil), name,
     display, rare, dungeon = its dungeon's (wing's) name, loot = { { itemID, chance % }, ... } } | nil  (the map's
     boss pins and their loot panel)
@@ -19,33 +20,17 @@
 ]]
 local _, ns = ...
 local DB = ns.Database
-local index
-
-local function Index()
-    if index then return index end
-    index = {}
-    for _, d in ipairs(DB.All()) do
-        for b, boss in ipairs(d.bosses) do
-            for i = 1, #boss.loot, 2 do
-                local item = boss.loot[i]
-                index[item] = index[item] or {}
-                table.insert(index[item], { d = d, boss = b, chance = boss.loot[i + 1] })
-            end
-        end
-    end
-    return index
-end
 
 local function Drops(itemID)
-    local list = Index()[itemID]
-    if not list then return nil end
     local out = {}
-    for _, e in ipairs(list) do
-        out[#out + 1] = { id = e.d.id, boss = e.boss, chance = e.chance, dungeon = DB.Name(e.d),
-            bossName = DB.BossName(e.d.bosses[e.boss]), raid = e.d.raid, min = e.d.min, max = e.d.max }
+    for _, s in ipairs(ns.Sources.Of(itemID) or {}) do
+        local d = s.dungeon
+        if s.index then
+            out[#out + 1] = { id = d.id, boss = s.index, chance = s.chance, dungeon = DB.Name(d),
+                bossName = DB.BossName(s.boss), raid = d.raid, min = d.min, max = d.max }
+        end
     end
-    table.sort(out, function(a, b) return a.chance > b.chance end)
-    return out
+    return #out > 0 and out or nil
 end
 
 local byNpc
@@ -160,7 +145,9 @@ Sendit.Provide("dungeons", {
     Boss = Boss,
     Map = Map,
     BossByName = BossByName,
-    Open = function(id, bossIndex) ns.Window:OpenAt(id, bossIndex) end,
+    Open = function(id, bossIndex)
+        ns.Router.Open(type(id) == "table" and id or { dungeon = id, boss = bossIndex })
+    end,
     BossInfo = ns.BossFacts.Info,
     Appear = ns.BossFacts.Appear,
     Tip = ns.BossFacts.Tip,

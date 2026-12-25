@@ -1,8 +1,10 @@
 --[[
-  Toolbar: the browser's header - emblem, name, search, the Filter (list filter + armour types) and Boost chips, the set filter (SetButton), close. Boost opens
-  the suite's boost dialog (Sendit.BoostDialog: threshold, preview levels, armour types, slots).
+  Toolbar: the browser's header - emblem, name, search, the Filter (which dungeons the list holds; "For me" orders them
+  by what a run gives this character, ForMe, and starts the boost when it is off) and Boost chips, the
+  set filter (SetButton; starting the boost turns it off), close. Boost opens the suite's boost dialog (Sendit.BoostDialog: threshold, preview levels,
+  armour types, slots).
   Toolbar.Create(frame, on)   on = { search(text), refilter(), restart(), picked() -> the dungeon on screen }
-  Toolbar.Update(frame);  Toolbar.Filter() -> the list filter key
+  Toolbar.Update(frame);  Toolbar.Filter() -> the list filter key (ListModel.Filter);  Toolbar.FilterLabel() -> the chip's text
 ]]
 local _, ns = ...
 local L, S = ns.L, ns.Style
@@ -12,49 +14,24 @@ ns.Toolbar = Toolbar
 local AHEAD = { { 0, "0" }, { 3, "+3" }, { 5, "+5" }, { 10, "+10" },  -- levels above yours; 60 = every level
     { 60, function() return L.aheadAll end } }
 
-local KEYS = { all = true, fits = true, dungeons = true, raids = true }
-function Toolbar.Filter()
-    local key = ns.module.db and ns.module.db.filter
-    return KEYS[key] and key or "all"
-end
+function Toolbar.Filter() return ns.ListModel.Filter() end
 
--- the list filters, then the armour types (toggles, the boost's own: they narrow the set filter too)
+-- the list filters only: armour types belong to the boost (its dialog)
 local function FilterOptions()
-    local out = { { "all", L.filterAll }, { "fits", L.filterFits }, { "dungeons", L.filterDungeons },
-        { "raids", L.filterRaids } }
-    for _, sub in ipairs(Sendit.GearSlots.ARMOR) do out[#out + 1] = { sub, Sendit.GearSlots.ArmorLabel(sub) } end
-    return out
+    return { { "all", L.filterAll }, { "fits", L.filterFits }, { "dungeons", L.filterDungeons },
+        { "raids", L.filterRaids }, { "forme", L.filterForMe } }
 end
 
-local function FilterLabel()
-    local label = L.filterAll
-    for _, o in ipairs(FilterOptions()) do if o[1] == Toolbar.Filter() then label = o[2] end end
-    local on = {}
-    for _, sub in ipairs(Sendit.GearSlots.ARMOR) do
-        if ns.Boost.Armor(sub) then on[#on + 1] = Sendit.GearSlots.ArmorLabel(sub) end
-    end
-    if #on < #Sendit.GearSlots.ARMOR then label = label .. ", " .. table.concat(on, ", ") end
-    return label
-end
-
-local function Picked(key)
-    if type(key) == "number" then return ns.Boost.Armor(key) end
-    return key == Toolbar.Filter()
-end
-
-local function Armoured()
-    for _, sub in ipairs(Sendit.GearSlots.ARMOR) do if not ns.Boost.Armor(sub) then return true end end
-    return false
+function Toolbar.FilterLabel()
+    for _, o in ipairs(FilterOptions()) do if o[1] == Toolbar.Filter() then return o[2] end end
+    return L.filterAll
 end
 
 local function Tip(chip, title, text)
-    chip:SetScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
-        GameTooltip:SetText(title, 1, 0.82, 0)
-        GameTooltip:AddLine(text(), 1, 1, 1, true)
-        GameTooltip:Show()
-    end)
-    chip:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    chip.tip = function(tip)
+        tip:SetText(title, T.Color("text"))
+        tip:AddLine(text(), T.Color("textDim"))
+    end
 end
 
 local cfg
@@ -64,6 +41,7 @@ local function BoostDialog(anchor, on)
         ahead = AHEAD,
         onChange = function() on.refilter() end,
         onStart = function()
+            ns.Sets.Pick(nil)  -- the boost rates everything: the set filter goes off
             ns.Boost.Start(on.picked and on.picked())
             on.restart()
         end,
@@ -76,10 +54,9 @@ end
 
 function Toolbar.Create(frame, on)
     local emblem = frame:CreateTexture(nil, "ARTWORK")
-    emblem:SetTexture("Interface\\Icons\\INV_Misc_Head_Dragon_01")
+    emblem:SetTexture("Interface\\AddOns\\Sendit_Dungeons\\Media\\Icon")
     emblem:SetSize(26, 26)
     emblem:SetPoint("TOPLEFT", S.space.pad, -13)
-    emblem:SetTexCoord(0.08, 0.92, 0.08, 0.92)
     local title = T.Text(frame, S.font.window, "accent")
     title:SetPoint("LEFT", emblem, "RIGHT", 10, 0)
     title:SetText("Sendit Dungeons")
@@ -90,14 +67,17 @@ function Toolbar.Create(frame, on)
     frame.search:SetHeight(26)
     T.SetFont(frame.search, 12)
     frame.filter = W.Chip(frame, function(self)
-        W.ShowMenu(self, FilterOptions(), Picked, function(key)
-            if type(key) == "number" then
-                ns.Boost.SetArmor(key, not ns.Boost.Armor(key))
-            elseif ns.module.db then
-                ns.module.db.filter = key
+        W.ShowMenu(self, FilterOptions(), Toolbar.Filter(), function(key)
+            ns.State.Set("filter", key)
+            if key == "forme" and not ns.Boost.Active() and ns.Boost.Start(on.picked and on.picked()) then
+                on.restart()
+            else
+                on.refilter()
             end
-            on.refilter()
         end)
+    end)
+    Tip(frame.filter, L.filterTitle, function()
+        return Toolbar.Filter() == "forme" and (L.filterTip .. "\n\n" .. L.forMeHelp) or L.filterTip
     end)
     frame.sets = ns.SetButton.Create(frame, on.refilter)
     frame.boost = W.Chip(frame, function(self) BoostDialog(self, on) end)
@@ -117,7 +97,7 @@ function Toolbar.Create(frame, on)
 end
 
 function Toolbar.Update(frame)
-    frame.filter:SetLabel(FilterLabel(), Toolbar.Filter() ~= "all" or Armoured())
+    frame.filter:SetLabel(Toolbar.FilterLabel(), Toolbar.Filter() ~= "all")
     frame.sets:Update()
     local boosting = ns.Boost.Active()
     local label = boosting and L.boostOn:format(S.Threshold()) or L.boost

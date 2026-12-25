@@ -1,8 +1,9 @@
 --[[
   Window: the upgrade scan - filters in a sidebar (Auction/Sidebar.lua), the upgrades per slot on the
   right with their sort order, and in the header a data light (age of the auction data and where it came
-  from) and "Scan again" (only at the auction house). The data is loaded and rated in the background
-  (Auction/Live.lua, Auction/Rank.lua); a filter change only filters, so the list follows at once.
+  from) and "Scan again" (only at the auction house). The data is loaded and rated only while the window is
+  shown (Auction/Live.lua, Auction/Rank.lua; closed, nothing runs and nothing is kept): the upgrades come in step
+  by step, a narrower filter shows at once, a wider one rates what it adds.
   The list head switches the view: the upgrades per slot, or the best whole set under a budget
   (Auction/Best.lua; the budget chips take the sort's place).
   Opened from its button in the core's auction dock (closes with the auction house) or from the
@@ -64,13 +65,13 @@ local function Status()
     local fraction
     if running then
         local pct = math.floor(100 * rated / math.max(1, total))
-        text, fraction = text .. "  ·  " .. AL.ratingBg:format(pct), rated / math.max(1, total)
+        text, fraction = text .. ", " .. AL.rating:format(pct), rated / math.max(1, total)
         local eta = Rank.Stats().eta
-        if eta and eta >= 60 then text = text .. "  ·  " .. AL.ratingLeft:format(math.ceil(eta / 60)) end
+        if eta and eta >= 60 then text = text .. ", " .. AL.ratingLeft:format(math.ceil(eta / 60)) end
     elseif missing > 0 then
-        text = text .. "  ·  " .. AL.missing:format(missing)
+        text = text .. ", " .. AL.missing:format(missing)
     end
-    if throttled then text = throttled .. "  ·  " .. text end
+    if throttled then text = throttled .. ", " .. text end
     return text, fraction
 end
 
@@ -207,7 +208,7 @@ end
 
 local lastSpec  -- the spec last read: a context still loading keeps it (no flicker, the button stays)
 
--- status, data light, scan button and list: what the background work changes
+-- status, data light, scan button and list: what the rating and the scan change
 local function Repaint()
     if not frame or not frame:IsShown() then return end
     local ok, ctx, reason = pcall(ns.Compare.Context)
@@ -432,11 +433,16 @@ local function Create()
         Layout()
         Window.Refresh()
     end)
-    frame:HookScript("OnShow", function()  -- a hook: the auction dock hooks OnShow too
-        Rank.SetFast(true)
+    -- hooks: the auction dock hooks OnShow too; hidden by another dock window counts as closed
+    frame:HookScript("OnShow", function()
+        Live.Show()
         Window.Refresh()
     end)
-    frame:HookScript("OnHide", function() Rank.SetFast(false) end)
+    frame:HookScript("OnHide", function()
+        Live.Hide()
+        Buy.Release()
+        Best.Release()
+    end)
 end
 
 function Window.Open()
@@ -454,7 +460,6 @@ function Window.Open()
     end
     frame:Show()
     frame:Raise()
-    if not Live.Source() and not Live.Scanning() then Live.Load() end
 end
 
 function Window.Hide()
@@ -469,16 +474,17 @@ function Window.Shown() return frame ~= nil and frame:IsShown() end
 
 Buy.OnChange(Soon)
 Rank.OnChange(Soon)
+Best.OnChange(Soon)
 Live.OnChange(Soon)
--- /gc ah stats: what the background rating is doing (diagnostic output, English)
+-- /gc ah stats: what the rating of the shown view is doing (diagnostic output, English)
 local function PrintStats()
     local s, src = Rank.Stats(), Live.Source()
     ns.Print(("upgrade scan: %d of %d done (%.0f%%), %d not loaded, %d queued, "
-        .. "%d kept from the last session; %.1f items/s for %.0f s%s")
+        .. "%d taken from kept ratings; %.1f items/s for %.0f s%s")
         :format(s.rated, s.total, 100 * s.rated / math.max(1, s.total), s.missing, s.queued, s.kept,
             s.perSecond, s.seconds, s.eta and (", about %.0f min left"):format(s.eta / 60) or ""))
-    ns.Print(("item loads asked: %d, held back by the %d/s limit: %d; upgrades shown: %d; data: %s from %s")
-        :format(s.loads, s.limit, s.throttled, Rank.Count(), src and (src.web and "web" or "scan") or "none",
+    ns.Print(("item loads asked: %d (shared limit %d/s); upgrades shown: %d; data: %s from %s")
+        :format(s.loads, s.limit, Rank.Count(), src and (src.web and "web" or "scan") or "none",
             src and src.at and date("%H:%M", src.at) or "-"))
 end
 

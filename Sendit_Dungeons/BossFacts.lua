@@ -5,6 +5,10 @@
   BossFacts.Info(npc) -> { min, max, rank, kind, spells } | nil
   BossFacts.Appear(npc[, opts]) -> { text, badge = "key" | "rare" } | nil   opts.rare: a rare spawn; opts.scripted: only
     a script brings it in (the map knows) - "an event brings it in" when nothing better is written
+  BossFacts.AppearIn(d, boss) -> Appear for a boss of dungeon d: its rare flag, scripted from Sendit Maps ("maps" service
+    Scripted: only a script or a drawn floor brings it in)
+  BossFacts.FoughtWith(d, boss) -> "Fought together with X ..." | nil   a boss without an encounter of its own
+    (Database.FoughtWith)
   BossFacts.Tip(npc) -> text | nil
   BossFacts.Hints(spellID) -> { text, ... } | nil   what to know about an ability at a glance (Data/SpellHints.lua:
     interruptible, dispel kind, fear, control, stun, silence, summons, area)
@@ -81,6 +85,21 @@ function BossFacts.Appear(npc, opts)
     if known then return { text = L["appear" .. known], badge = "key" } end
     if opts and opts.scripted then return { text = L.appearEvent, badge = "key" } end
     return nil
+end
+
+function BossFacts.AppearIn(d, boss)
+    local maps = Sendit.Service("maps")
+    local scripted = false
+    if maps and maps.Scripted and d and d.map ~= 0 and boss.npc and boss.npc ~= 0 then
+        local ok, yes = pcall(maps.Scripted, d.map, boss.npc)
+        scripted = ok and yes == true
+    end
+    return BossFacts.Appear(boss.npc, { rare = boss.rare, scripted = scripted })
+end
+
+function BossFacts.FoughtWith(d, boss)
+    local other = ns.Database.FoughtWith(d, boss)
+    return other and L.foughtWith:format(ns.Database.BossName(other)) or nil
 end
 
 function BossFacts.Tip(npc) return Text("tip_" .. tostring(npc)) end

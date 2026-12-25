@@ -20,14 +20,14 @@ function ns.Read(fn, ...)
     return a, b, c, d
 end
 
--- the given texts that are set (nil and "" skipped), joined by " · "
+-- the given texts that are set (nil and "" skipped), joined by ", "
 function ns.Join(...)
     local out = {}
     for i = 1, select("#", ...) do
         local v = select(i, ...)
         if v ~= nil and v ~= "" then out[#out + 1] = tostring(v) end
     end
-    return table.concat(out, "  ·  ")
+    return table.concat(out, ", ")
 end
 
 ns.module = Sendit:RegisterModule({

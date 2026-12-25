@@ -4,11 +4,17 @@
   (world), height, heading, age (s), speed, doubt (position standard deviation, yards) | nil).
   Position.New(id, map) -> pos;  pos:Read() -> state | nil (nothing known yet)
     state = { x, y (map pixels), wx, wy, wz (world), facing, outside (beyond the plan), room (group index), level,
-      walkLevel (the level of the floor walked on, when known: Footing; wz is then that floor's height) };
+      walkLevel (the level of the floor walked on, when known: Footing, inside an instance held as level is; wz is then that floor's height,
+      fixZ the located one) };
     without a room map (a raid with drawn art only) just the world position and facing
   Facing: the client's (GetPlayerFacing); else the located heading turned back by the movement keys (ns.Motion);
   nil while no movement key is held (the arrow keeps its own and turns with the turn keys).
   Room and level come from Rooms (a filter over the rooms): steady in doorways, a doubtful fix changes neither.
+  Where Footing knows the floor walked on, its height is the one the rooms are told and its level the level where the
+  room is drawn on it (a room over several levels: the boxes alone pick by the located height, off by yards; a room
+  on other levels only, or none known: the room's, the walk data's levels are not every map's). A new level
+  shows once it held Steady's time (where two levels meet on a stair the walk crosses back and forth); walkLevel is
+  that level too, so the way starts on the level shown.
   A cave's room map (map.cave) has no room and takes its level from the floor Caves picked; the layer walked on
   (Footing, caves and instances) gives walkLevel and wz.
   The client's height of 0 means it keeps the height to itself (assumption): rooms are then told on the ground.
@@ -19,6 +25,7 @@ ns.Position = Position
 
 local CLIENT_DOUBT = 0.5  -- yards: the client's own position (exact but for rounding)
 local FIX_HEIGHT = 3      -- yards: a located height is this much less sure than the ground position (anchors lie nearly in one plane)
+local WALKED_DOUBT = 1    -- yards: the height of the floor walked on (Footing; a layer's height is its cell's mean)
 
 local Plain = Sendit.Safe.IsNumber
 
@@ -50,9 +57,17 @@ end
 local Pos = {}
 Pos.__index = Pos
 
+-- the walked level is one the room is drawn on (no room known: the walk alone names no level)
+local function OnLevel(index, room, level)
+    local g = room and index.rooms[room]
+    for _, l in ipairs(g and g.levels or {}) do if l == level then return true end end
+    return false
+end
+
 function Position.New(id, map)
     local index = ns.Rooms.Index(map)
-    return setmetatable({ id = id, index = index, filter = index and ns.Rooms.Filter(index), cave = map and map.cave }, Pos)
+    return setmetatable({ id = id, index = index, filter = index and ns.Rooms.Filter(index), cave = map and map.cave,
+        steady = ns.Steady.New() }, Pos)
 end
 
 function Pos:Read()
@@ -75,6 +90,8 @@ function Pos:Read()
     end
     local height = wz
     if not located and wz == 0 then height = nil end
+    local walked, floor = ns.Footing.Get(self.id)
+    if walked then height, zDoubt = floor, WALKED_DOUBT end  -- the floor walked on: steadier than the located height
     local now = GetTime()
     local room, taken = self.filter:Step(state.x, state.y, height, doubt, zDoubt, self.at and now - self.at)
     if taken then
@@ -83,8 +100,11 @@ function Pos:Read()
         if room ~= self.room and ns.Debug then ns.Debug("room", tostring(room), "level", tostring(self.level)) end
         self.room = room
     end
-    state.room, state.level = self.room, self.level
-    local walked, floor = ns.Footing.Get(self.id)
-    if walked then state.walkLevel, state.wz = walked, floor end  -- the floor walked on: steadier than the located height
+    if walked then
+        state.wz, state.fixZ = floor, wz  -- fixZ: the located height (Route.Way checks the walked layer by it)
+        if OnLevel(index, self.room, walked) then self.level = walked end
+    end
+    state.room, state.level = self.room, self.level and self.steady:Take(self.level)
+    if walked then state.walkLevel = state.level end  -- the way starts on the level shown
     return state
 end

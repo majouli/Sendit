@@ -3,7 +3,7 @@
   bosses or its own drops; a boss by its name or one of its drops; an item by its name, type, subtype and slot in
   the client's language. Items the client has not loaded yet are asked for in turn (Sendit.ItemLoader, a slice a
   frame) while a search runs - the dungeon on screen first (Find.Prefer: its own queue); Find.OnItem(fn(itemID))
-  hears each that arrives and hits.
+  hears each that arrives and hits (Signals "found").
   Find.Set(query) (the same query keeps what was found);  Find.Active();  Find.Prefer(d);
   Find.Dungeon(d) / Boss(boss) / Item(itemID) -> bool (false without a search)
 ]]
@@ -16,7 +16,6 @@ local BUDGET_MS = 2  -- per frame for the items asked for
 local query, match
 local hits = {}      -- itemID -> bool for the query (items not loaded yet: absent)
 local texts = {}     -- itemID -> { name, type, subtype, slot } in the client's language
-local listeners = {}
 local front, back = Sendit.ItemLoader.New(), Sendit.ItemLoader.New()  -- the dungeon on screen, every other
 local preferred
 
@@ -38,7 +37,7 @@ local function Try(itemID)
     if hits[itemID] ~= nil then return true end  -- the other queue had it
     local hit = match(t[1], t[2], t[3], t[4]) == true
     hits[itemID] = hit
-    if hit then for _, fn in ipairs(listeners) do pcall(fn, itemID) end end
+    if hit then pcall(ns.Signals.Emit, "found", itemID) end
     return true
 end
 
@@ -118,4 +117,4 @@ function Find.Dungeon(d)
     return found or (drops and Find.Boss(drops)) or false
 end
 
-function Find.OnItem(fn) listeners[#listeners + 1] = fn end
+function Find.OnItem(fn) ns.Signals.On("found", fn) end

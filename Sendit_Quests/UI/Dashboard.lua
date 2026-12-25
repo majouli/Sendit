@@ -1,9 +1,9 @@
 --[[
   Dashboard: the journal's start page in the chain pane while no quest is picked - tabs (overview, advice,
-  reputation, regions, history; account: dashTab), each tab one page (DashHome, DashAdvice, DashFactions,
-  DashRegions, DashHistory) in one scroll area. Figures come from Tally (built in the background): until the
+  reputation, regions, history, nearby; account: dashTab), each tab one page (DashHome, DashAdvice, DashFactions,
+  DashRegions, DashHistory, DashNearby) in one scroll area. Figures come from Tally (built in the background): until the
   first pass is done a spinner with its progress stands in, a later pass shows a small one by the tabs.
-  Dashboard.Create(parent, actions) -> dash   actions = { faction(id), region(key), quest(id), menu(id), boost(),
+  Dashboard.Create(parent, actions) -> dash   actions = { faction(id), region(key), quest(id), menu(id),
                                                           refresh() }
   Dashboard.Render(dash, width, height)
   Page kit (a page: its own frame; page.content = itself, page.actions):
@@ -21,9 +21,9 @@ local Dashboard = {}
 ns.Dashboard = Dashboard
 local GAP, ROW, TOP = 10, 42, 44
 local GOLD = " |TInterface\\MoneyFrame\\UI-GoldIcon:14:14:2:0|t"
-local TABS = { "home", "advice", "reputation", "regions", "history" }
+local TABS = { "home", "advice", "reputation", "regions", "history", "nearby" }
 local LABELS = { home = "tabHome", advice = "tabAdvice", reputation = "tabRep", regions = "tabRegions",
-    history = "tabHistory" }
+    history = "tabHistory", nearby = "tabNearby" }
 
 local function Tab()
     local v = ns.module.db and ns.module.db.dashTab
@@ -117,6 +117,7 @@ local RENDER = {
     reputation = function(...) return ns.DashFactions.Render(...) end,
     regions = function(...) return ns.DashRegions.Render(...) end,
     history = function(...) return ns.DashHistory.Render(...) end,
+    nearby = function(...) return ns.DashNearby.Render(...) end,
 }
 
 local function Loading(dash)

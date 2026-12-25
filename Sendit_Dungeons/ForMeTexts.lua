@@ -1,0 +1,61 @@
+--[[
+  ForMeTexts: the "For me" list order's and the wishlist page's texts in five languages, merged into ns.L by Locale.lua.
+]]
+local _, ns = ...
+ns.forMeTexts = {
+    enUS = {
+        filterForMe = "For me", forMeHelp = "Sorts the dungeons by what a run gives this character: better gear, wished drops and quests.",
+        forMeHour = "+%s %% %s per hour", forMeRun = "+%s %% %s per run",
+        forMeQuestOne = "1 quest", forMeQuests = "%d quests", forMeNothing = "Nothing for you yet",
+        forMeCount = "%d dungeons give you something", forMeCountOne = "1 dungeon gives you something",
+        forMeEmpty = "No dungeon gives you anything yet: start the gear boost or wish for items.",
+        wishTab = "Wishlist (%d)", wishTitle = "Wishlist", wishSummary = "%d items, %d owned",
+        wishOwned = "owned", wishOwnedTip = "In your bags, bank or worn",
+        wishEmpty = "Nothing on your wishlist. Right click a drop to add it.", wishOther = "Other sources",
+        wishOpenItem = "Click: show it on its boss's page",
+    },
+    deDE = {
+        filterForMe = "Für mich", forMeHelp = "Sortiert die Dungeons danach, was ein Lauf diesem Charakter bringt: bessere Ausrüstung, Wunschteile und Quests.",
+        forMeHour = "+%s %% %s pro Stunde", forMeRun = "+%s %% %s pro Lauf",
+        forMeQuestOne = "1 Quest", forMeQuests = "%d Quests", forMeNothing = "Noch nichts für dich",
+        forMeCount = "%d Dungeons bringen dir etwas", forMeCountOne = "1 Dungeon bringt dir etwas",
+        forMeEmpty = "Noch bringt dir kein Dungeon etwas: starte den Gear-Boost oder wünsch dir Items.",
+        wishTab = "Wunschliste (%d)", wishTitle = "Wunschliste", wishSummary = "%d Items, %d im Besitz",
+        wishOwned = "im Besitz", wishOwnedTip = "In deinen Taschen, der Bank oder angelegt",
+        wishEmpty = "Deine Wunschliste ist leer. Rechtsklick auf einen Drop setzt ihn darauf.", wishOther = "Andere Quellen",
+        wishOpenItem = "Klick: auf der Seite seines Bosses zeigen",
+    },
+    frFR = {
+        filterForMe = "Pour moi", forMeHelp = "Trie les donjons selon ce qu'une partie rapporte à ce personnage : meilleur équipement, objets souhaités et quêtes.",
+        forMeHour = "+%s %% %s par heure", forMeRun = "+%s %% %s par partie",
+        forMeQuestOne = "1 quête", forMeQuests = "%d quêtes", forMeNothing = "Rien pour vous pour l'instant",
+        forMeCount = "%d donjons vous rapportent quelque chose", forMeCountOne = "1 donjon vous rapporte quelque chose",
+        forMeEmpty = "Aucun donjon ne vous rapporte encore rien : lancez le boost d'équipement ou souhaitez des objets.",
+        wishTab = "Souhaits (%d)", wishTitle = "Liste de souhaits", wishSummary = "%d objets, %d possédés",
+        wishOwned = "possédé", wishOwnedTip = "Dans vos sacs, votre banque ou porté",
+        wishEmpty = "Votre liste de souhaits est vide. Un clic droit sur un butin l'y ajoute.", wishOther = "Autres sources",
+        wishOpenItem = "Clic : l'afficher sur la page de son boss",
+    },
+    esES = {
+        filterForMe = "Para mí", forMeHelp = "Ordena las mazmorras según lo que una partida da a este personaje: mejor equipo, objetos deseados y misiones.",
+        forMeHour = "+%s %% %s por hora", forMeRun = "+%s %% %s por partida",
+        forMeQuestOne = "1 misión", forMeQuests = "%d misiones", forMeNothing = "Aún nada para ti",
+        forMeCount = "%d mazmorras te dan algo", forMeCountOne = "1 mazmorra te da algo",
+        forMeEmpty = "Ninguna mazmorra te da nada aún: inicia el impulso de equipo o desea objetos.",
+        wishTab = "Deseos (%d)", wishTitle = "Lista de deseos", wishSummary = "%d objetos, %d en posesión",
+        wishOwned = "en posesión", wishOwnedTip = "En tus bolsas, el banco o equipado",
+        wishEmpty = "Tu lista de deseos está vacía. Clic derecho en un botín para añadirlo.", wishOther = "Otras fuentes",
+        wishOpenItem = "Clic: mostrarlo en la página de su jefe",
+    },
+    ruRU = {
+        filterForMe = "Для меня", forMeHelp = "Сортирует подземелья по тому, что забег даёт этому персонажу: лучшее снаряжение, желанные предметы и задания.",
+        forMeHour = "+%s %% %s в час", forMeRun = "+%s %% %s за забег",
+        forMeQuestOne = "Заданий: 1", forMeQuests = "Заданий: %d", forMeNothing = "Пока ничего для вас",
+        forMeCount = "Подземелий с пользой для вас: %d", forMeCountOne = "Подземелий с пользой для вас: 1",
+        forMeEmpty = "Пока ни одно подземелье ничего вам не даёт: запустите улучшение снаряжения или отметьте желанные предметы.",
+        wishTab = "Желания (%d)", wishTitle = "Список желаний", wishSummary = "Предметов: %d, уже есть: %d",
+        wishOwned = "уже есть", wishOwnedTip = "В сумках, в банке или надето",
+        wishEmpty = "Список желаний пуст. Щелчок правой кнопкой по добыче добавляет её.", wishOther = "Другие источники",
+        wishOpenItem = "Щелчок: показать на странице босса",
+    },
+}

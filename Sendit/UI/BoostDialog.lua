@@ -90,7 +90,7 @@ local function Build()
     for i, sub in ipairs(Slots.ARMOR) do
         local check = W.Check(panel, function(self, on)
             cfg.boost.SetArmor(sub, on)
-            self:Set(on)
+            self:Set(cfg.boost.Armor(sub))  -- the last type on stays on
             Changed("armor")
         end)
         check.label = T.Text(panel, "small", "textDim")

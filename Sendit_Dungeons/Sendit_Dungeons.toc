@@ -1,17 +1,23 @@
 ## Interface: 16001
 ## Title: Sendit: Dungeons
 ## Notes: Dungeons, their bosses and what they drop - with the gear boost. Part of the Sendit suite.
-## Version: 1.18.0
+## Version: 1.19.0
 ## X-License: GPL-3.0
 ## X-Curse-Project-ID: 1836843
 ## IconTexture: Interface\AddOns\Sendit_Dungeons\Media\Icon
 ## Dependencies: Sendit
-## SavedVariables: SenditDungeonsSeen
+## SavedVariables: SenditDungeonsSeen, SenditDungeonsWish
 
 BossTexts.lua
 PageTexts.lua
+WishTexts.lua
+LookTexts.lua
+ForMeTexts.lua
 Locale.lua
 Init.lua
+Perf.lua
+Signals.lua
+State.lua
 DataLocale.lua
 Data\Dungeons.lua
 Data\Names.lua
@@ -27,31 +33,61 @@ Data\BossGuide_deDE.lua
 Data\BossGuide_frFR.lua
 Data\BossGuide_esES.lua
 Data\BossGuide_ruRU.lua
+Data\RunStats.lua
+RunStats.lua
 Database.lua
 BossFacts.lua
+Role.lua
 BossGuide.lua
 Access.lua
 Boost.lua
+BoostQuests.lua
 Sets.lua
 Recorder.lua
 Missing.lua
 Find.lua
+Sources.lua
+Wishlist.lua
+WishGroups.lua
+WishAlert.lua
+Tooltip.lua
+Current.lua
+Facts.lua
+ForMe.lua
+Router.lua
 UI\Style.lua
 UI\Art.lua
+UI\Section.lua
+UI\Views.lua
+UI\Focus.lua
 UI\LootIcon.lua
+UI\LootGrid.lua
+UI\ForMeLine.lua
 UI\DungeonRow.lua
 UI\Note.lua
 UI\AbilityRow.lua
 UI\BossBody.lua
+UI\BossHead.lua
+UI\RunBlock.lua
 UI\BossCard.lua
 UI\Story.lua
 UI\BossNav.lua
 UI\QuestBox.lua
 UI\AccessBox.lua
-UI\Stage.lua
+UI\BossTable.lua
+UI\QuestGains.lua
+UI\Overview.lua
+UI\DropsPage.lua
+UI\WishPage.lua
+UI\BossStrip.lua
 UI\Layout.lua
 UI\SetButton.lua
 UI\Toolbar.lua
+UI\ListModel.lua
+UI\ListPane.lua
+UI\DetailPane.lua
 UI\Window.lua
 UI\Page.lua
+UI\WishToast.lua
+UI\WishStar.lua
 Service.lua

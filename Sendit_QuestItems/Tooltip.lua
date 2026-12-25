@@ -13,7 +13,7 @@ function ns.Describe(tip, result)
     local cross = reason == "done"
     local title = cross and "×  " or reason == "extra" and "+  " or ""
     tip:AddLine(" ")
-    Add(tip, title .. "Sendit · " .. L[reason], cross and "danger" or "warning")
+    Add(tip, title .. "Sendit: " .. L[reason], cross and "danger" or "warning")
     if result.extra then
         Add(tip, L.counts:format(result.total, result.need, result.extra), "star")
     elseif result.total > 0 then

@@ -174,7 +174,7 @@ local function QuestMark(parent)
     local m = Round(parent, QUEST, "accent")
     m.disc = T.Circle(m, "bg", QUEST, "BORDER")  -- a dark disc: the sign stands out on any floor
     m.disc:SetPoint("CENTER")
-    m.icon = m:CreateTexture(nil, "ARTWORK")  -- the game's quest sign (QuestLook)
+    m.icon = m:CreateTexture(nil, "ARTWORK")  -- the game's quest sign (Sendit.QuestSign)
     m.icon:SetSize(QUEST, QUEST)
     m.icon:SetPoint("CENTER")
     m.goalIcon = m:CreateTexture(nil, "ARTWORK")  -- a followed quest's goal: the item's icon, a skull to kill

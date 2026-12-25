@@ -5,6 +5,8 @@
     kinds[kind] = { cand... } best first, then the worn ones; kind = slot number, "ring", "trinket",
     "two" (two-hander), "main" (main hand), "off" (off hand; one-handers too for dual wielders)
     pending = items not cached yet (skipped)
+  Pool.Undominated(list, need[, pause]) -> the not worn candidates of one kind no `need` copies of others dominate
+  opts.pause / pause: called between items (a caller running this in a coroutine may yield there)
   Pruning: unusable now (red lines, a level gate too); dominated (every stat and the weapon no better, price
   no lower) by as many wearable copies as the kind fills slots (a unique item counts once); a linear screen
   (each stat's worth measured once); then one exact run per survivor of the screen (its gain against the
@@ -56,25 +58,109 @@ local function AtLeast(a, b)  -- every stat of a >= b's; strict: somewhere more
 end
 
 local function HasUnrated(c) return #(c.item.unrated or {}) > 0 end
+local function Nothing() end
 
-local function Dominated(c, list, need)
+-- what AtLeast(o, c) needs at the least, cheap to test first: the same weapon speed, every stat c has above zero,
+-- a stat sum no lower, a price no higher. Items of one shape (weapon speed, stats above zero) are kept together,
+-- sorted by price and by stat sum: a look goes through the shorter of the two runs that can qualify.
+local function Shape(c)
+    local pos, sum = {}, 0
+    for k, v in pairs(c.item.stats) do
+        sum = sum + v
+        if v > 0 then pos[#pos + 1] = k end
+    end
+    table.sort(pos)
+    local w = c.item.weapon
+    local weapon = w and tostring(w.speed) or "-"
+    c.shape = { sum = sum, pos = pos, weapon = weapon, key = weapon .. "|" .. table.concat(pos, ",") }
+end
+
+local function Index(list, Pause)
+    local byKey, byWeapon = {}, {}
+    for _, c in ipairs(list) do
+        Pause()
+        Shape(c)
+        local s = c.shape
+        local g = byKey[s.key]
+        if not g then
+            g = { byPrice = {}, bySum = {}, has = {}, covers = {} }
+            for _, k in ipairs(s.pos) do g.has[k] = true end
+            byKey[s.key] = g
+            byWeapon[s.weapon] = byWeapon[s.weapon] or {}
+            table.insert(byWeapon[s.weapon], g)
+        end
+        table.insert(g.byPrice, c)
+        table.insert(g.bySum, c)
+    end
+    for _, g in pairs(byKey) do
+        table.sort(g.byPrice, function(a, b) return a.price < b.price end)
+        table.sort(g.bySum, function(a, b) return a.shape.sum > b.shape.sum end)
+    end
+    return byWeapon
+end
+
+local function Covers(g, s)
+    local yes = g.covers[s.key]
+    if yes == nil then
+        yes = true
+        for _, k in ipairs(s.pos) do if not g.has[k] then yes = false break end end
+        g.covers[s.key] = yes
+    end
+    return yes
+end
+
+-- how many of the sorted list come before the first that fails ok(x)
+local function Run(list, ok)
+    local lo, hi = 1, #list + 1
+    while lo < hi do
+        local mid = math.floor((lo + hi) / 2)
+        if ok(list[mid]) then lo = mid + 1 else hi = mid end
+    end
+    return lo - 1
+end
+
+-- dominated by as many copies as the kind fills slots; the answer depends only on which items qualify, not on
+-- the order they are looked at
+local function Dominated(c, index, need, Pause)
     if HasUnrated(c) then return false end
-    local count, uniques = 0, {}
-    for _, o in ipairs(list) do
-        if o ~= c and o.price <= c.price then
-            local ok, strict = AtLeast(o.item, c.item)
-            if ok and (strict or o.price < c.price or o.order < c.order) then
-                if not o.item.unique then
-                    count = count + o.count
-                elseif not uniques[o.itemID or o] then
-                    uniques[o.itemID or o] = true
-                    count = count + 1
+    local count, uniques, s = 0, {}, c.shape
+    local least = s.sum - 1e-6 * (1 + math.abs(s.sum))  -- sums of equal stats may differ in the last bit
+    local function Cheap(o) return o.price <= c.price end
+    local function Rich(o) return o.shape.sum >= least end
+    for _, g in ipairs(index[s.weapon] or {}) do
+        if Covers(g, s) then
+            local cheap, rich = Run(g.byPrice, Cheap), Run(g.bySum, Rich)
+            local list, n, other = g.byPrice, cheap, Rich
+            if rich < cheap then list, n, other = g.bySum, rich, Cheap end
+            for i = 1, n do
+                local o = list[i]
+                if i % 32 == 0 then Pause() end
+                if o ~= c and other(o) then
+                    local ok, strict = AtLeast(o.item, c.item)
+                    if ok and (strict or o.price < c.price or o.order < c.order) then
+                        if not o.item.unique then
+                            count = count + o.count
+                        elseif not uniques[o.itemID or o] then
+                            uniques[o.itemID or o] = true
+                            count = count + 1
+                        end
+                        if count >= need then return true end
+                    end
                 end
-                if count >= need then return true end
             end
         end
     end
     return false
+end
+
+function Pool.Undominated(list, need, pause)
+    local Pause = pause or Nothing
+    local keep, index = {}, Index(list, Pause)
+    for _, c in ipairs(list) do
+        if not c.entry.worn and not Dominated(c, index, need, Pause) then keep[#keep + 1] = c end
+        Pause()
+    end
+    return keep
 end
 
 -- each stat's worth per point at the worn set (one run per stat key), each hand's worth per weapon dps
@@ -128,13 +214,21 @@ local function Keep(ev, list, kind, proxy, opts)
     local function Rate(n)
         for i = 1, math.min(#list, n) do
             local c = list[i]
-            if not gain[c] then gain[c] = Single(ev, c, kind); rated[#rated + 1] = c end
+            if not gain[c] then
+                gain[c] = Single(ev, c, kind)
+                rated[#rated + 1] = c
+                if opts.pause then opts.pause() end
+            end
         end
     end
     table.sort(list, function(a, b) return score[a] > score[b] end)
     Rate(K + 2)
     for _, c in ipairs(list) do
-        if not gain[c] and HasUnrated(c) then gain[c] = Single(ev, c, kind); rated[#rated + 1] = c end
+        if not gain[c] and HasUnrated(c) then
+            gain[c] = Single(ev, c, kind)
+            rated[#rated + 1] = c
+            if opts.pause then opts.pause() end
+        end
     end
     if opts.budget then
         table.sort(list, function(a, b) return PerCopper(score[a], a) > PerCopper(score[b], b) end)
@@ -169,7 +263,9 @@ function Pool.Build(ev, pool, opts)
     for slot = 1, 18 do
         if ev.worn[slot] then Put(ev.worn[slot]) end
     end
+    local Pause = opts.pause or Nothing
     for i, entry in ipairs(pool) do
+        Pause()
         local item = ns.Stats.Read(entry.link)
         if not item then
             pending = pending + 1
@@ -182,11 +278,7 @@ function Pool.Build(ev, pool, opts)
         end
     end
     for kind, list in pairs(lists) do
-        local need, keep = PAIRED[kind] and 2 or 1, {}
-        for _, c in ipairs(list) do
-            if not c.entry.worn and not Dominated(c, list, need) then keep[#keep + 1] = c end
-        end
-        lists[kind] = keep
+        lists[kind] = Pool.Undominated(list, PAIRED[kind] and 2 or 1, opts.pause)
     end
     local proxy = Screen(ev, lists)
     local kinds = {}

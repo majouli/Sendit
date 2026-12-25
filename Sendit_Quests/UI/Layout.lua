@@ -1,18 +1,56 @@
 --[[
-  Layout: the journal's geometry from the window size - header (controls move to a toolbar line when
-  narrower than WIDE), list (35 %) and chain (65 %), resize grip.
-  Layout.Measure(width, height) -> m;  Layout.Apply(frame);  Layout.Enable(frame)
+  Layout: the journal's geometry from the window size - header (search and filter chips beside the title while
+  a search of MIN_SEARCH still fits there, else toolbar lines below it: the search, the chips beside it or wrapped
+  onto further lines), list (35 %) and chain (65 %), resize grip.
+  Layout.Measure(width, height[, frame]) -> m (without the frame: header line from WIDE on);  Layout.Apply(frame)
+  Layout.Enable(frame)
 ]]
 local _, ns = ...
 local S = ns.Style
 local Layout = {}
 ns.Layout = Layout
-local WIDE = 1040
+local WIDE = 1320  -- Measure without a frame
+local GAP, MIN_SEARCH = 8, 160
+local CHIPS = { "group", "status", "faction", "reward", "favorite", "boost" }
 
-function Layout.Measure(width, height)
+local function ChipWidth(f)
+    local sum = 0
+    for _, k in ipairs(CHIPS) do sum = sum + f[k]:GetWidth() + GAP end
+    return sum - GAP
+end
+
+local function Wide(f, w)
+    return w - 2 * S.space.pad - f.titleWidth - f.close:GetWidth() - 8 - ChipWidth(f) - GAP >= MIN_SEARCH
+end
+
+-- toolbar: the search, then the chips left to right, a chip that does not fit starts the next line
+-- -> { search = { x, line, width }, [chip] = { x, line } }, lines
+local function Flow(f, w)
+    local avail = w - 2 * S.space.pad
+    local out, line, x = {}, 0, 0
+    local beside = avail - ChipWidth(f) - GAP
+    if beside >= MIN_SEARCH then
+        out.search, x = { 0, 0, beside }, beside + GAP
+    else
+        out.search, line = { 0, 0, avail }, 1
+    end
+    for _, k in ipairs(CHIPS) do
+        local cw = f[k]:GetWidth()
+        if x > 0 and x + cw > avail then line, x = line + 1, 0 end
+        out[k] = { x, line }
+        x = x + cw + GAP
+    end
+    return out, line + 1
+end
+
+function Layout.Measure(width, height, f)
     local pad, size = S.space.pad, S.size
-    local toolbar = width < WIDE
-    local top = size.header + (toolbar and size.toolbar or 0)
+    local toolbar, lines = width < WIDE, 1
+    if f then
+        toolbar = not Wide(f, width)
+        lines = toolbar and select(2, Flow(f, width)) or 1
+    end
+    local top = size.header + (toolbar and lines * size.toolbar or 0)
     local inner = width - 2 * pad - S.space.gap
     local left = math.max(size.minLeft, math.floor(inner * 0.35))
     return { left = left, right = inner - left, x = pad + left + S.space.gap, top = top,
@@ -20,36 +58,27 @@ function Layout.Measure(width, height)
 end
 
 local function Controls(f, m, w)
-    local pad, gap = S.space.pad, 8
-    local chips = f.group:GetWidth() + gap + f.status:GetWidth() + gap + f.faction:GetWidth() + gap + f.boost:GetWidth()
+    local pad = S.space.pad
     f.search:ClearAllPoints()
-    f.group:ClearAllPoints()
-    f.status:ClearAllPoints()
-    f.faction:ClearAllPoints()
-    f.boost:ClearAllPoints()
+    for _, k in ipairs(CHIPS) do f[k]:ClearAllPoints() end
     if m.toolbar then
-        local y = -(S.size.header + 4)
-        f.search:SetWidth(math.max(140, w - 2 * pad - chips - gap))
-        f.search:SetPoint("TOPLEFT", pad, y)
-        f.group:SetPoint("LEFT", f.search, "RIGHT", gap, 0)
-    else
-        local room = w - pad - f.close:GetWidth() - 8 - chips - gap - f.titleWidth - 2 * pad
-        f.search:SetWidth(math.max(140, math.min(S.size.search, room)))
-        f.boost:SetPoint("RIGHT", f.close, "LEFT", -8, 0)
-        f.faction:SetPoint("RIGHT", f.boost, "LEFT", -gap, 0)
-        f.status:SetPoint("RIGHT", f.faction, "LEFT", -gap, 0)
-        f.group:SetPoint("RIGHT", f.status, "LEFT", -gap, 0)
-        f.search:SetPoint("RIGHT", f.group, "LEFT", -gap, 0)
+        local spots = Flow(f, w)
+        local function Y(line) return -(S.size.header + 4 + line * S.size.toolbar) end
+        f.search:SetWidth(spots.search[3])
+        f.search:SetPoint("TOPLEFT", pad, Y(0))
+        for _, k in ipairs(CHIPS) do f[k]:SetPoint("TOPLEFT", pad + spots[k][1], Y(spots[k][2])) end
         return
     end
-    f.status:SetPoint("LEFT", f.group, "RIGHT", gap, 0)
-    f.faction:SetPoint("LEFT", f.status, "RIGHT", gap, 0)
-    f.boost:SetPoint("LEFT", f.faction, "RIGHT", gap, 0)
+    local room = w - 2 * pad - f.titleWidth - f.close:GetWidth() - 8 - ChipWidth(f) - GAP
+    f.search:SetWidth(math.min(S.size.search, room))
+    f.boost:SetPoint("RIGHT", f.close, "LEFT", -8, 0)
+    for i = #CHIPS - 1, 1, -1 do f[CHIPS[i]]:SetPoint("RIGHT", f[CHIPS[i + 1]], "LEFT", -GAP, 0) end
+    f.search:SetPoint("RIGHT", f.group, "LEFT", -GAP, 0)
 end
 
 function Layout.Apply(f)
     local w, h = f:GetWidth(), f:GetHeight()
-    local m = Layout.Measure(w, h)
+    local m = Layout.Measure(w, h, f)
     f.metrics = m
     local pad = S.space.pad
     Controls(f, m, w)

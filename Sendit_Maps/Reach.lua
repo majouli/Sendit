@@ -1,7 +1,7 @@
 --[[
   Reach: the yards the player walks to each boss of the instance they are in - one search from the player's spot
-  (Route) a slice a frame, then each boss's way from it a few a frame; again once the player walked MOVED map
-  pixels. Only while someone wants it (Reach.Want).
+  (Route) a slice a frame, then each boss's walk from it (Route.WalkFrom) for BOSS_MS a frame; again once the player
+  walked MOVED map pixels. Only while someone wants it (Reach.Want).
   Reach.Want(name, on)  a user of the yards (the compact map's boss bar);  Reach.Of(id) -> { [npc] = yards } | nil
   (the last measure there; a boss no way reaches is missing);  Reach.OnChange(fn(id)) after a new measure
 ]]
@@ -10,7 +10,7 @@ local Reach = {}
 ns.Reach = Reach
 
 local SLICE = 4000     -- search steps a frame
-local WAYS = 3         -- boss ways a frame
+local BOSS_MS = 2      -- ms a frame for the bosses' yards once the search is done (at least one boss)
 local MOVED = 16       -- map pixels (eight yards) the player walks before a new measure
 
 local wanted, listeners = {}, {}
@@ -39,7 +39,9 @@ driver:SetScript("OnUpdate", function(self)
         j.search:Run(SLICE)
         return
     end
-    for _ = 1, WAYS do
+    local clock = _G.debugprofilestop
+    local began = clock and clock()
+    repeat
         local b = j.bosses[j.at]
         if not b then
             job = nil
@@ -49,10 +51,10 @@ driver:SetScript("OnUpdate", function(self)
             return
         end
         local level = (b.levels and b.levels[1]) or ns.Nav.LevelAt(j.id, b.x, b.y)
-        local _, yards = ns.Route.Way(j.search, level, b.x, b.y, b.z)
+        local yards = ns.Route.WalkFrom(j.search, level, b.x, b.y, b.z)
         if yards then j.yards[b.npc] = yards end
         j.at = j.at + 1
-    end
+    until began and clock() - began >= BOSS_MS
 end)
 
 function Reach.Want(name, on)

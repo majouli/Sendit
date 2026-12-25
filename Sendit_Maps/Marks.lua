@@ -16,7 +16,7 @@
   marks:Highlight({ bosses = { [npc] = true }, quests = { [quest] = true } } | nil): the run panel's search - the rest fade.
   A boss killed in this run (Kills) is greyed and crossed out; one not simply there (BossAppear: a quest, an event, a rare
   spawn) has a key or a star at its top and the way it comes in its tooltip.
-  - the quests: the game's quest sign on a dark disc, as the run panel's rows (QuestLook) - in a
+  - the quests: the game's quest sign on a dark disc, as the run panel's rows (Sendit.QuestSign) - in a
     cave (CaveQuests) on the floor whose ground holds it (every floor when unsure), in an instance (InstanceQuests)
     at its giver, its turn-in, or each place of a followed quest's objective not done (a boss's beside its pin): there
     the item's icon (a skull to kill) in a ring of the quest's colour; the tooltip has the log's objective line and
@@ -28,7 +28,8 @@
   quests at one spot one mark with their count, every name in its tooltip.
   Marks.Create(view) -> marks;  marks:Show(id, map, level, onLevel(target)) on the room map;
   marks:ShowArt(id, floor) on the client's drawn map (bosses only; of an instance of wings only the wings Blizzard
-    drew - set a pin of - there)
+    drew - set a pin of - there, and the bosses whose room the walk data names a floor); every mark read as the player standing there is (Art.FromRooms), a boss at its own
+    spot (where the way ends), not at Blizzard's pin
   marks:OnLevel(npc) -> the boss has a pin on the level / floor shown, or no spot on this map at all
   marks:Spotlight(npc | nil) that boss's pin in front, a gold glow breathing behind it and one hop (the run panel's
     boss row hovered); kept over a redraw, nil ends it
@@ -155,8 +156,8 @@ function Methods:PinFor(npc, i)
     return self:Pool("pins", P.Pin, i, 620)
 end
 
--- the drawn map: the entrance and the bosses (stairs are drawn on it) - a boss at Blizzard's hand-set spot on
--- this floor, else through the world (Art.Locate) unless Blizzard set it onto another floor
+-- the drawn map: the entrance and the bosses (stairs are drawn on it) - each boss on the floor its spot reads, at that
+-- spot (one Blizzard pinned whose spot reads no floor: on the pin's floor; a pin without a spot of ours at Blizzard's)
 function Methods:ShowArt(id, floor)
     for _, m in ipairs(self.links) do
         m.wanted = nil
@@ -195,20 +196,42 @@ function Methods:ShowArt(id, floor)
         shown = shown + 1
         P.Fill(self:PinFor(npc, shown), id, npc, info, px, py)
     end
-    for _, p in ipairs(ns.Art.Pins(id, floor)) do Put(p[1], p[2], p[3]) end
-    local setElsewhere, drawn = {}, {}  -- a boss set onto another floor shows only there; the wings Blizzard drew
+    local map = ns.maps[id]
+    local spot = {}
+    for _, b in ipairs(map and ns.Spots.Of(id, "boss") or {}) do spot[b.npc] = b end
+    -- a boss Blizzard pinned: on the floor the player standing at its spot reads (a room drawn on two floors: the one
+    -- shown there), at that spot; where its spot reads no floor, on the pin's floor (at the spot through that floor's
+    -- box, else at the pin)
+    local setElsewhere, pinned = {}, {}
     for k in ipairs(ns.Art.Floors(id) or {}) do
         for _, p in ipairs(ns.Art.Pins(id, k)) do
+            if not setElsewhere[p[1]] then pinned[#pinned + 1] = { p[1], k, p[2], p[3] } end
             setElsewhere[p[1]], mapped[p[1]] = true, true
-            local info = svc and svc.Boss and svc.Boss(p[1])
-            if info then drawn[info.id] = true end
         end
     end
-    local map = ns.maps[id]
+    for _, p in ipairs(pinned) do
+        local b, f, px, py = spot[p[1]], nil, nil, nil
+        if b then f, px, py = ns.Art.FromRooms(id, b.x, b.y, b.levels and b.levels[1], b.z) end
+        if f == floor then
+            Put(p[1], px, py)
+        elseif not f and p[2] == floor then
+            local wx, wy
+            if b then wx, wy = ns.Art.FromTiles(map, b.x, b.y) end
+            if wx then px, py = ns.Art.At(id, floor, wx, wy) end
+            Put(p[1], px or p[3], py or p[4])
+        end
+    end
+    local drawn = ns.Art.Wings(id)  -- the wings Blizzard drew
     for _, b in ipairs(map and ns.Spots.Of(id, "boss") or {}) do
         mapped[b.npc] = true
         local info = svc and svc.Boss and svc.Boss(b.npc)
-        local wing = not next(drawn) or (info and drawn[info.id])  -- another wing: on the room map only
+        -- another wing: on the room map only, unless the walk data names its spot's room a floor (Blizzard drew it)
+        local wing = not drawn or (info and drawn[info.id])
+        if not wing and b.z then
+            local g = ns.Route.Decoded(id)
+            local n = g and g.art and ns.Route.Under(g, b.x, b.y, b.z)
+            wing = n and ns.Art.LayerFloor(id, g, n) and true or false
+        end
         if wing and not placed[b.npc] and not setElsewhere[b.npc] then
             local f, px, py = ns.Art.FromRooms(id, b.x, b.y, b.levels and b.levels[1], b.z)
             if f == floor then Put(b.npc, px, py) end
@@ -392,7 +415,7 @@ function Methods:ShowQuests(id, level, place, art)
             m.icon:Hide()
         else
             T.Paint(m.ring, "accent")
-            ns.QuestLook.Paint(m.icon, q.state)
+            Sendit.QuestSign.Paint(m.icon, q.state)
         end
         m.goalIcon:SetShown(goal)
         m.sign:Hide()

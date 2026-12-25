@@ -1,23 +1,32 @@
 --[[
-  BossBody: what a boss card says between its head and its loot - creature type, level and rank (BossFacts.Info), how
-  it comes (a key note) and what to watch out for (an alert note), its story (BossGuide.Lore) and its abilities: the
-  guide's parts with their role tags (BossGuide.Rows, client data) where one exists, else its spells with their hints
-  (BossFacts.Hints). The rows are built when the card is set and let go on Release (the window closing).
-  BossBody.Create(parent) -> b;  b:Set(boss, width) -> height;  b:Release()
+  BossBody: the left column of a boss page - its abilities as folding headers and its story (BossGuide.Lore). The
+  abilities are the guide's parts with their role tags (BossGuide.ForRole, client data; a boss fought with another:
+  that one's guide) where one exists, else the boss's spells with their hints (BossFacts.Hints); built once per boss
+  and role while the window lives. A header folds its text and the parts under it; top-level headers start open, the
+  state is kept per boss and role for the session. A guide has a role switch (all, tank, healer, damage) starting at
+  the player's role (Role.Get); a role hides the parts meant only for the others.
+  BossBody.Create(parent, onChange) -> b   onChange(): a fold, the role or a shown ability's late description changed
+    (the page lays out again)
+  b:Set(d, boss, width) -> height;  b:Release() (window closed: texts and the built abilities go)
   BossBody.Tags(flags) -> "Tanks, Interruptible" | nil   a guide part's icon flags as words
+  BossBody.Abilities(id, boss, role) -> list (cached; list.guide: from a guide);  BossBody.Visible(list, key) ->
+    { { a, index, open }, ... };  BossBody.Toggle(key, index, open);  BossBody.Key(id, boss, role) -> the cache and
+    fold key (by the boss's place in its dungeon: bosses without an npc share none)
+  BossBody.Prefetch(d) asks the client for every boss's spells of a dungeon;  BossBody.Waiting(b) -> a shown row waits
+  for its spell's data
+  BossBody.Role() -> "all" | "tank" | "healer" | "damage";  BossBody.SetRole(role | nil) (nil: the player's role again)
 ]]
 local _, ns = ...
-local T, S = Sendit.Theme, ns.Style
+local T, S, W = Sendit.Theme, ns.Style, Sendit.Widgets
 local L = ns.L
 local Body = {}
 ns.BossBody = Body
 
-local KEY, WATCH = "glyph:key", "glyph:watch"
-local STAR = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_1"
-local RANK = { [1] = "bossElite", [2] = "bossRareElite", [3] = "bossBoss", [4] = "rankRare" }
 local FLAGS = { { 1, "roleTank" }, { 4, "roleHealer" }, { 2, "roleDamage" }, { 16, "roleDeadly" }, { 32, "roleImportant" },
     { 64, "hintInterrupt" }, { 128, "hintMagic" }, { 256, "hintCurse" }, { 512, "hintPoison" }, { 1024, "hintDisease" },
     { 2048, "hintEnrage" } }
+local ROLE_TEXT = { all = "roleAll", tank = "roleTankShort", healer = "roleHealerShort", damage = "roleDamageShort" }
+local cache, folds = {}, {}
 
 function Body.Tags(flags)
     local out = {}
@@ -27,86 +36,137 @@ function Body.Tags(flags)
     return #out > 0 and table.concat(out, ", ") or nil
 end
 
--- "Undead, Level 62 elite" (nil without a level: a boss of Forever's own dungeons)
-local function Kind(info)
-    if not (info and info.min) then return nil end
-    local kinds = {}
-    for k in (L.creatureKinds .. ","):gmatch("([^,]*),") do kinds[#kinds + 1] = k end
-    local level = info.min == info.max and tostring(info.min) or (info.min .. "-" .. info.max)
-    local parts = {}
-    if kinds[info.kind] and kinds[info.kind] ~= "" then parts[#parts + 1] = kinds[info.kind] end
-    if info.rank == 3 then  -- the game shows a boss's level as a skull: "Boss", never "Level ??"
-        parts[#parts + 1] = L.bossBossTitle
-    else
-        parts[#parts + 1] = L.bossLevel:format(level) .. (RANK[info.rank] and (" " .. L[RANK[info.rank]]) or "")
-    end
-    return table.concat(parts, ", ")
+function Body.Role() return ns.State.Get("role") ~= "all" and ns.Role.Get() or "all" end
+
+function Body.SetRole(r)  -- State role: "all", a role, nil (the player's role)
+    if r == "all" then ns.State.Set("role", "all") else ns.Role.Set(r) end
 end
 
--- the abilities to show: the guide's parts, else the boss's spells with their hints
-local function Abilities(npc)
-    local rows = ns.BossGuide.Rows(npc)
-    if rows then
-        local out = {}
-        for i, r in ipairs(rows) do
-            out[i] = { spell = r.spell, title = r.title, tags = Body.Tags(r.flags), text = r.text ~= "" and r.text or nil,
-                depth = r.depth }
-        end
-        return out
+function Body.Key(id, boss, role)
+    local d = ns.Database.Get(id)
+    for i, b in ipairs(d and d.bosses or {}) do
+        if b == boss then return id .. ":" .. i .. ":" .. role end
     end
+    return id .. ":n" .. tostring(boss.npc) .. ":" .. role
+end
+
+-- the abilities to show: the guide's parts for the role, else the boss's spells with their hints
+function Body.Abilities(id, boss, role)
+    local key = Body.Key(id, boss, role)
+    if cache[key] then return cache[key] end
     local out = {}
-    local info = ns.BossFacts.Info(npc)
-    for _, spell in ipairs(info and info.spells or {}) do
-        local hints = ns.BossFacts.Hints(spell)
-        out[#out + 1] = { spell = spell, tags = hints and table.concat(hints, ", ") or nil, depth = 0 }
+    local npc = boss.npc
+    local rows = ns.BossGuide.ForRole(id, boss, role ~= "all" and role or nil)
+    if rows then
+        for _, r in ipairs(rows) do
+            if r.fit ~= "other" then
+                out[#out + 1] = { spell = r.spell, title = r.title, tags = Body.Tags(r.flags),
+                    text = r.text ~= "" and r.text or nil, depth = r.depth }
+            end
+        end
+        out.guide = true
+    else
+        local info = ns.BossFacts.Info(npc)
+        for _, spell in ipairs(info and info.spells or {}) do
+            local hints = ns.BossFacts.Hints(spell)
+            out[#out + 1] = { spell = spell, tags = hints and table.concat(hints, ", ") or nil, depth = 0 }
+        end
+    end
+    cache[key] = out
+    return out
+end
+
+local function Open(key, index, a)
+    local kept = folds[key] and folds[key][index]
+    if kept ~= nil then return kept end
+    return (a.depth or 0) == 0
+end
+
+function Body.Toggle(key, index, open)
+    folds[key] = folds[key] or {}
+    folds[key][index] = open
+end
+
+-- asks the client ahead for the spells of every boss of a dungeon (its pages then lay out once)
+function Body.Prefetch(d)
+    local ids, role = {}, Body.Role()
+    for _, boss in ipairs(d.bosses) do
+        for _, a in ipairs(Body.Abilities(d.id, boss, role)) do
+            if a.spell and a.spell ~= 0 then ids[#ids + 1] = a.spell end
+        end
+    end
+    ns.AbilityRow.Prefetch(ids)
+end
+
+-- whether a shown row still waits for its spell's data
+function Body.Waiting(b)
+    for _, r in ipairs(b.rows) do
+        if r:IsShown() and ns.AbilityRow.Waiting(r.spell) then return true end
+    end
+    return false
+end
+
+-- the rows in view: a row under a folded header is hidden
+function Body.Visible(list, key)
+    local out, closedAt = {}, nil
+    for i, a in ipairs(list) do
+        local depth = a.depth or 0
+        if not (closedAt and depth > closedAt) then
+            closedAt = nil
+            local after = list[i + 1]
+            a.folds = after ~= nil and (after.depth or 0) > depth
+            local open = Open(key, i, a)
+            out[#out + 1] = { a = a, index = i, open = open }
+            if not open then closedAt = depth end
+        end
     end
     return out
 end
 
-local function Set(b, boss, width)
+local function Set(b, d, boss, width)
     local y = 0
     local function Put(part, h, gap)
         part:ClearAllPoints()
         part:SetPoint("TOPLEFT", 0, -y)
         y = y + h + (gap or 8)
     end
-    local npc = boss.npc
-    local kind = not boss.drops and Kind(ns.BossFacts.Info(npc)) or nil
-    b.kind:SetShown(kind ~= nil)
-    if kind then
-        b.kind:SetWidth(width)
-        b.kind:SetText(kind)
-        Put(b.kind, b.kind:GetStringHeight(), 6)
+    local npc, role = boss.npc, Body.Role()
+    local id = d and d.id or 0
+    local list = Body.Abilities(id, boss, role)
+    local switch = list.guide == true
+    b.caption:SetShown(#list > 0 or switch)
+    if #list > 0 or switch then
+        b.caption:SetText(L.abilities)
+        Put(b.caption, 14, 6)
     end
-    local appear = not boss.drops and ns.BossFacts.Appear(npc, { rare = boss.rare }) or nil
-    b.appear:SetShown(appear ~= nil)
-    if appear then Put(b.appear, b.appear:Set(appear.text, appear.badge == "rare" and STAR or KEY, width)) end
-    local tip = not boss.drops and ns.BossFacts.Tip(npc) or nil
-    b.tip:SetShown(tip ~= nil)
-    if tip then Put(b.tip, b.tip:Set(tip, WATCH, width)) end
-    local lore = not boss.drops and ns.BossGuide.Lore(npc) or nil
+    b.roles:SetShown(switch)
+    if switch then
+        b.roles:Refresh()
+        Put(b.roles, b.roles:GetHeight(), 8)
+    end
+    local key = Body.Key(id, boss, role)
+    local used = 0
+    for _, v in ipairs(Body.Visible(list, key)) do
+        local r = b.rows[used + 1] or ns.AbilityRow.Create(b, function(row)
+            Body.Toggle(row.key, row.index, not row.open)
+            b.onChange()
+        end)
+        b.rows[used + 1] = r
+        local h = r:Set(v.a, width, v.open)
+        if h then
+            used = used + 1
+            r.key, r.index = key, v.index
+            Put(r, h, 6)
+        end
+    end
+    for i = used + 1, #b.rows do b.rows[i]:Hide() end
+    local lore = ns.BossGuide.Lore(npc)
     b.lore:SetShown(lore ~= nil)
     if lore then
         b.lore:SetWidth(width)
         b.lore:SetText(lore)
         Put(b.lore, b.lore:GetStringHeight(), 10)
     end
-    local used = 0
-    for _, a in ipairs(boss.drops and {} or Abilities(npc)) do
-        local r = b.rows[used + 1] or ns.AbilityRow.Create(b)
-        local h = r:Set(a, width)
-        if h then
-            used = used + 1
-            b.rows[used] = r
-            if used == 1 then
-                b.caption:SetText(L.abilities)
-                Put(b.caption, 14, 6)
-            end
-            Put(r, h, 8)
-        end
-    end
-    b.caption:SetShown(used > 0)
-    for i = used + 1, #b.rows do b.rows[i]:Hide() end
     b:SetSize(width, math.max(1, y))
     b:SetShown(y > 0)
     return y
@@ -118,19 +178,29 @@ local function Release(b)
         r:Hide()
     end
     b.lore:SetText("")
+    cache = {}
 end
 
-function Body.Create(parent)
+function Body.Create(parent, onChange)
     local b = CreateFrame("Frame", nil, parent)
-    b.kind = T.Text(b, S.font.meta, "textMuted")
-    b.kind:SetJustifyH("LEFT")
-    b.appear = ns.Note.Create(b, "accent")
-    b.tip = ns.Note.Create(b, "warning")
+    b.onChange = onChange or function() end
+    b.caption = T.Text(b, S.font.caption, "textDim")
+    local options = { { "all", function() return L.roleAll end } }
+    for _, r in ipairs(ns.Role.ALL) do options[#options + 1] = { r, function() return L[ROLE_TEXT[r]] end } end
+    b.roles = W.Segmented(b, options, Body.Role, function(r)
+        Body.SetRole(r)
+        b.onChange()
+    end)
     b.lore = T.Text(b, S.font.meta, "textDim")
     b.lore:SetJustifyH("LEFT")
     b.lore:SetWordWrap(true)
-    b.caption = T.Text(b, S.font.caption, "accent")
     b.rows = {}
     b.Set, b.Release = Set, Release
+    ns.AbilityRow.OnLoaded(function(ids)  -- a shown row's description came: the page lays out again
+        if not b:IsShown() then return end
+        for _, r in ipairs(b.rows) do
+            if r:IsShown() and r.spell and ids[r.spell] then return b.onChange() end
+        end
+    end)
     return b
 end

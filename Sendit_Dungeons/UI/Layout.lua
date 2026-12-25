@@ -1,7 +1,8 @@
 --[[
   Layout: the browser's geometry from the window size - header (controls move to a toolbar line
-  when narrow), list (34 %) and detail pane, resize grip (size saved in the account).
-  Layout.Measure(width, height) -> m;  Layout.Apply(frame) / Enable(frame)
+  when narrow), list (34 %; its caption strip only while the caption has text) and detail pane, resize grip (size
+  saved in the account).
+  Layout.Measure(width, height) -> m;  Layout.Apply(frame, head) (head: the list caption's height) / Enable(frame)
 ]]
 local _, ns = ...
 local T, S = Sendit.Theme, ns.Style
@@ -38,7 +39,7 @@ local function Controls(f, m, w)
     f.search:SetPoint("RIGHT", f.filter, "LEFT", -gap, 0)
 end
 
-function Layout.Apply(f)
+function Layout.Apply(f, head)
     local w, h = f:GetWidth(), f:GetHeight()
     local m = Layout.Measure(w, h)
     f.metrics = m
@@ -46,7 +47,9 @@ function Layout.Apply(f)
     f.list:ClearAllPoints()
     f.list:SetPoint("TOPLEFT", S.space.pad, -m.top)
     f.list:SetSize(m.left, m.height)
-    f.resultScroll:SetSize(m.left, m.height - S.size.paneHead)
+    f.resultScroll:ClearAllPoints()
+    f.resultScroll:SetPoint("TOPLEFT", 0, -head)
+    f.resultScroll:SetSize(m.left, m.height - head)
     f.resultScroll.content:SetWidth(m.left)
     f.detail:ClearAllPoints()
     f.detail:SetPoint("TOPLEFT", m.x, -m.top)
@@ -92,5 +95,5 @@ function Layout.Enable(f)
         GameTooltip:SetOwner(self, "ANCHOR_LEFT") GameTooltip:SetText(ns.L.resize, 1, 1, 1, 1, true) GameTooltip:Show()
     end)
     grip:SetScript("OnLeave", function() paint(false) GameTooltip:Hide() end)
-    f:SetScript("OnSizeChanged", function() ns.Window:Refresh() end)
+    f:SetScript("OnSizeChanged", function() ns.Window:Resized() end)
 end

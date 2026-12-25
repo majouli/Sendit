@@ -9,7 +9,7 @@ ns.Style = Style
 
 Style.size = {
     header = 52, toolbar = 36, paneHead = 30, detailHead = 58,
-    row = 58, rowGap = 4, icon = 34, iconGap = 8, chance = 14,
+    row = 44, rowGap = 4, icon = 34, iconGap = 8, chance = 14,
     search = 220, minLeft = 260, wide = 1180,
 }
 Style.space = { pad = 16, gap = 12, inner = 12, card = 10 }

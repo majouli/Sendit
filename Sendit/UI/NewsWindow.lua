@@ -4,6 +4,7 @@
   number when there are several); closing it (button, X, Escape) marks them seen. /sendit news and the
   settings window show the newest version's entries again. An entry with a tour (entry.tour = Tours id) gets a
   "Show me" button that starts it; one with pictures (entry.pictures) shows them small under its text, named.
+  In the season the XmasBanner strip sits above the entries.
   Sendit.NewsWindow.Show(entries) / Maybe()
 ]]
 local _, ns = ...
@@ -96,11 +97,12 @@ end
 local function Fill(entries)
     local L = ns.NewsL
     win.title:SetText(L.TITLE)
-    win.sub:SetText(("Sendit %s  ·  %s"):format(ns.version, ns.L.TAGLINE))
+    win.sub:SetText(("Sendit %s, %s"):format(ns.version, ns.L.TAGLINE))
     win.again:SetText(L.AGAIN)
     win.ok:SetLabel(L.OK)
     local several = #entries > 0 and entries[#entries].version ~= entries[1].version
     local y, usedHeads, version = HEAD + 6, 0, nil
+    y = y + ns.XmasBanner.Place(win, PAD, y)
     for i, entry in ipairs(entries) do
         if several and entry.version ~= version then
             version = entry.version

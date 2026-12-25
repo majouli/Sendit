@@ -1,6 +1,7 @@
 --[[
-  Locale: UI texts in five languages (dungeon and boss names come from the client); the boss hand texts and the
-  page texts (BossTexts.lua, PageTexts.lua) join them.
+  Locale: UI texts in five languages (dungeon and boss names come from the client); the boss hand texts, the wishlist texts, the
+  page texts, the window's state texts and the "For me" texts (BossTexts.lua, WishTexts.lua, PageTexts.lua, LookTexts.lua,
+  ForMeTexts.lua) join them.
 ]]
 local _, ns = ...
 local keys = {
@@ -34,12 +35,12 @@ local rows = {
         "Stufe %d-%d", "Stufe ?", "%d Spieler", "Schlachtzug", "Dungeon", "%d Bosse",
         "Beute unbekannt - für diesen Boss gibt es noch keine Daten (Forever-eigener oder geänderter Boss)",
         "Alle", "Für meine Stufe", "Dungeons", "Schlachtzüge",
-        "Gear-Boost", "Dungeons, deren Bosse ein Teil fallen lassen, das deinen Charakter stärker macht (Sendit Upgrade, %s), größter Gewinn zuerst - dieselbe Zahl wie im Item-Tooltip von Upgrade.",
+        "Gear-Boost", "Dungeons, deren Bosse ein Item fallen lassen, das deinen Charakter stärker macht (Sendit Upgrade, %s), größter Gewinn zuerst - dieselbe Zahl wie im Item-Tooltip von Upgrade.",
         "Benötigt Sendit: Upgrade (eingeschaltet).", "Boost ≥ %s %%", "Neu bewerten", "veraltet",
         "bewerte %d / %d …", "%d Dungeons mit mindestens %s %% Upgrade", "%d Dungeon mit mindestens %s %% Upgrade",
         "Kein Dungeon, den du betreten kannst, bringt mindestens %s %% Upgrade.", "%d Upgrades", "%s %% Dropchance",
-        "%s deines ganzen Charakters mit diesem Teil statt deinem getragenen - dieselbe Zahl wie im Item-Tooltip von Sendit Upgrade.",
-        ",", "Ziehen zum Ändern der Größe", "deine Stufe", "über deiner Stufe", "unter deiner Stufe", "Keine eigene Beute - nur Welt-Drops (zufällige grüne Items)", "Alle Stufen", "ab Stufe %d", "Weltbosse", "Offene Welt", "Kein Upgrade für dich", "Selten", "Überall in der Instanz", "Karte",
+        "%s deines ganzen Charakters mit diesem Item statt deinem getragenen - dieselbe Zahl wie im Item-Tooltip von Sendit Upgrade.",
+        ",", "Ziehen zum Ändern der Größe", "deine Stufe", "über deiner Stufe", "unter deiner Stufe", "Keine eigene Beute - nur Weltbeute (zufällige grüne Items)", "Alle Stufen", "ab Stufe %d", "Weltbosse", "Offene Welt", "Kein Upgrade für dich", "Selten", "Überall in der Instanz", "Karte",
     },
     frFR = {
         "Donjons, boss, butin", "Donjon, boss ou objet…", "Navigateur de donjons",
@@ -93,7 +94,7 @@ local dialog = {
         "Boost", "End boost", "Cancel", "Weapon", "Off hand / shield", "Ranged" },
     deDE = { "Bewertet von Sendit Upgrade für: %s", "Dein Charakter mindestens so viel stärker",
         "Dieselbe Zahl wie im Item-Tooltip von Sendit Upgrade. Ein Rüstungsteil bringt 0,5-2 %, eine Waffe mehr. Dezimalwerte erlaubt (0,5).",
-        "Vorschau: auch Dungeons und Items bis so viele Level über dir", "Plätze", "Alle", "Keine",
+        "Vorschau: auch Dungeons und Items bis so viele Stufen über dir", "Plätze", "Alle", "Keine",
         "Boost", "Boost beenden", "Abbrechen", "Waffe", "Nebenhand / Schild", "Distanz" },
     frFR = { "Évalué par Sendit Upgrade pour : %s", "Votre personnage au moins autant plus fort",
         "Le même nombre que l'infobulle de Sendit Upgrade. Une armure donne 0,5-2 %, une arme plus. Décimales permises (0,5).",
@@ -138,5 +139,8 @@ for code, values in pairs(rows) do
     for i, key in ipairs(dialogKeys) do tables[code][key] = dialog[code][i] end
     for key, text in pairs(ns.bossTexts[code]) do tables[code][key] = text end
     for key, text in pairs(ns.pageTexts[code]) do tables[code][key] = text end
+    for key, text in pairs(ns.wishTexts[code]) do tables[code][key] = text end
+    for key, text in pairs(ns.lookTexts[code]) do tables[code][key] = text end
+    for key, text in pairs(ns.forMeTexts[code]) do tables[code][key] = text end
 end
 ns.L = Sendit.Locale.New(tables)

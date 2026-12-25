@@ -3,6 +3,90 @@
 ]]
 Sendit:AddNews({
     {
+        version = "1.19.0", icon = "Interface\\AddOns\\Sendit_Dungeons\\Media\\Icon",
+        enUS = {
+            "Dungeons: your wishlist",
+            "Right click any drop to wish for it. The moment it drops, a card pops up at the top of the screen, and the wishlist page keeps it all by dungeon and boss with what you already own marked. Item tooltips everywhere name the bosses that drop an item.",
+            "/sd, right click a drop.",
+        },
+        deDE = {
+            "Dungeons: deine Wunschliste",
+            "Rechtsklick auf eine Beute und sie steht auf deiner Wunschliste. Fällt sie, springt oben eine Karte auf, und die Wunschlistenseite zeigt alles nach Dungeon und Boss, was du schon hast, ist markiert. Item-Tooltips nennen überall die Bosse, die ein Item fallen lassen.",
+            "/sd, Rechtsklick auf eine Beute.",
+        },
+        frFR = {
+            "Donjons : votre liste de souhaits",
+            "Clic droit sur un butin pour le souhaiter. Dès qu'il tombe, une carte apparaît en haut de l'écran, et la page des souhaits range tout par donjon et par boss, ce que vous avez déjà est marqué. Partout, l'infobulle d'un objet nomme les boss qui le donnent.",
+            "/sd, clic droit sur un butin.",
+        },
+        esES = {
+            "Mazmorras: tu lista de deseos",
+            "Clic derecho en un botín y lo deseas. En cuanto cae, aparece una tarjeta arriba en la pantalla, y la página de deseos lo guarda todo por mazmorra y jefe, con lo que ya tienes marcado. En todas partes, la descripción de un objeto nombra los jefes que lo sueltan.",
+            "/sd, clic derecho en un botín.",
+        },
+        ruRU = {
+            "Подземелья: список желаний",
+            "Правый клик по добыче - и она в списке желаний. Как только она выпадет, вверху экрана появится карточка, а страница желаний хранит всё по подземельям и боссам, то, что у вас уже есть, отмечено. Подсказка предмета везде называет боссов, с которых он падает.",
+            "/sd, правый клик по добыче.",
+        },
+    },
+    {
+        version = "1.19.0", icon = "Interface\\AddOns\\Sendit_Dungeons\\Media\\Icon",
+        enUS = {
+            "Dungeons: what a run gives you",
+            "The For me filter sorts the dungeons by what a run brings this character: better gear per hour, wished drops and quests. Every boss has its own page with a switch for tanks, healers and damage, a typical fight and its loot by drop chance, and the Drops page shows everything the instance drops.",
+            "/sd, the filter above the list.",
+        },
+        deDE = {
+            "Dungeons: was dir ein Lauf bringt",
+            "Der Filter Für mich sortiert die Dungeons danach, was ein Lauf diesem Charakter bringt: bessere Ausrüstung pro Stunde, Wunschteile und Quests. Jeder Boss hat seine eigene Seite mit einem Schalter für Tanks, Heiler und Schaden, einem typischen Kampf und seiner Beute nach Dropchance, und die Seite Gesamtbeute zeigt alles, was die Instanz fallen lässt.",
+            "/sd, der Filter über der Liste.",
+        },
+        frFR = {
+            "Donjons : ce qu'une partie vous rapporte",
+            "Le filtre Pour moi trie les donjons selon ce qu'une partie rapporte à ce personnage : meilleur équipement par heure, objets souhaités et quêtes. Chaque boss a sa page avec un choix tanks, soigneurs ou dégâts, un combat typique et son butin par chance de butin, et la page Tout le butin montre tout ce que donne l'instance.",
+            "/sd, le filtre au-dessus de la liste.",
+        },
+        esES = {
+            "Mazmorras: lo que te da una partida",
+            "El filtro Para mí ordena las mazmorras según lo que una partida da a este personaje: mejor equipo por hora, objetos deseados y misiones. Cada jefe tiene su página con un selector de tanques, sanadores o daño, un combate típico y su botín por probabilidad, y la página Todo el botín muestra todo lo que suelta la instancia.",
+            "/sd, el filtro sobre la lista.",
+        },
+        ruRU = {
+            "Подземелья: что вам даст забег",
+            "Фильтр Для меня сортирует подземелья по тому, что забег даёт этому персонажу: лучшее снаряжение за час, желанная добыча и задания. У каждого босса своя страница с выбором для танков, лекарей и бойцов, типичным боем и добычей по шансу, а страница Вся добыча показывает всё, что падает в подземелье.",
+            "/sd, фильтр над списком.",
+        },
+    },
+    {
+        version = "1.19.0", icon = "Interface\\AddOns\\Sendit_Quests\\Media\\Icon",
+        enUS = {
+            "Quests: worth it right here",
+            "The zone card now also points to quests whose reward is a mount, a key or a faster ride you don't have yet, and with Sendit Upgrade to rewards that make you at least 2 % stronger. The Nearby tab lists everything worth doing where you stand, and the start page comes from your own log: what to turn in, what is under way and the dungeons for your level.",
+            "/sq, the overview.",
+        },
+        deDE = {
+            "Quests: lohnt sich genau hier",
+            "Die Gebietskarte zeigt jetzt auch Quests, deren Belohnung ein Reittier, ein Schlüssel oder schnelleres Reiten ist, das du noch nicht hast, und mit Sendit Upgrade Belohnungen, die dich mindestens 2 % stärker machen. Der Reiter In der Nähe listet alles, was sich dort lohnt, wo du stehst, und die Startseite kommt aus deinem eigenen Log: was abzugeben ist, was läuft und die Dungeons für dein Level.",
+            "/sq, die Übersicht.",
+        },
+        frFR = {
+            "Quêtes : ça vaut le coup ici même",
+            "La carte de zone montre aussi les quêtes dont la récompense est une monture, une clé ou une monte plus rapide que vous n'avez pas encore, et avec Sendit Upgrade les récompenses qui vous rendent au moins 2 % plus fort. L'onglet À proximité liste tout ce qui vaut le coup là où vous êtes, et la page d'accueil vient de votre propre journal : à rendre, en cours et les donjons de votre niveau.",
+            "/sq, la vue d'ensemble.",
+        },
+        esES = {
+            "Misiones: vale la pena justo aquí",
+            "La tarjeta de zona también señala misiones cuya recompensa es una montura, una llave o cabalgar más rápido que aún no tienes, y con Sendit Upgrade recompensas que te hacen al menos un 2 % más fuerte. La pestaña Cerca lista todo lo que vale la pena donde estás, y la página de inicio sale de tu propio registro: qué entregar, qué está en marcha y las mazmorras de tu nivel.",
+            "/sq, la vista general.",
+        },
+        ruRU = {
+            "Задания: стоит того прямо здесь",
+            "Карточка зоны теперь показывает и задания с наградой-скакуном, ключом или более быстрой ездой, которых у вас ещё нет, а с Sendit Upgrade - награды, делающие вас сильнее хотя бы на 2 %. Вкладка Рядом показывает всё, что стоит сделать там, где вы стоите, а стартовая страница берётся из вашего журнала: что сдать, что в работе и подземелья вашего уровня.",
+            "/sq, обзор.",
+        },
+    },
+    {
         version = "1.18.0", icon = "Interface\\AddOns\\Sendit_Quests\\Media\\Icon",
         enUS = {
             "Quests: a tip where you stand",

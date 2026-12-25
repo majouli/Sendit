@@ -8,6 +8,7 @@
   Wearable(itemID) -> true | false, why | nil   before the server is asked: false = never for this class or no
                         rated slot (Proficiency.Wearable)
   Spec() -> the rated specialization's name;  Specs() -> { { key, name } } of the class
+  Role() -> "tank" | "healer" | "damage" | nil   the rated specialization's part in a group (its primary metric)
   RateFor(item, specKey) -> r like Rate, for another spec (a second spec)
   Read(itemID | link) -> the item's canonical stats (Stats.Read: stats, weapon, effects, unrated, ...) | nil
   WeaponScore(item, specKey) -> gain with both hands empty (weapons, shields, off-hands of a second spec) |
@@ -90,6 +91,14 @@ end
 function api.Spec()
     local ok, ctx = pcall(ns.Compare.Context)
     return ok and ctx and ns.L.specs[ctx.specKey] or nil
+end
+
+local ROLES = { EHP = "tank", HPS = "healer" }  -- by the primary metric's unit; every other unit deals damage
+function api.Role()
+    local ok, ctx = pcall(ns.Compare.Context)
+    local primary = ok and ctx and ctx.spec and ctx.spec.primary
+    if not primary then return nil end
+    return ROLES[primary.unit] or "damage"
 end
 
 function api.OnChange(fn) listeners[#listeners + 1] = fn end

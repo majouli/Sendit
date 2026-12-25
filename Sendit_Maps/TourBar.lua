@@ -104,7 +104,7 @@ local function Wings(tours)
 end
 
 local function Label(t, wings)
-    local text = t.name or t.key == "end" and L.tourEnd or t.key == "sendit" and L.tourSendit or L.tourAll
+    local text = t.name or t.key == "end" and L.tourEnd or L.tourAll
     if wings > 1 and t.wing then
         local svc = Sendit.Service("dungeons")
         local info = svc and svc.Boss and svc.Boss(t.stops[1])

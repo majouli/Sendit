@@ -4,7 +4,7 @@
   to do in the player's order (RunPlan), below a divider the ones killed or skipped.
   A boss still to do is dragged to its place in the order (the others open a gap where it lands, the list scrolls at
   its edges); a click takes it to the top. A boss's number and colour follow its place.
-  Above the cards the runs to pick (RunChoices).
+  Above the cards the runs to pick (RunChoices), below them the bosses to add to the player's own run (RunAdd).
   RunRoute.Create(list, onChange) -> part (list: the panel's W.ScrollArea; onChange(): its height changed)
   part:ShowFor(id);  part.match: the run panel's search (RunSearch) - only the runs whose name matches to pick;  part:Has() -> runs exist here;  part:Count() -> header count;  part:Place(y, width) -> height (lays
   out and shows);  part:Hide();  part:Paint() (after kills, skips, picks, a new order);  part:PaintDistance() (after
@@ -43,7 +43,6 @@ local Part = {}
 function Part:Changed() self.onChange() end
 
 function Part:ShowFor(id)
-    if id ~= self.id then self.unfolded = false end
     if self.drag then self:EndDrag(true) end
     self.id = id
     for _, c in ipairs(self.cards) do c.y = nil; c:Hide() end
@@ -90,9 +89,7 @@ function Part:Paint()
         c:Face(info)
         c:Look(e.state, e.color, e.k)
         c.kicker:SetText(L.routeNext)
-        c.tip = t.key == "sendit" and ns.Guide.Tip(t.wing, e.npc) or nil
-        e.tip = c.tip
-        c.sub:SetText(e.state == "done" and L.route_done or e.state == "skipped" and L.route_skipped or e.tip or Leg(e))
+        c.sub:SetText(e.state == "done" and L.route_done or e.state == "skipped" and L.route_skipped or Leg(e))
         local onward = i < self.ahead and self.order[i + 1].color or nil
         c:Rails(i > 1 and i <= self.ahead and e.color or nil, onward)
     end
@@ -108,7 +105,7 @@ function Part:PaintDistance()
     if g and g.id == self.id and g.npc == e.npc then left = select(2, ns.Nav.Way(self.id)) end
     c.dist:SetText(left and Yards(left) or e.yards and Yards(e.yards) or "")
     T.Paint(c.dist, left and "text" or "textMuted")
-    c.sub:SetText(e.tip or (left and L.routeGoal:format(e.k)) or Leg(e))
+    c.sub:SetText(left and L.routeGoal:format(e.k) or Leg(e))
 end
 
 -- the bosses still to do; while dragging the dragged one at its drop place
@@ -200,6 +197,7 @@ function Part:Hide()
     if self.drag then self:EndDrag(true) end
     for _, c in ipairs(self.cards) do c:Hide(); c.y = nil end
     self:HideChoices()
+    self:HideAdd()
     self.finished:Hide()
     self.divider:Hide()
     self.dividerText:Hide()
@@ -245,6 +243,7 @@ function Part:Place(y, width)
     local top = y
     y = self:PlaceChoices(y, width)
     y = self:PlaceCards(y, width)
+    y = self:PlaceAdd(y, width)
     return y - top + 6
 end
 
@@ -253,6 +252,7 @@ function RunRoute.Create(list, onChange)
     local part = { list = list, content = content, cards = {}, byNpc = {}, order = {}, ahead = 0, onChange = onChange }
     for name, fn in pairs(Part) do part[name] = fn end
     ns.RunChoices.Attach(part)
+    ns.RunAdd.Attach(part)
     part.finished = T.Text(content, "label", "success")
     part.divider = T.Fill(content, "border", "ARTWORK")
     part.divider:SetHeight(1)
@@ -262,6 +262,7 @@ function RunRoute.Create(list, onChange)
     part.driver:SetScript("OnUpdate", function(_, elapsed) if part.drag then part:Follow(elapsed) end end)
     function part:Texts()
         self:ChoiceTexts()
+        ns.RunAdd.Texts(self)
         self.finished:SetText(L.routeFinished)
     end
     part:Texts()

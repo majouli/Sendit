@@ -4,6 +4,7 @@
   for the whole character, a dungeon with its best item. Ahead = N levels above: such items are rated
   as if wearable and carry their level (gate). Runs only when started; changes mark it stale. Rated in this order:
   the dungeon on screen, the dungeons for your level, the rest (level order); a dungeon picked while it runs moves up.
+  The rewards of each dungeon's quests (BoostQuests) are rated after its boss drops; Boost.Get counts drops only.
   Boost.Available() / Start([firstID]) / Stop() / Active() / Stale() / Prefer(id)
   Boost.Min() / SetMin(pct)      account: boostMin
   Boost.Ahead() / SetAhead(n)    account: boostAhead
@@ -11,8 +12,10 @@
   Boost.Armor(sub) / SetArmor(sub, on) account: boostArmor (Sendit.GearSlots.ARMOR, a filter)
   Boost.Get(id) -> { pct, label, secondaryPct, secondaryLabel, itemID, boss, count, gate } | nil
   Boost.Item(itemID) -> the rating when it counts
+  Boost.QuestGains(id) -> the dungeon's rated quest rewards (BoostQuests.lua)
   Boost.Progress() -> rated, total, running, missing;  Boost.Report() -> lines (/sd boost)
   Boost.Note(key, value)   a fact about the running scan into its RatingLog record (SenditLogDB.ratings)
+  A rated batch, the end of a scan or a stale scan emits Signals "boost".
 ]]
 local _, ns = ...
 local Boost = {}
@@ -31,6 +34,7 @@ function Boost.Stale() return stale end
 function Boost.Invalidate()
     memo = {}
     if ns.Sets then ns.Sets.Invalidate() end
+    if ns.Facts then ns.Facts.Bump() end
 end
 
 function Boost.Min()
@@ -60,7 +64,7 @@ end
 
 local function Changed()
     Boost.Invalidate()
-    if ns.Window then ns.Window:BoostChanged() end
+    ns.Signals.Emit("boost")
 end
 
 local function Candidates()
@@ -84,6 +88,9 @@ local function Ordered()
         for _, drop in ipairs(candidates[id] or {}) do
             if not seen[drop[1]] then seen[drop[1]] = true ids[#ids + 1] = drop[1] end
         end
+        for _, item in ipairs(ns.BoostQuests.Ids(id)) do
+            if not seen[item] then seen[item] = true ids[#ids + 1] = item end
+        end
     end
     if first then Add(first) end
     for _, d in ipairs(ns.Database.All()) do
@@ -103,6 +110,7 @@ function Boost.Start(firstID)
     end
     active, stale = true, false
     candidates = Candidates()
+    ns.BoostQuests.Collect(Reach())
     Boost.Invalidate()
     Ratings.Start(Ordered(), Changed, Changed, { skip = ns.Missing.Is })  -- the server said it lacks them: never asked
     local ok, raw = pcall(UnitLevel, "player")
@@ -121,6 +129,7 @@ function Boost.Prefer(id)
     first = id
     local items = {}
     for _, drop in ipairs(candidates[id] or {}) do items[#items + 1] = drop[1] end
+    for _, item in ipairs(ns.BoostQuests.Ids(id)) do items[#items + 1] = item end
     Ratings.Prefer(items)
 end
 

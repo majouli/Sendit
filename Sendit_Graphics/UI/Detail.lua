@@ -138,7 +138,7 @@ local function Row(card, e, ctx, y)
     function row:Refresh()
         self.label:SetText(e.cost and (Bang() .. L[e.cvar]) or L[e.cvar])
         local mode = ctx.Mode()
-        local suffix = (mode == "raid" and not e.raid) and ("  ·  " .. L.both) or ""
+        local suffix = (mode == "raid" and not e.raid) and (", " .. L.both) or ""
         self.cvar:SetText(CVars.Name(e, mode) .. suffix)
         control:Refresh()
         reset:Refresh()

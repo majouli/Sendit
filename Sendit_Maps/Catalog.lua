@@ -6,6 +6,7 @@
   Catalog.Name(id) -> the instance's name in the suite language (else the client's)
   Catalog.Has(id) -> the instance has a map (room tiles or the client's drawn art)
   Catalog.HasRooms(id) -> it has a Rooms look (a room map that is not a minimap cave's, Caves)
+  Catalog.Look(id) -> "art" | "rooms", canvas style  how it is drawn now
 ]]
 local _, ns = ...
 local Catalog = {}
@@ -32,10 +33,13 @@ function Catalog.Style()
     return (s == "blizzard" or s == "rooms") and s or "drawn"
 end
 
--- how an instance is drawn: "art" (the client's map) or "rooms" with canvas style "drawn" | "rooms"
+-- how an instance is drawn: "art" (the client's map) or "rooms" with canvas style "drawn" | "rooms"; the client's map
+-- not while the player stands in a wing it leaves out (UndrawnWing): the room map, drawn look
 function Catalog.Look(id)
     local style, tiles, art = Catalog.Style(), Catalog.HasRooms(id), ns.Art.Has(id)
-    if (style == "blizzard" and art) or not tiles then return "art" end
+    if not tiles then return "art" end
+    if style == "blizzard" and art and not ns.UndrawnWing.In(id) then return "art" end
+    if style == "blizzard" then return "rooms", "drawn" end
     return "rooms", style == "rooms" and "rooms" or "drawn"
 end
 

@@ -105,7 +105,7 @@ function Duels.Choice(link, who, kind, me)
     Notify(d, "row", r)
 end
 
--- "<dice> /roll 1-100  Bob wins  Bob 99 · You 77"; the winner is the leader, so first
+-- "<dice> /roll 1-100  Bob wins  Bob 99, You 77"; the winner is the leader, so first
 function Duels.Summary(d)
     local list = {}
     for _, r in ipairs(d.rows) do if r.value then list[#list + 1] = r end end
@@ -120,7 +120,7 @@ function Duels.Summary(d)
     local w = d.winner
     local head = w and (w.me and ns.L.WON or ns.L.WINS:format(w.name)) or ""
     return "|T" .. ns.Rolls.ICONS.need .. ":0|t |cffffd100/roll " .. d.range .. "|r  " .. head .. "  "
-        .. table.concat(parts, "|cff8a8f9c · |r")
+        .. table.concat(parts, "|cff8a8f9c, |r")
 end
 
 local function Log(d)

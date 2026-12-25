@@ -3,7 +3,7 @@
   quest's chain right (progress bar, timeline, chain rewards); no quest picked: the overview (Dashboard) there.
   Faction filter starts on the player's own faction (the other one stays pickable). root = quest picked in the
   list, open = step opened in the timeline. Filters narrow the list, never the chain. Right click: the quest menu
-  (follow the chain, map pins); feedback shows a few seconds by the chain title. A chain shown: "< Overview" before
+  (follow the chain, mark as favorite, map pins); feedback shows a few seconds by the chain title. A chain shown: "< Overview" before
   its title leads back (Home), as the emblem does.
   Window:Open(text) / OpenQuest(id) / Search(text, keep) / Filter(group, status) / Menu(id) / Follow(id) / Home()
   Window:Notice(text) / Refresh() / UpdateProgress() / BoostChanged() / Hide()
@@ -16,7 +16,8 @@ ns.Window = Window
 local frame, root, open, query
 local autoRoot = false  -- the shown chain was picked for the player (first result), not by a click
 local home = false  -- the overview was asked for: quest events keep it instead of picking a result
-local group, status = "all", "all"
+local group, status, reward = "all", "all", "all"
+local favorite = false  -- the favorites switch: only marked quests
 local faction  -- nil until the window opens: then the player's own faction
 local results, chain = {}, {}
 local rowPool = {}
@@ -37,6 +38,12 @@ end
 local function FactionOptions()
     return { { "alliance", L.alliance }, { "horde", L.horde },
         { "all", L.bothFactions } }
+end
+
+local function RewardOptions()
+    local out = { { "all", L.allRewards } }
+    for _, kind in ipairs(ns.RewardKinds.KINDS) do out[#out + 1] = { kind, L["reward_" .. kind] } end
+    return out
 end
 
 local function Pick(id)
@@ -99,7 +106,7 @@ local function ChainTotal(y)
     if data.branches then notes[#notes + 1] = L.branchRewards end
     if (data.missing or 0) > 0 or (data.missingXP or 0) > 0 then notes[#notes + 1] = L.partial end
     f.note:SetWidth(width)
-    f.note:SetText(table.concat(notes, "  ·  "))
+    f.note:SetText(table.concat(notes, ", "))
     f.note:ClearAllPoints()
     f.note:SetPoint("TOPLEFT", 0, -(18 + (has and S.size.icon + 6 or 0)))
     local h = 18 + (has and S.size.icon + 6 or 0) + (#notes > 0 and f.note:GetStringHeight() or 0)
@@ -107,8 +114,31 @@ local function ChainTotal(y)
     return y + S.space.section + h + S.space.pad
 end
 
+local fitted  -- the language and boost threshold the chips were fitted to
+
+-- every chip as wide as its widest choice: a pick never moves the header row
+local function FitChips()
+    local key = L.search .. "|" .. tostring(S.Threshold())
+    if fitted == key then return end
+    fitted = key
+    local function Labels(options)
+        local out = {}
+        for _, o in ipairs(options) do out[#out + 1] = o[2] end
+        return out
+    end
+    local groups = Labels(DB.Groups())
+    groups[#groups + 1] = DB.GroupName("all")
+    frame.group:Fit(groups)
+    frame.status:Fit(Labels(StatusOptions()))
+    frame.faction:Fit(Labels(FactionOptions()))
+    frame.reward:Fit(Labels(RewardOptions()))
+    frame.favorite:Fit({ ns.Favorites.STAR .. L.favorites .. " (999)" })
+    frame.boost:Fit({ L.boost, L.boostOn:format(S.Threshold()) })
+end
+
 function Window:Refresh()
     if not frame or not frame:IsShown() then return end
+    FitChips()
     frame.search.hint:SetText(L.search)
     frame.group:Refresh()
     for _, o in ipairs(StatusOptions()) do
@@ -117,6 +147,10 @@ function Window:Refresh()
     for _, o in ipairs(FactionOptions()) do
         if o[1] == faction then frame.faction:SetLabel(o[2], faction ~= OwnFaction()) end
     end
+    for _, o in ipairs(RewardOptions()) do
+        if o[1] == reward then frame.reward:SetLabel(o[2], reward ~= "all") end
+    end
+    frame.favorite:SetLabel(ns.Favorites.STAR .. L.favorites .. " (" .. ns.Favorites.Count() .. ")", favorite)
     Window:BoostHeader()
     ns.Layout.Apply(frame)
     frame.resultTitle:SetText(Window:ResultTitle())
@@ -164,14 +198,14 @@ function Window:ResultTitle()
     if not ns.Boost.Active() then return L.count:format(#results) end
     local done, total, running, missing = ns.Boost.Progress()
     local tail = running and ("   " .. L.boostRating:format(done + (missing or 0), total))
-        or ((missing or 0) > 0 and ("   " .. L.boostMissing:format(missing)) or "")
+        or ((missing or 0) > 0 and (", " .. L.boostMissing:format(missing)) or "")
     return (#results == 1 and L.boostCountOne or L.boostCount):format(#results, S.Threshold()) .. tail
 end
 
 function Window:BoostHeader()
     local on, available = ns.Boost.Active(), ns.Boost.Available()
     local label = on and L.boostOn:format(S.Threshold()) or L.boost
-    if on and ns.Boost.Stale() then label = label .. "  ·  " .. L.boostStale end
+    if on and ns.Boost.Stale() then label = label .. ", " .. L.boostStale end
     frame.boost:SetLabel(label, on)
     T.Paint(frame.boost.text, available and (on and (ns.Boost.Stale() and "warning" or "accent") or "text") or "textMuted")
 end
@@ -201,7 +235,7 @@ end
 function Window:Search(text, keep)
     query = text or ""
     faction = faction or OwnFaction()
-    results = DB.Search(query, group, status, faction)
+    results = DB.Search(query, group, status, faction, reward, favorite)
     if ns.Boost.Active() then results = Boosted(results) end
     if not keep then home = false end
     if home then
@@ -295,24 +329,33 @@ local function Header()
             Window:Search(query)
         end)
     end)
+    frame.reward = Sendit.Widgets.Chip(frame, function(self)
+        W.ShowMenu(self, RewardOptions(), reward, function(key)
+            reward = key
+            Window:Search(query)
+        end)
+    end)
+    frame.favorite = Sendit.Widgets.Chip(frame, function()
+        favorite = not favorite
+        Window:Search(query)
+    end)
+    frame.favorite.chevron:Hide()  -- a switch, no menu
     frame.boost = Sendit.Widgets.Chip(frame, function(self)
         GameTooltip:Hide()
         ns.BoostDialog.Toggle(self, StartBoost, EndBoost)
     end)
-    frame.boost:SetScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
-        GameTooltip:SetText(L.boost, 1, 0.82, 0)
+    frame.boost.tip = function(tip)
+        tip:SetText(L.boost, 1, 0.82, 0)
         local svc = Sendit.Service("upgrade")
-        GameTooltip:AddLine(svc and L.boostHelp:format(svc.Spec() or "?") or L.boostNeedsUpgrade, 1, 1, 1, true)
-        GameTooltip:Show()
-    end)
-    frame.boost:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        tip:AddLine(svc and L.boostHelp:format(svc.Spec() or "?") or L.boostNeedsUpgrade, 1, 1, 1, true)
+    end
     local line = T.Fill(frame, S.surface.hairline, "BORDER")
     line:SetPoint("TOPLEFT", 0, -S.size.header)
     line:SetPoint("TOPRIGHT", 0, -S.size.header)
     line:SetHeight(1)
     -- the drag area must not cover the header controls
-    for _, control in ipairs({ frame.homeButton, frame.search, frame.group, frame.status, frame.faction, frame.boost, frame.close }) do
+    for _, control in ipairs({ frame.homeButton, frame.search, frame.group, frame.status, frame.faction, frame.reward,
+        frame.favorite, frame.boost, frame.close }) do
         control:SetFrameLevel(frame.drag:GetFrameLevel() + 2)
     end
 end
@@ -395,7 +438,6 @@ local function ChainPane()
         region = function(key) Window:Filter(key) end,
         quest = function(id) Pick(id) end,
         menu = function(id) Window:Menu(id) end,
-        boost = function() frame.boost:GetScript("OnClick")(frame.boost) end,
         refresh = function() Window:Refresh() end,
     })
     frame.dash:SetPoint("TOPLEFT")
@@ -449,7 +491,7 @@ function Window:Open(text)
     if text ~= nil and ns.Boost.Active() then
         self:Search("", true)
     elseif text ~= nil then
-        group, status = "all", "all"
+        group, status, reward, favorite = "all", "all", "all", false
         frame.search:SetText(tostring(text))
         self:Search(tostring(text))
     elseif query == nil then self:Search("") else self:UpdateProgress() end
@@ -471,7 +513,8 @@ local function AtCursor()
 end
 
 function Window:Menu(id)
-    local spots, options = ns.Track.Places(id), { { "chain", L.menuChain } }
+    local spots, options = ns.Track.Places(id), { { "chain", L.menuChain },
+        { "favorite", ns.Favorites.Is(id) and L.favoriteRemove or L.favoriteAdd } }
     local g, f = spots.g, spots.f
     local same = g and f and g[1] == f[1] and g[2] == f[2] and g[3] == f[3]
     for _, entry in ipairs({ { "g", same and L.menuGiverTurnIn or L.menuGiver }, { "t", L.menuTarget },
@@ -481,6 +524,9 @@ function Window:Menu(id)
     if ns.Guide.Following() then options[#options + 1] = { "stop", L.guideStop } end
     W.ShowMenu(AtCursor(), options, nil, function(key)
         if key == "chain" then self:Follow(id)
+        elseif key == "favorite" then
+            ns.Favorites.Toggle(id)
+            if favorite then self:Search(query, true) else self:Refresh() end
         elseif key == "stop" then ns.Guide.Stop() if ns.LogRoute then ns.LogRoute.Refresh() end
         else self:Notice(ns.Track.Pin(id, key)) end
     end)

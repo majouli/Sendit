@@ -13,6 +13,8 @@
     item.equipLoc, item.quality, item.level, item.minLevel, item.classID,
     item.subclassID, item.name, item.link
   The cache is per link; Stats.ClearCache() after a level-up (red lines change).
+  Stats.Scope(tbl | nil) -> the scope before: while set, new reads go into tbl instead of the cache (a caller's
+  short-lived reads, e.g. the auction ranking's thousands of variants; dropping tbl frees them)
 
   Source of truth is C_Item.GetItemStats: /gc probe showed it already contains
   the green "Equip:" effects (attack power, spell damage, healing, mp5, defense).
@@ -302,11 +304,18 @@ local function ReadTooltip(link, item, claimable)
     end
 end
 
-local cache = {}
+local cache, scope = {}, nil
+
+function Stats.Scope(tbl)
+    local before = scope
+    scope = tbl
+    return before
+end
 
 function Stats.Read(link)
     if type(link) ~= "string" then return nil end
-    if cache[link] then return cache[link] end
+    local hit = cache[link] or (scope and scope[link])
+    if hit then return hit end
     local name, _, quality, level, minLevel, _, _, _, equipLoc, icon, _, classID, subclassID = C_Item.GetItemInfo(link)
     if not name then return nil end
 
@@ -325,7 +334,8 @@ function Stats.Read(link)
         if w.dps and w.speed then w.dps = w.dps + bonus / w.speed end
     end
     stats.dps = nil
-    cache[link] = item
+    local into = scope or cache
+    into[link] = item
     return item
 end
 

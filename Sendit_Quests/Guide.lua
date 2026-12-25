@@ -1,7 +1,8 @@
 --[[
-  Guide: follow a chain - every known step in chain order: pick up, objective, turn in; one place
-  that ends a quest and starts the next is one step. Left out: done quests, other race / class,
-  quests locked by a done alternative, objectives without a known place.
+  Guide: follow a chain - the player's own way to its goal (Plan), every known step in order: pick up, objective,
+  turn in; one place that ends a quest and starts the next is one step. Left out: quests behind the player (done,
+  implied, or needed by a quest done or in the log), other race / class, quests locked by a done alternative,
+  objectives without a known place.
   With Shortest Path Forever: the steps go to ShortestPathForever.API.NavigateRoute as one itinerary
   (questID / handins), re-sent when quest events change them. Without it: our map pin, moved on.
   Guide.Steps(id) -> { { place, title, actions = { { kind, quest } } } }
@@ -16,8 +17,6 @@ local MAX_STOPS = 64  -- Shortest Path Forever's limit per itinerary
 local following, viaSPF, sent
 
 local Read = ns.Read
-
-local function Done(id) return ns.Progress.State(id) == "done" end
 
 local function Complete(id)
     local api = C_QuestLog
@@ -35,7 +34,7 @@ local function Title(step)
     for _, a in ipairs(step.actions) do
         parts[#parts + 1] = ns.L[VERB[a.kind]]:format(ns.Database.Name(a.quest))
     end
-    return table.concat(parts, " · ")
+    return table.concat(parts, ", ")
 end
 
 function Guide.Steps(id)
@@ -50,9 +49,22 @@ function Guide.Steps(id)
             steps[#steps + 1] = { place = spot, actions = { { kind = kind, quest = quest } } }
         end
     end
-    for _, row in ipairs(ns.Database.Chain(id)) do
+    local rows = ns.Plan.Path(ns.Plan.Goal(id))
+    local behind = {}
+    for i = #rows, 1, -1 do  -- from the goal back: what a taken or passed quest needs lies behind
+        local sid = rows[i].id
+        local state = ns.Progress.State(sid)
+        behind[sid] = behind[sid] or state == "done" or ns.Eligibility.Implied(sid)
+        if behind[sid] or state == "active" then
+            local pre = ns.Database.Prerequisites(sid)
+            for _, list in ipairs({ pre.all, pre.any }) do
+                for _, p in ipairs(list) do behind[p] = true end
+            end
+        end
+    end
+    for _, row in ipairs(rows) do
         local sid = row.id
-        if not Done(sid) and ns.Eligibility.Counts(sid) then
+        if not behind[sid] and ns.Eligibility.Counts(sid) then
             if ns.Progress.State(sid) ~= "active" then Add("g", sid) end
             if not Complete(sid) then Add("t", sid) end
             Add("f", sid)

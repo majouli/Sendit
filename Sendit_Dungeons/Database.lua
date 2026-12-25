@@ -5,11 +5,21 @@
                                       its group finder activity; a rare
                                       (enc 0) by its NPC ID
   Database.Kind(d) -> "Dungeon" | "Raid" | "Open world"
-  Database.Loot(boss) -> { { itemID, chance }, ... } biggest chance first
+  Database.Loot(boss) -> { { itemID, chance, kind, n }, ... } biggest chance first (kind: LootKind)
+  Database.LootKind(row) -> kind, n   what a chance rests on: "server" (a value the classic server data
+                                      states), "split" (its group of n items shares equally, one always drops:
+                                      no measured value), "recorded" (kills seen in game), "listed"
+                                      (hand-collected data), "unknown" (chance 0)
   Database.Drops(d) -> a boss-like card of what drops anywhere in the instance (d.drops) | nil
+  Database.Trash(d | id) -> rows like Loot: what its other creatures drop (best chance per kill) | nil
+  Database.Reputation(d | id) -> { { faction, name, value = best per kill, standing = highest it raises
+                                 (0 hated .. 7 exalted) }, ... } | nil
+  Database.Entry(d | id) -> { level, key = itemID, quests = { questID, ... } } the way in asks | nil
+  (Trash, Reputation, Entry: classic server data; a wing has its own trash and reputation)
   Database.Fit(d, level) -> "fits" (min .. max + 2) | "above" | "below" | "unknown"
   Database.Enterable(d, level);  Database.Search(text, filter, level) (what a text hits: Find)
   Database.SetItem(itemID) -> its client item set ID | nil
+  Database.FoughtWith(d, boss) -> the boss of d whose encounter this one is fought in (boss.with) | nil
 ]]
 local _, ns = ...
 local DB = {}
@@ -61,10 +71,58 @@ function DB.Drops(d)
     return card
 end
 
+-- kinds (Data/Dungeons.lua): one character per loot row; a base-36 digit = a split group of that size,
+-- v..z = one of the larger groups in split[1..5]
+local KINDS = { c = "server", r = "recorded", l = "listed", u = "unknown" }
+local BIG = { v = 1, w = 2, x = 3, y = 4, z = 5 }
+
+local function Kind(boss, row, item, chance)
+    if (boss.recorded and boss.recorded[item]) or not chance or chance <= 0 then
+        return chance and chance > 0 and "recorded" or "unknown"
+    end
+    local ch = boss.kinds and boss.kinds:sub(row, row) or ""
+    if KINDS[ch] then return KINDS[ch] end
+    local n = BIG[ch] and boss.split and boss.split[BIG[ch]] or tonumber(ch, 36)
+    if n then return "split", n end
+    return "unknown"
+end
+
 function DB.Loot(boss)
     local out = {}
-    for i = 1, #boss.loot, 2 do out[#out + 1] = { boss.loot[i], boss.loot[i + 1] } end
+    for i = 1, #boss.loot, 2 do
+        local item, chance = boss.loot[i], boss.loot[i + 1]
+        local kind, n = Kind(boss, (i + 1) / 2, item, chance)
+        out[#out + 1] = { item, chance, kind, n }
+    end
     return out
+end
+
+function DB.LootKind(row) return row[3], row[4] end
+
+local function Of(d) return type(d) == "number" and byId[d] or d end
+
+function DB.Trash(d)
+    d = Of(d)
+    local trash = d and d.trash
+    return trash and #trash.loot > 0 and DB.Loot(trash) or nil
+end
+
+function DB.Reputation(d)
+    d = Of(d)
+    local rep = d and d.rep
+    if not rep then return nil end
+    local out = {}
+    for i = 1, #rep, 3 do
+        local id = rep[i]
+        out[#out + 1] = { faction = id, name = Names().factions[id] or ns.dungeonNames.enUS.factions[id] or ("#" .. id),
+                          value = rep[i + 1], standing = rep[i + 2] }
+    end
+    return out
+end
+
+function DB.Entry(d)
+    d = Of(d)
+    return d and d.entry or nil
 end
 
 function DB.Enterable(d, level)
@@ -79,6 +137,14 @@ function DB.Fit(d, level)
 end
 
 function DB.SetItem(itemID) return ns.setItems[itemID] end
+
+function DB.FoughtWith(d, boss)
+    if not (d and boss and boss.with) then return nil end
+    for _, other in ipairs(d.bosses) do
+        if other ~= boss and other.enc == boss.with then return other end
+    end
+    return nil
+end
 
 local FILTERS = {
     all = function() return true end,

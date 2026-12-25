@@ -235,7 +235,7 @@ function Sight.Fit(v, readings, q, opts)
     end
     local rms = sqrt(sum / max(#readings, 1))
     -- the ground doubt: the position block of the inverse normal matrix (one weighted pixel of noise), the readings'
-    -- alone
+    -- alone, times the noise they show
     local doubt = math.huge
     local prior = opts.prior
     if A then
@@ -254,7 +254,13 @@ function Sight.Fit(v, readings, q, opts)
             local col = Linear(M, e, n, stepBuf)
             var[axis] = col and col[axis]
         end
-        if var[1] and var[2] and var[1] >= 0 and var[2] >= 0 then doubt = sqrt(var[1] + var[2]) end
+        if var[1] and var[2] and var[1] >= 0 and var[2] >= 0 then
+            -- the noise: weighted misfit over the degrees of freedom, never below one unit (far markers that miss
+            -- widely leave a long valley of places that explain them alike)
+            local wsum = 0
+            for i = 1, 2 * #readings do wsum = wsum + res[i] * res[i] end
+            doubt = sqrt(var[1] + var[2]) * max(1, sqrt(wsum / max(2 * #readings - n, 1)))
+        end
     end
     return q, rms, told, doubt
 end

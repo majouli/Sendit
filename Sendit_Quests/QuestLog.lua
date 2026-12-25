@@ -41,7 +41,7 @@ local function Attach()
     local holder = CreateFrame("Frame", "SenditQuestsQuestLogEntry", parent)
     holder:SetPoint("TOPLEFT", parent, "BOTTOMLEFT", 4, -4)
     Sendit.ownFrames[holder] = true
-    local b = Sendit.Widgets.Button(holder, function() return "Sendit · " .. ns.L.chain end, function()
+    local b = Sendit.Widgets.Button(holder, function() return "Sendit: " .. ns.L.chain end, function()
         ns.Window:OpenQuest(lastSelection or ns.Progress.Selected())
     end)
     b:SetPoint("TOPLEFT")
@@ -56,7 +56,7 @@ events:RegisterEvent("PLAYER_REGEN_ENABLED")
 events:SetScript("OnEvent", Attach)
 Sendit.OnSettingsChanged(function()
     if ns.questButton then
-        ns.questButton:SetLabel("Sendit · " .. ns.L.chain)
+        ns.questButton:SetLabel("Sendit: " .. ns.L.chain)
         ns.questButton:GetParent():SetWidth(ns.questButton:GetWidth())
     end
 end)

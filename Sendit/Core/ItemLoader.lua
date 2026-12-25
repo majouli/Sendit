@@ -1,7 +1,7 @@
 --[[
   ItemLoader: brings the data of items a scanner (ItemRatings) waits for from the server. The items wait in their
   order and are asked for in turn (round robin: every waiting item gets its request before any is asked again), at
-  most REQUESTS a second per loader, again after growing gaps (GAPS s); after the last gap the item is lost
+  most REQUESTS a second over all loaders and ItemLoader.Take's callers, again after growing gaps (GAPS s); after the last gap the item is lost
   ("timeout"). The server's own "no such item" (GET_ITEM_INFO_RECEIVED with success false) loses it at once
   ("failed"); its "here it is" lets the scanner try it in the next step (an asked item is also looked at every POLL s:
   the event may have gone to another addon's earlier request).
@@ -10,6 +10,9 @@
   loader.Step(now, Spent, Try, Lost)           Try(itemID) -> true: answered, it leaves; Lost(itemID, "failed" | "timeout");
                                                Spent() -> true: the frame's budget is used up
   loader.Count() -> items waiting;  loader.Has(itemID) -> it waits here;  loader.Clear()
+  Sendit.ItemLoader.Take([now, who]) -> true: one request of this second's shared REQUESTS may go out (for code that
+  asks the server itself: who = "scan", "rank", "wardrobe", ...). Fair shares: while others asked within ACTIVE s,
+  each caller (every loader is one) gets at most an equal part of the second, so nobody starves another.
 ]]
 local _, ns = ...
 local ItemLoader = {}
@@ -20,6 +23,24 @@ local GAPS = { 2, 4, 8 }       -- seconds after the 1st, 2nd and 3rd request bef
 local POLL = 0.25              -- seconds between looks whether an asked item came without its event
 
 local watchers = {}            -- itemID -> { [loader] = true }: who waits for the server's answer
+local ACTIVE = 2               -- seconds a caller counts as asking (for the fair share)
+local second, sent = 0, 0      -- the shared limit: requests in this second
+local asked, used = {}, {}     -- caller -> when it last asked / requests in this second
+
+function ItemLoader.Take(now, who)
+    now = now or GetTime()
+    who = who or "other"
+    local s = math.floor(now)
+    if s ~= second then second, sent, used = s, 0, {} end
+    asked[who] = now
+    local callers = 0
+    for k, at in pairs(asked) do
+        if now - at <= ACTIVE then callers = callers + 1 else asked[k] = nil end
+    end
+    if sent >= REQUESTS or (used[who] or 0) >= math.ceil(REQUESTS / callers) then return false end
+    sent, used[who] = sent + 1, (used[who] or 0) + 1
+    return true
+end
 
 local function Answer(itemID, success)
     if not ns.Safe.IsNumber(itemID) or ns.Safe.IsSecret(success) then return end
@@ -48,7 +69,6 @@ end
 function ItemLoader.New(log)
     local loader = {}
     local order, state, cursor = {}, {}, 1
-    local second, sent = 0, 0
 
     local function Watch(itemID, on)
         local list = watchers[itemID]
@@ -74,13 +94,7 @@ function ItemLoader.New(log)
         Watch(itemID, true)
     end
 
-    local function MayRequest(now)
-        local s = math.floor(now)
-        if s ~= second then second, sent = s, 0 end
-        if sent >= REQUESTS then return false end
-        sent = sent + 1
-        return true
-    end
+    local function MayRequest(now) return ItemLoader.Take(now, loader) end
 
     -- "done" (it leaves), "denied" (due, but the request limit is used up) or nil (it waits on)
     local function Visit(itemID, s, now, Try, Lost)

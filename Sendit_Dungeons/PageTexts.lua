@@ -1,7 +1,7 @@
 --[[
   PageTexts: the dungeon page's texts in five languages, merged into ns.L by Locale.lua - the ability hints
-  (hint<Kind>, Data/SpellHints.lua bits), the guide's role tags (role<Kind>), the boss line, the story, the quests and
-  the way in.
+  (hint<Kind>, Data/SpellHints.lua bits), the guide's role tags (role<Kind>), the boss line, the story, the quests,
+  the way in, the page strip, the role switch, recorded runs, chance labels and the drops page.
 ]]
 local _, ns = ...
 ns.pageTexts = {
@@ -16,6 +16,14 @@ ns.pageTexts = {
         questsHere = "Quests here", questReady = "Turn in", questActive = "In your log", questOpen = "Available",
         questLater = "Later", questDone = "Done", questTip = "Click: open it in Sendit Quests",
         access = "Way in", accessKey = "Key: %s", accessQuest = "Quest: %s",
+        overview = "Overview", drops = "Drops", allDrops = "Everything the instance drops", previous = "Previous", next = "Next",
+        killed = "Killed", loot = "Loot", bossesHere = "Bosses", roleAll = "All", roleTankShort = "Tank", roleHealerShort = "Healer",
+        roleDamageShort = "Damage", fromRuns = "Typical fight", runFight = "Fight: %s",
+        runDeaths = "Player deaths per kill: %s", runKillers = "Killed most by: %s", meleeSwing = "Melee swing",
+        runClear = "Median clear time: %s", runClearWhole = "Median clear time of the whole instance: %s",
+        oneOfTip = "This boss drops one of these %d items", chanceUnknown = "Drop chance unknown",
+        moreQuests = "+%d more in Sendit Quests", questGains = "Quest rewards for you", lootPartial = "The loot list may be incomplete.",
+        dropsFiltered = "Filtered by: %s", dropsNone = "No drop matches the filter.",  questReward = "Reward of: %s", questChoice = "one to choose", trash = "Other creatures", entryLevel = "Level %d to enter", reputation = "Reputation: %s", repUpTo = "up to %s",
     },
     deDE = {
         hintInterrupt = "Unterbrechbar", hintMagic = "Magie: bannen", hintCurse = "Fluch: entfernen", hintPoison = "Gift: heilen",
@@ -28,6 +36,14 @@ ns.pageTexts = {
         questsHere = "Quests hier", questReady = "Abgeben", questActive = "Im Log", questOpen = "Annehmbar",
         questLater = "Später", questDone = "Erledigt", questTip = "Klick: in Sendit Quests öffnen",
         access = "Zugang", accessKey = "Schlüssel: %s", accessQuest = "Quest: %s",
+        overview = "Übersicht", drops = "Gesamtbeute", allDrops = "Alles, was die Instanz fallen lässt", previous = "Zurück", next = "Weiter",
+        killed = "Besiegt", loot = "Beute", bossesHere = "Bosse", roleAll = "Alle", roleTankShort = "Tank", roleHealerShort = "Heiler",
+        roleDamageShort = "Schaden", fromRuns = "Typischer Kampf", runFight = "Kampf: %s",
+        runDeaths = "Spielertode pro Sieg: %s", runKillers = "Am häufigsten getötet durch: %s", meleeSwing = "Nahkampfschlag",
+        runClear = "Mittlere Laufzeit: %s", runClearWhole = "Mittlere Laufzeit der ganzen Instanz: %s",
+        oneOfTip = "Dieser Boss lässt eines von %d Teilen fallen", chanceUnknown = "Dropchance unbekannt",
+        moreQuests = "+%d weitere in Sendit Quests", questGains = "Questbelohnungen für dich", lootPartial = "Die Beuteliste ist vielleicht unvollständig.",
+        dropsFiltered = "Gefiltert nach: %s", dropsNone = "Keine Beute passt zum Filter.",  questReward = "Belohnung von: %s", questChoice = "eine zur Wahl", trash = "Andere Gegner", entryLevel = "Zutritt ab Stufe %d", reputation = "Ruf: %s", repUpTo = "bis %s",
     },
     frFR = {
         hintInterrupt = "Interruptible", hintMagic = "Magie : dissiper", hintCurse = "Malédiction : délivrer",
@@ -41,6 +57,14 @@ ns.pageTexts = {
         questsHere = "Quêtes ici", questReady = "À rendre", questActive = "Dans le journal", questOpen = "Disponible",
         questLater = "Plus tard", questDone = "Terminée", questTip = "Clic : l'ouvrir dans Sendit Quests",
         access = "Accès", accessKey = "Clé : %s", accessQuest = "Quête : %s",
+        overview = "Aperçu", drops = "Tout le butin", allDrops = "Tout ce que l'instance donne", previous = "Précédent", next = "Suivant",
+        killed = "Vaincu", loot = "Butin", bossesHere = "Boss", roleAll = "Tous", roleTankShort = "Tank", roleHealerShort = "Soigneur",
+        roleDamageShort = "Dégâts", fromRuns = "Combat typique", runFight = "Combat : %s",
+        runDeaths = "Morts de joueurs par victoire : %s", runKillers = "Tués le plus souvent par : %s", meleeSwing = "Coup de mêlée",
+        runClear = "Durée médiane : %s", runClearWhole = "Durée médiane de toute l'instance : %s",
+        oneOfTip = "Ce boss lâche un objet parmi ces %d", chanceUnknown = "Chance de butin inconnue",
+        moreQuests = "+%d autres dans Sendit Quests", questGains = "Récompenses de quête pour vous", lootPartial = "La liste du butin est peut-être incomplète.",
+        dropsFiltered = "Filtré par : %s", dropsNone = "Aucun butin ne correspond au filtre.",  questReward = "Récompense de : %s", questChoice = "une au choix", trash = "Autres créatures", entryLevel = "Accès dès le niveau %d", reputation = "Réputation : %s", repUpTo = "jusqu'à %s",
     },
     esES = {
         hintInterrupt = "Interrumpible", hintMagic = "Magia: disipar", hintCurse = "Maldición: quitar", hintPoison = "Veneno: curar",
@@ -53,6 +77,14 @@ ns.pageTexts = {
         questsHere = "Misiones aquí", questReady = "Entregar", questActive = "En tu registro", questOpen = "Disponible",
         questLater = "Más tarde", questDone = "Hecha", questTip = "Clic: abrirla en Sendit Quests",
         access = "Acceso", accessKey = "Llave: %s", accessQuest = "Misión: %s",
+        overview = "Resumen", drops = "Todo el botín", allDrops = "Todo lo que suelta la instancia", previous = "Anterior", next = "Siguiente",
+        killed = "Derrotado", loot = "Botín", bossesHere = "Jefes", roleAll = "Todos", roleTankShort = "Tanque", roleHealerShort = "Sanador",
+        roleDamageShort = "Daño", fromRuns = "Combate típico", runFight = "Combate: %s",
+        runDeaths = "Muertes de jugadores por victoria: %s", runKillers = "Más muertes por: %s", meleeSwing = "Golpe cuerpo a cuerpo",
+        runClear = "Tiempo mediano: %s", runClearWhole = "Tiempo mediano de toda la instancia: %s",
+        oneOfTip = "Este jefe suelta uno de estos %d objetos", chanceUnknown = "Probabilidad desconocida",
+        moreQuests = "+%d más en Sendit Quests", questGains = "Recompensas de misión para ti", lootPartial = "La lista de botín puede estar incompleta.",
+        dropsFiltered = "Filtrado por: %s", dropsNone = "Ningún botín coincide con el filtro.",  questReward = "Recompensa de: %s", questChoice = "una a elegir", trash = "Otras criaturas", entryLevel = "Acceso desde el nivel %d", reputation = "Reputación: %s", repUpTo = "hasta %s",
     },
     ruRU = {
         hintInterrupt = "Можно прервать", hintMagic = "Магия: рассеять", hintCurse = "Проклятие: снять",
@@ -66,5 +98,13 @@ ns.pageTexts = {
         questsHere = "Задания здесь", questReady = "Сдать", questActive = "В журнале", questOpen = "Доступно",
         questLater = "Позже", questDone = "Выполнено", questTip = "Щелчок: открыть в Sendit Quests",
         access = "Вход", accessKey = "Ключ: %s", accessQuest = "Задание: %s",
+        overview = "Обзор", drops = "Вся добыча", allDrops = "Всё, что падает в подземелье", previous = "Назад", next = "Далее",
+        killed = "Убит", loot = "Добыча", bossesHere = "Боссы", roleAll = "Все", roleTankShort = "Танк", roleHealerShort = "Лекарь",
+        roleDamageShort = "Урон", fromRuns = "Типичный бой", runFight = "Бой: %s",
+        runDeaths = "Смертей игроков за победу: %s", runKillers = "Чаще всего убивает: %s", meleeSwing = "Удар в ближнем бою",
+        runClear = "Среднее время прохождения: %s", runClearWhole = "Среднее время всего подземелья: %s",
+        oneOfTip = "Босс оставляет один из этих %d предметов", chanceUnknown = "Шанс неизвестен",
+        moreQuests = "Ещё %d в Sendit Quests", questGains = "Награды за задания для вас", lootPartial = "Список добычи может быть неполным.",
+        dropsFiltered = "Фильтр: %s", dropsNone = "Нет добычи под фильтр.",  questReward = "Награда за: %s", questChoice = "одна на выбор", trash = "Другие существа", entryLevel = "Вход с уровня %d", reputation = "Репутация: %s", repUpTo = "до %s",
     },
 }

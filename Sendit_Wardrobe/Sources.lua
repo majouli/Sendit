@@ -146,7 +146,7 @@ local function Services(it, out)
     if prices then unit, count = prices.Get(it.id) end
     if unit then
         out[#out + 1] = { kind = "auction", item = it.id, title = L.auction,
-            detail = Sources.Money(unit) .. "  ·  " .. L.listed:format(count or 1), price = unit }
+            detail = Sources.Money(unit) .. ", " .. L.listed:format(count or 1), price = unit }
     end
 end
 

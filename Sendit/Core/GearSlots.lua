@@ -3,7 +3,7 @@
   Sendit.GearSlots.GROUPS = { { key, locs = { equipLoc, ... }, own = locale key | nil } }
   GearSlots.Group(equipLoc) -> key | nil;  GearSlots.Label(group, L) -> the slot's client name in the suite language or L[own]
   GearSlots.On(db, key) / Set(db, key, on)   db.boostSlots[key] = false: off
-  GearSlots.ARMOR = { subclassID, ... } (cloth .. plate);  ArmorOn(db, sub) / SetArmor(db, sub, on)   db.boostArmor[sub] = false: off
+  GearSlots.ARMOR = { subclassID, ... } (cloth .. plate);  ArmorOn(db, sub) / SetArmor(db, sub, on)   db.boostArmor[sub] = false: off; never none (all off = all on)
   GearSlots.ArmorLabel(sub) -> the client's name;  GearSlots.Wanted(db, equipLoc, itemID) -> slot and armor type on
 ]]
 local _, ns = ...
@@ -40,15 +40,22 @@ end
 GearSlots.ARMOR = { 1, 2, 3, 4 }
 local ARMOR_CLASS = 4
 
+-- none on (an old save) counts as all on
 function GearSlots.ArmorOn(db, sub)
     local armor = db and db.boostArmor
-    return not (armor and armor[sub] == false)
+    if not armor or armor[sub] ~= false then return true end
+    for _, s in ipairs(GearSlots.ARMOR) do if armor[s] ~= false then return false end end
+    return true
 end
 
+-- the last type on stays on: never none
 function GearSlots.SetArmor(db, sub, on)
     if not db then return end
-    db.boostArmor = db.boostArmor or {}
-    db.boostArmor[sub] = on and true or false
+    local armor, any = {}, false
+    for _, s in ipairs(GearSlots.ARMOR) do armor[s] = GearSlots.ArmorOn(db, s) end
+    armor[sub] = on and true or false
+    for _, s in ipairs(GearSlots.ARMOR) do any = any or armor[s] end
+    if any then db.boostArmor = armor end
 end
 
 function GearSlots.ArmorLabel(sub) return ns.Locale.SubClass(ARMOR_CLASS, sub) or tostring(sub) end

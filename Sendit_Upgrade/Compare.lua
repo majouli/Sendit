@@ -5,8 +5,9 @@
     primary / secondary = { label, unit, pct, abs } - pct = change of the whole character;
     primary.slotPct = gain against what the worn item itself is worth (nil: empty slot / adds nothing)
     breakdown = { { name, value } }, levelGate, item
-  Compare.Gain(link) -> { status, primary = { key, pct, abs }, levelGate, item } - the primary metric
-    only (no secondary, slotPct or breakdown): the auction list's rating, one model run per slot
+  Compare.Gain(link[, specKey, ctx]) -> { status, primary = { key, pct, abs }, levelGate, item } - the primary
+    metric only (no secondary, slotPct or breakdown): the auction list's rating, one model run per slot; ctx: a
+    context the caller holds (one character state for a whole pass) instead of the current one
   Compare.Pair(linkA, linkB) -> both rated in one slot;  Compare.Context() -> ctx (cached 1 s)
   Compare.Usability(item, level) -> unusable, levelGate (red tooltip lines)
   Rings and trinkets: the better of the two replacements counts.
@@ -252,12 +253,13 @@ function Compare.WeaponScore(link, specKey)
 end
 
 -- { item, slots, ctx, gate }, or nil and the result that ends the rating (nil: not wearable)
-local function Prepare(link, specKey)
+local function Prepare(link, specKey, held)
     local item = ns.Stats.Read(link)
     if not item then return nil, { status = "loading" } end
     local slots = Compare.SlotsFor(item)
     if not slots then return nil, nil end
-    local ctx, reason = Compare.Context()
+    local ctx, reason = held, nil
+    if not ctx then ctx, reason = Compare.Context() end
     if not ctx then return nil, { status = reason, item = item } end
     ctx = ForSpec(ctx, specKey)
     if not ctx then return nil, { status = "noCompare", item = item } end
@@ -296,8 +298,8 @@ local function Base(ctx)
     return v
 end
 
-function Compare.Gain(link, specKey)
-    local p, stop = Prepare(link, specKey)
+function Compare.Gain(link, specKey, held)
+    local p, stop = Prepare(link, specKey, held)
     if not p then return stop end
     local item, ctx = p.item, p.ctx
     local fn, best = ctx.spec.primary.fn, nil

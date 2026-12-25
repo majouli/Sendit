@@ -2,17 +2,18 @@
   Scan: one read of the whole auction house (C_AuctionHouse.ReplicateItems) into candidates, READ rows
   per tick (at most BUDGET ms) so the game never stalls. A candidate = one item (id + suffix + bonus ids)
   with its cheapest buyout and the number of auctions. Kept: buyout gear the character can use
-  (the row's "usable"), not its own auctions; the slot, quality and price filters apply when ranking,
-  so they work on a kept scan too. A finished scan is kept in Sendit_UpgradeDB.auctionLast = { at, auctions,
-  items } (items in Web's string format; Scan.Compact(last) turns a list kept before into it).
+  (the row's "usable"), not its own auctions - the whole house, whatever the filters show (they apply when
+  ranking, so they work on a kept scan too). A finished scan is kept in Sendit_UpgradeDB.auctionLast = { at,
+  auctions, items } (items in Web's string format; Scan.Compact(last) turns a list kept before into it).
   Scan.Start(onChange) / Stop() / State() -> { phase, done, total, open, auctions, candidates, missing, at }
     phase "loading" | "reading" | "items" | "done" | "throttled" | "closed"; Scan.WaitMinutes()
   Scan.Last() -> at, auctions, web | nil;  Scan.LoadLast(onChange) -> the newer of the kept scan and the
-    web data (Auction/Web.lua, state.web) as a finished scan
+    web data (Auction/Web.lua, state.web) as a finished scan;  Scan.Source() -> that data's items string,
+    wearableOnly, at, auctions, web (for a decode in parts);  Scan.Free() lets a finished scan's candidates go
   Rules (a flood of item requests and link reads crashes the client):
   - a row's link is read only when the client has all its data (the row's hasAllInfo);
-  - rows without: their item is asked for once per scan, at most REQUESTS per second, whatever the
-    filters show (they only filter the list); phase "items" then waits for the client
+  - rows without: their item is asked for once per scan within the suite's shared request limit
+    (Sendit.ItemLoader.Take), whatever the filters show; phase "items" then waits for the client
     (GET_ITEM_INFO_RECEIVED) until every row came, nothing arrived for QUIET s or ITEMS_MAX s passed;
   - the full read is shared by every addon once per COOLDOWN: any full read the client gets (also
     another addon's) starts it; until it ends the client's last answer is read again, else the kept
@@ -26,14 +27,14 @@ ns.AuctionScan = Scan
 
 local AH = C_AuctionHouse
 local READ, BUDGET, STEP, SETTLE, TIMEOUT = 400, 4, 0.03, 1.0, 60  -- BUDGET: ms
-local REQUESTS, QUIET, ITEMS_MAX, LOOK = 20, 8, 90, 0.5
+local QUIET, ITEMS_MAX, LOOK = 8, 90, 0.5
 local Clock = debugprofilestop or function() return 0 end
 local COOLDOWN = 15 * 60
 local Plain = Sendit.Safe.IsPlain
 
 local state = { phase = "idle", done = 0, total = 0, auctions = 0, candidates = {} }
 local generation, onChange, byKey, me = 0, nil, {}, nil
-local requested, requestSecond, requestCount = {}, 0, 0
+local requested = {}
 local pending, arrivedAt, itemsFrom = {}, 0, 0
 local pricedRows = {}  -- rows read again in phase "items" give their price once
 
@@ -76,11 +77,7 @@ function Scan.WaitMinutes()
 end
 
 local function Request(itemID)
-    if requested[itemID] then return end
-    local second = math.floor(GetTime())
-    if second ~= requestSecond then requestSecond, requestCount = second, 0 end
-    if requestCount >= REQUESTS then return end
-    requestCount = requestCount + 1
+    if requested[itemID] or not Sendit.ItemLoader.Take(nil, "scan") then return end
     requested[itemID] = true
     if C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, itemID) end
 end
@@ -175,12 +172,25 @@ function Scan.Last()
     if last then return last.at, last.auctions, false end
 end
 
-function Scan.LoadLast(fn)
+-- the newer data as Web's string: items, wearableOnly (web data: the character's skills decide), at, auctions, web
+function Scan.Source()
     local at, auctions, web = Scan.Last()
-    if not at then return false end
+    if not at then return nil end
+    if web then return _G["SenditAuctionData"].items, true, at, auctions, true end
+    return Kept().items, false, at, auctions, false
+end
+
+-- a finished scan's candidates are let go (the window closed); the kept string stays
+function Scan.Free()
+    if not (state.phase == "loading" or state.phase == "reading" or state.phase == "items") then state.candidates = {} end
+end
+
+function Scan.LoadLast(fn)
+    local items, wearableOnly, at, auctions, web = Scan.Source()
+    if not items then return false end
     onChange = fn
     generation = generation + 1
-    local list = web and Web.Candidates() or Web.Decode(Kept().items, false)
+    local list = Web.Decode(items, wearableOnly)
     state = { phase = "done", done = 0, total = 0, open = 0, auctions = auctions, candidates = list, missing = 0,
               at = at, kept = true, web = web }
     Changed()

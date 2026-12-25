@@ -88,23 +88,33 @@ local Call = Sendit.Safe.Call
 local function Debug(...) if ns.Debug then ns.Debug(...) end end
 local function Wrap(a) return (a + math.pi) % (2 * math.pi) - math.pi end
 
--- where the instance lies (world): the mean of its spots with a height, else its map's middle at its rooms' height
+-- the middle of the instance: its bosses' spots with a height, else its map's middle at its rooms' height - but
+-- when that middle lies beyond the Locator's reach (FAR) of the bosses (a raid in the open like Hyjal Summit, whose
+-- map spans the continent), the bosses' own middle
 local function Center(id)
-    local sx, sy, sz, n = 0, 0, 0, 0
-    for _, s in ipairs(ns.spots and ns.spots[id] or {}) do
-        if s.z then sx, sy, sz, n = sx + s.x, sy + s.y, sz + s.z, n + 1 end
-    end
-    if n > 0 then return { x = sx / n, y = sy / n, z = sz / n } end
     local map = ns.maps and ns.maps[id]
-    local a = map and map.w2p
-    if not a then return { x = 0, y = 0, z = 0 } end
-    local det = a[1] * a[5] - a[2] * a[4]
-    local px, py = (map.w or 0) / 2 - a[3], (map.h or 0) / 2 - a[6]
     local z, zn = 0, 0
-    for _, g in ipairs(map.groups or {}) do
+    for _, g in ipairs(map and map.groups or {}) do
         if g.z then z, zn = z + (g.z[1] + g.z[2]) / 2, zn + 1 end
     end
-    return { x = (a[5] * px - a[2] * py) / det, y = (a[1] * py - a[4] * px) / det, z = zn > 0 and z / zn or 0 }
+    local roomZ = zn > 0 and z / zn or 0
+    local sx, sy, sz, n, ax, ay, an = 0, 0, 0, 0, 0, 0, 0
+    for _, s in ipairs(ns.spots and ns.spots[id] or {}) do
+        if s.z then sx, sy, sz, n = sx + s.x, sy + s.y, sz + s.z, n + 1 end
+        ax, ay, an = ax + s.x, ay + s.y, an + 1
+    end
+    if n > 0 then return { x = sx / n, y = sy / n, z = sz / n } end
+    local a = map and map.w2p
+    local mid = { x = 0, y = 0, z = roomZ }
+    if a then
+        local det = a[1] * a[5] - a[2] * a[4]
+        local px, py = (map.w or 0) / 2 - a[3], (map.h or 0) / 2 - a[6]
+        mid.x, mid.y = (a[5] * px - a[2] * py) / det, (a[1] * py - a[4] * px) / det
+    end
+    if an > 0 and (mid.x - ax / an) ^ 2 + (mid.y - ay / an) ^ 2 > FAR * FAR then
+        return { x = ax / an, y = ay / an, z = roomZ }
+    end
+    return mid
 end
 Locator.Center = Center
 

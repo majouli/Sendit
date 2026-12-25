@@ -43,7 +43,7 @@ local function Subtitle(c)
     local s = ("|cff%02x%02x%02x%s|r"):format(math.floor(r * 255), math.floor(g * 255), math.floor(b * 255), L.BATTLENET)
     if c.target then s = s .. "  " .. MUTED .. c.target .. "|r" end
     local game = W.BNGame(c)
-    if game then s = s .. MUTED .. " · " .. L.PLAYING:format(game) .. "|r" end
+    if game then s = s .. MUTED .. ", " .. L.PLAYING:format(game) .. "|r" end
     return s
 end
 

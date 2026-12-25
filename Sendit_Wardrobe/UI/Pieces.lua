@@ -216,8 +216,8 @@ function Pieces.Create(parent)
         self.scroll.content:SetHeight(math.max(1, y))
         local have, total = Collection.Count(ids)
         local text = used == 0 and "" or L.summary:format(have, total)
-        if buyable > 0 then text = text .. "  ·  " .. L.summaryCost:format(buyable, Sources.Money(cost)) end
-        if missing == 0 and used > 0 then text = text .. "  ·  " .. L.summaryDone end
+        if buyable > 0 then text = text .. ", " .. L.summaryCost:format(buyable, Sources.Money(cost)) end
+        if missing == 0 and used > 0 then text = text .. ", " .. L.summaryDone end
         self.summary:SetText(text)
     end
     return panel

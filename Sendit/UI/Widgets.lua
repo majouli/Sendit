@@ -193,7 +193,9 @@ function W.Chevron(parent, color, dir)
 end
 
 -- W.ShowMenu(anchor, { { value, text } }, current, onSelect); current may be a function(value) -> lit (switches:
--- several lit at once); { value, text, heading = true } is a group's caption. A click elsewhere, Escape or the anchor again closes it; the click elsewhere still
+-- several lit at once); { value, text, heading = true } is a group's caption (a line above it after the first);
+-- detail = a dimmed text on the right; action = an entry that makes something (accent, a line above it). At least
+-- as wide as its anchor, opaque, with a shadow. A click elsewhere, Escape or the anchor again closes it; the click elsewhere still
 -- reaches what lies there (GLOBAL_MOUSE_DOWN, no screen-wide catcher: the game world stays usable).
 local menu, menuAnchor
 
@@ -215,45 +217,63 @@ local function BuildMenu()
         HideMenu()
     end)
     menu:EnableMouse(true)
-    T.Fill(menu, "panel", "BACKGROUND"):SetAllPoints()
+    menu:SetToplevel(true)
+    local shadow = T.Fill(menu, "shadow", "BACKGROUND", -8)
+    shadow:SetPoint("TOPLEFT", -3, 1)
+    shadow:SetPoint("BOTTOMRIGHT", 4, -5)
+    T.Fill(menu, "panelAlt", "BACKGROUND"):SetAllPoints()
     T.Border(menu, "border")
     menu.items = {}
 end
+
+local ITEM, HEAD, PAD = 26, 24, 4  -- an entry's height, a caption's, the menu's inner edge
 
 function W.ShowMenu(anchor, options, current, onSelect)
     if not menu then BuildMenu() end
     if menu:IsShown() and menuAnchor == anchor then return HideMenu() end
     menuAnchor = anchor
-    local width = 150
+    local width, y = math.max(150, anchor:GetWidth() or 0), PAD
     for i, opt in ipairs(options) do
         local b = menu.items[i]
         if not b then
             b = CreateFrame("Button", nil, menu)
-            b:SetHeight(26)
-            b:SetPoint("TOPLEFT", 1, -4 - (i - 1) * 26)
             b:SetPoint("RIGHT", -1, 0)
             T.Fill(b, "hover", "HIGHLIGHT"):SetAllPoints()
             b.dot = T.Fill(b, "accent", "ARTWORK")
             b.dot:SetSize(4, 4)
             b.dot:SetPoint("LEFT", 10, 0)
             b.text = T.Text(b, "label", "text")
-            b.text:SetPoint("LEFT", 22, 0)
+            b.detail = T.Text(b, "caption", "textMuted")
+            b.detail:SetPoint("RIGHT", -12, 0)
+            b.line = T.Fill(b, "border", "ARTWORK")
+            b.line:SetHeight(1)
+            b.line:SetPoint("TOPLEFT", 8, 0)
+            b.line:SetPoint("TOPRIGHT", -8, 0)
             menu.items[i] = b
         end
+        local h = opt.heading and HEAD or ITEM
+        b:SetHeight(h)
+        b:SetPoint("TOPLEFT", 1, -y)
+        y = y + h
         b.text:SetText(opt[2])
-        width = math.max(width, b.text:GetStringWidth() + 44)
+        b.detail:SetText(opt.detail or "")
+        b.detail:SetShown(opt.detail ~= nil)
+        b.line:SetShown((opt.heading or opt.action) and i > 1 or false)
+        width = math.max(width, b.text:GetStringWidth() + (opt.detail and b.detail:GetStringWidth() + 24 or 0) + 44)
         b:EnableMouse(not opt.heading)  -- a heading: a group's caption, not to click
         b.text:ClearAllPoints()
-        b.text:SetPoint("LEFT", opt.heading and 10 or 22, 0)
+        b.text:SetPoint("LEFT", opt.heading and 10 or 22, opt.heading and -3 or 0)
         if opt.heading then
             b.dot:Hide()
+            T.SetFont(b.text, 10)
             T.Paint(b.text, "textMuted")
             b:SetScript("OnClick", nil)
         else
             local on
             if type(current) == "function" then on = current(opt[1]) == true else on = opt[1] == current end
             b.dot:SetShown(on)
-            T.Paint(b.text, on and "accent" or "text")
+            T.SetFont(b.text, 12)
+            T.Paint(b.text, (on or opt.action) and "accent" or "text")
             b:SetScript("OnClick", function()
                 ClickSound()
                 HideMenu()
@@ -263,7 +283,7 @@ function W.ShowMenu(anchor, options, current, onSelect)
         b:Show()
     end
     for i = #options + 1, #menu.items do menu.items[i]:Hide() end
-    menu:SetSize(width, #options * 26 + 8)
+    menu:SetSize(width, y + PAD)
     menu:ClearAllPoints()
     menu:SetPoint("TOPRIGHT", anchor, "BOTTOMRIGHT", 0, -2)
     menu:Show()

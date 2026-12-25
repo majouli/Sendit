@@ -5,6 +5,8 @@
   A bag item of the best set (c.owned) shows "in your bags" and an equip button (Auction/Best.lua).
   Row.Create(parent) / Row.Paint(row, candidate, width, pct) - pct: the gain shown instead of c.pct (the
   item's share of the best set; false: with the main hand); Row.HEIGHT; Row.Money(copper) -> coin text
+  The confirm click buys only the offer the row painted, and only once the row has shown that variant for STEADY s
+  (the list grows and re-sorts while it is rated: a click aimed at another row never buys).
 ]]
 local _, ns = ...
 local L, AL = ns.L, ns.AL
@@ -14,7 +16,7 @@ local Row = {}
 ns.AuctionRow = Row
 
 Row.HEIGHT = 50
-local ICON, BUY_W, PRICE_W = 34, 96, 110
+local ICON, BUY_W, PRICE_W, STEADY = 34, 96, 110, 0.5
 
 local COIN = "|TInterface\\MoneyFrame\\UI-%sIcon:0:0:2:0|t"
 function Row.Money(copper)
@@ -44,7 +46,8 @@ local function Gain(c, pct)
     return s .. " % " .. (c.unit and L[c.unit] or "")
 end
 
-local LABELS = { searching = "searching", ready = "confirm", buying = "searching", bought = "bought", gone = "gone" }
+local LABELS = { searching = "searching", ready = "confirm", buying = "searching", bought = "bought", gone = "gone",
+    unknown = "unknown" }
 
 function Row.Create(parent)
     local r = CreateFrame("Button", nil, parent)
@@ -63,7 +66,14 @@ function Row.Create(parent)
         local c = self.c
         if not c then return end
         if c.owned then return ns.AuctionBest.Equip(c) end
-        if c.buy == "ready" then Buy.Confirm(c) elseif not c.buy then Buy.Find(c) end
+        local state, auctionID, price = Buy.Of(c)
+        if state == "ready" then
+            if GetTime() - (self.since or 0) >= STEADY and auctionID == self.auctionID and price == self.price then
+                Buy.Confirm(c, auctionID, price)
+            end
+        elseif not state or (state == "bought" and (c.count or 1) > 1) then
+            Buy.Find(c)  -- bought: another auction of the variant (a second ring, a second trinket)
+        end
     end, "primary")
     r.buy:SetPoint("RIGHT", -10, 0)
     r.price = T.Text(r, "label", "text")
@@ -88,7 +98,8 @@ function Row.Create(parent)
 end
 
 function Row.Paint(r, c, width, pct)
-    r.c, r.buy.c = c, c
+    if r.buy.key ~= c.key or r.buy.c ~= c then r.buy.since = GetTime() end
+    r.c, r.buy.c, r.buy.key = c, c, c.key
     r:SetWidth(width)
     r.icon:SetTexture(c.icon or 134400)
     local textW = width - ICON - BUY_W - PRICE_W - 52
@@ -104,7 +115,7 @@ function Row.Paint(r, c, width, pct)
     end
     if (c.count or 1) > 1 then parts[#parts + 1] = AL.auctions:format(c.count) end
     if c.unrated then parts[#parts + 1] = AL.unrated end
-    r.meta:SetText(table.concat(parts, "  ·  "))
+    r.meta:SetText(table.concat(parts, ", "))
     r.buy:SetWidth(BUY_W)
     if c.owned then
         r.price:SetText(AL.inBags)
@@ -115,9 +126,14 @@ function Row.Paint(r, c, width, pct)
         r:Show()
         return
     end
-    r.price:SetText(Money(c.price or c.buyout))
-    r.buy:SetLabel(AL[LABELS[c.buy] or "buy"])
-    local can = Buy.AtHouse() and (c.buy == nil or (c.buy == "ready" and GetMoney() >= c.price))
+    local state, auctionID, price = Buy.Of(c)
+    if r.buy.auctionID ~= auctionID or r.buy.price ~= price then r.buy.since = GetTime() end
+    r.buy.auctionID, r.buy.price = auctionID, price
+    r.price:SetText(Money(price or c.buyout))
+    local another = state == "bought" and (c.count or 1) > 1  -- more auctions of it: buy another copy
+    r.buy:SetLabel(AL[(not another and LABELS[state]) or "buy"])
+    local can = Buy.AtHouse() and (state == nil or (state == "ready" and GetMoney() >= price)
+        or another)
     r.buy:SetEnabled(can)
     r.buy:SetAlpha(can and 1 or 0.45)
     r:Show()
