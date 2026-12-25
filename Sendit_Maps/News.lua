@@ -3,6 +3,14 @@
 ]]
 Sendit:AddNews({
     {
+        version = "1.20.0", icon = "Interface\\AddOns\\Sendit_Maps\\Media\\Icon",
+        enUS = { "Better pathfinding in raids", "General improvements.", "Map (M)." },
+        deDE = { "Verbesserte Wegfindung in Raids", "Allgemeine Verbesserungen.", "Karte (M)." },
+        frFR = { "Meilleur itinéraire en raid", "Améliorations générales.", "Carte (M)." },
+        esES = { "Mejor búsqueda de ruta en bandas", "Mejoras generales.", "Mapa (M)." },
+        ruRU = { "Улучшенный поиск пути в рейдах", "Общие улучшения.", "Карта (M)." },
+    },
+    {
         version = "1.19.0", icon = "Interface\\AddOns\\Sendit_Maps\\Media\\Icon",
         enUS = {
             "Your own route, a better way",

@@ -73,7 +73,7 @@ Never edit the generated tables (`Data/Skinning.lua`, `Mining.lua`,
 python tools/gen_professions.py --build <client build>
 ```
 
-The build number is on wago.tools (e.g. `1.60.1.70862`). The script fetches
+The build number is in the client data (e.g. `1.60.1.70862`). The script fetches
 every source into a cache and rewrites the files. Then run `tools/check.ps1`
 and raise `## Version` in the `.toc`.
 

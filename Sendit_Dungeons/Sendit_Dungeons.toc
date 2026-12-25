@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: Sendit: Dungeons
 ## Notes: Dungeons, their bosses and what they drop - with the gear boost. Part of the Sendit suite.
-## Version: 1.19.0
+## Version: 1.20.0
 ## X-License: GPL-3.0
 ## X-Curse-Project-ID: 1836843
 ## IconTexture: Interface\AddOns\Sendit_Dungeons\Media\Icon
@@ -33,12 +33,26 @@ Data\BossGuide_deDE.lua
 Data\BossGuide_frFR.lua
 Data\BossGuide_esES.lua
 Data\BossGuide_ruRU.lua
+Data\BossSpells_enUS.lua
+Data\BossSpells_deDE.lua
+Data\BossSpells_frFR.lua
+Data\BossSpells_esES.lua
+Data\BossSpells_ruRU.lua
+Data\Tactics_enUS.lua
+Data\Tactics_deDE.lua
+Data\Tactics_frFR.lua
+Data\Tactics_esES.lua
+Data\Tactics_ruRU.lua
 Data\RunStats.lua
 RunStats.lua
 Database.lua
+Faces.lua
 BossFacts.lua
+BossSpells.lua
 Role.lua
 BossGuide.lua
+Tactics.lua
+TacticMarks.lua
 Access.lua
 Boost.lua
 BoostQuests.lua
@@ -57,6 +71,7 @@ ForMe.lua
 Router.lua
 UI\Style.lua
 UI\Art.lua
+UI\Fold.lua
 UI\Section.lua
 UI\Views.lua
 UI\Focus.lua
@@ -65,7 +80,9 @@ UI\LootGrid.lua
 UI\ForMeLine.lua
 UI\DungeonRow.lua
 UI\Note.lua
+UI\SpellLink.lua
 UI\AbilityRow.lua
+UI\TacticsPart.lua
 UI\BossBody.lua
 UI\BossHead.lua
 UI\RunBlock.lua

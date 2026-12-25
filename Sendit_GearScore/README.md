@@ -15,8 +15,7 @@ GearScore and talents for WoW Forever, in one small addon.
   **Talents** tab under the PvP tab: their talent trees drawn like the game's
   talent window, with ranks and spell tooltips; drag the corner to resize it.
 
-The score is the original GearScore formula (Mirrikat45's GearScore /
-GearScoreLite, as used by Classic GearScore addons), including the hunter
+The score is the original GearScore formula, including the hunter
 weapon weights and the two-hander rule, so the numbers match other
 GearScore users. Colours follow the Classic brackets (200 points per step:
 grey, white, green, blue, purple, orange).

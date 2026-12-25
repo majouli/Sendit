@@ -24,7 +24,7 @@ local function Quest(h) return h.what == "chain" and h.start or h.id end
 local function Entry(h, right, role, extra)
     local line, sub = ns.ZoneHints.Describe(h)
     local icon = h.item and ns.Read(C_Item and C_Item.GetItemIconByID, h.item) or ICONS[h.what]
-    local reason = extra and (sub .. "   " .. extra) or sub
+    local reason = sub and extra and (sub .. "   " .. extra) or sub or extra or ""  -- a hint may have no second line
     return { id = Quest(h), icon = icon, title = line, reason = reason, right = right or "",
         role = role or (h.elite and "warning" or "success"),
         tip = { title = line, lines = { reason }, hint = L.adviceClick } }

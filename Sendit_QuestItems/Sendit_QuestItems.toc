@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: Sendit: Quest Items
 ## Notes: Checks bag items against this character's quests. Marks and tooltips only.
-## Version: 1.19.0
+## Version: 1.20.0
 ## X-License: GPL-3.0
 ## X-Curse-Project-ID: 1836843
 ## IconTexture: Interface\Icons\INV_Misc_Bag_10

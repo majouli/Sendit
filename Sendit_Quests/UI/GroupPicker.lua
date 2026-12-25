@@ -25,33 +25,41 @@ function Picker.Create(parent, get, set)
             menu.panel:SetSize(380, 370)
             menu.panel:SetClampedToScreen(true)
             menu.panel:EnableMouse(true)
-            T.Fill(menu.panel, "bg", "BACKGROUND"):SetAllPoints()
+            T.Fill(menu.panel, "panelAlt", "BACKGROUND"):SetAllPoints()
             T.Border(menu.panel, "border")
             menu.scroll = W.ScrollArea(menu.panel)
             menu.scroll:SetPoint("TOPLEFT", 10, -52)
             menu.scroll:SetSize(360, 300)
             menu.pool = {}
             local function Render()
-                local first = math.floor((menu.scroll:GetVerticalScroll() or 0) / 38) + 1
+                local first = math.floor((menu.scroll:GetVerticalScroll() or 0) / 30) + 1
                 local used = 0
                 for i = first, math.min(#menu.options, first + 8) do
                     used = used + 1
                     local b = menu.pool[used]
-                    if not b then
-                        b = W.Button(menu.scroll.content, "", function(self)
+                    if not b then  -- a flat row like the suite's dropdown menu: hover, a dot on the current one
+                        b = CreateFrame("Button", nil, menu.scroll.content)
+                        b:SetSize(360, 30)
+                        T.Fill(b, "hover", "HIGHLIGHT"):SetAllPoints()
+                        b.dot = T.Fill(b, "accent", "ARTWORK")
+                        b.dot:SetSize(4, 4)
+                        b.dot:SetPoint("LEFT", 10, 0)
+                        b.text = T.Text(b, "label", "text")
+                        b.text:SetPoint("LEFT", 22, 0)
+                        b.text:SetWidth(326)
+                        b.text:SetJustifyH("LEFT")
+                        b.text:SetWordWrap(false)
+                        b:SetScript("OnClick", function(self)
                             menu.choose(self.key)
                             menu:Hide()
                         end)
-                        b:SetScript("OnShow", nil)  -- the button's own OnShow fits it to its text: rows keep one width
                         menu.pool[used] = b
                     end
                     b.key = menu.options[i][1]
-                    b:SetLabel(menu.options[i][2])
-                    b:SetWidth(360)
-                    b.text:SetWidth(336)
-                    b.text:SetMaxLines(1)
+                    b.text:SetText(menu.options[i][2])
                     b:ClearAllPoints()
-                    b:SetPoint("TOPLEFT", 0, -(i - 1) * 38)
+                    b:SetPoint("TOPLEFT", 0, -(i - 1) * 30)
+                    b.dot:SetShown(b.key == menu.current)
                     T.Paint(b.text, b.key == menu.current and "accent" or "text")
                     b:Show()
                 end
@@ -66,7 +74,7 @@ function Picker.Create(parent, get, set)
                         menu.options[#menu.options + 1] = option
                     end
                 end
-                menu.scroll.content:SetHeight(math.max(1, #menu.options * 38))
+                menu.scroll.content:SetHeight(math.max(1, #menu.options * 30))
                 menu.scroll:SetVerticalScroll(0)
                 Render()
             end)

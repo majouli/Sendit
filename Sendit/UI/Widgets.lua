@@ -124,7 +124,8 @@ function W.Button(parent, text, onClick, style)
     return b
 end
 
--- Segmented: options = { { value, text } } (text may be a function)
+-- Segmented: options = { { value, text[, color] } } (text may be a function; color: the picked button's fill role,
+-- else accent); f.pad = room beside each button's text (default 28)
 function W.Segmented(parent, options, get, set)
     local f = CreateFrame("Frame", nil, parent)
     f:SetHeight(28)
@@ -134,7 +135,7 @@ function W.Segmented(parent, options, get, set)
     for i, opt in ipairs(options) do
         local b = CreateFrame("Button", nil, f)
         b.value = opt[1]
-        b.sel = T.Fill(b, "accent", "ARTWORK")
+        b.sel = T.Fill(b, opt[3] or "accent", "ARTWORK")
         b.sel:SetAllPoints()
         T.Fill(b, "hover", "HIGHLIGHT"):SetAllPoints()
         b.text = T.Text(b, "label", "textDim")
@@ -153,7 +154,7 @@ function W.Segmented(parent, options, get, set)
         local x = 1
         for _, b in ipairs(self.buttons) do
             b.text:SetText(ns.Locale.Resolve(b.label))
-            b:SetSize(b.text:GetStringWidth() + 28, 26)
+            b:SetSize(b.text:GetStringWidth() + (self.pad or 28), 26)
             b:SetPoint("LEFT", x, 0)
             x = x + b:GetWidth()
             local on = b.value == v
@@ -218,9 +219,6 @@ local function BuildMenu()
     end)
     menu:EnableMouse(true)
     menu:SetToplevel(true)
-    local shadow = T.Fill(menu, "shadow", "BACKGROUND", -8)
-    shadow:SetPoint("TOPLEFT", -3, 1)
-    shadow:SetPoint("BOTTOMRIGHT", 4, -5)
     T.Fill(menu, "panelAlt", "BACKGROUND"):SetAllPoints()
     T.Border(menu, "border")
     menu.items = {}

@@ -152,7 +152,7 @@ function W.Open(name)
     if not name then return nil end
     name = strtrim(name)
     if name == "" then return nil end
-    name = name:sub(1, 1):upper() .. name:sub(2)
+    name = name:gsub("^%l", string.upper)  -- only an ASCII a-z: a multi-byte first letter (В, É) stays whole
     local key = PlayerKey(name)
     if not key then return nil end
     local c = Ensure(key, { target = name, realm = RealmPart(name) })

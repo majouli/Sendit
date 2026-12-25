@@ -1,10 +1,12 @@
 --[[
-  BossBody: the left column of a boss page - its abilities as folding headers and its story (BossGuide.Lore). The
+  BossBody: the left column of a boss page - its tactic card first (TacticsPart: the role tabs in its head), its
+  abilities as folding headers and its story (BossGuide.Lore); the tactic and the abilities fold by their captions (Fold). The
   abilities are the guide's parts with their role tags (BossGuide.ForRole, client data; a boss fought with another:
   that one's guide) where one exists, else the boss's spells with their hints (BossFacts.Hints); built once per boss
   and role while the window lives. A header folds its text and the parts under it; top-level headers start open, the
-  state is kept per boss and role for the session. A guide has a role switch (all, tank, healer, damage) starting at
-  the player's role (Role.Get); a role hides the parts meant only for the others.
+  state is kept per boss and role for the session. The role (all, tank, healer, damage) starts at the player's role
+  (Role.Get); it hides the parts meant only for the others and picks the tactic's lines. A boss with a tactic picks it
+  by the card's tabs, one with only a guide by a role switch above its abilities.
   BossBody.Create(parent, onChange) -> b   onChange(): a fold, the role or a shown ability's late description changed
     (the page lays out again)
   b:Set(d, boss, width) -> height;  b:Release() (window closed: texts and the built abilities go)
@@ -123,6 +125,15 @@ function Body.Visible(list, key)
     return out
 end
 
+-- a section's caption: shown with its fold button, laid out by put
+local function Caption(caption, text, put)
+    caption:SetText(text)
+    caption:Show()
+    caption.fold:Show()
+    caption.fold:Paint()
+    put(caption, 14, 6)
+end
+
 local function Set(b, d, boss, width)
     local y = 0
     local function Put(part, h, gap)
@@ -133,20 +144,21 @@ local function Set(b, d, boss, width)
     local npc, role = boss.npc, Body.Role()
     local id = d and d.id or 0
     local list = Body.Abilities(id, boss, role)
-    local switch = list.guide == true
-    b.caption:SetShown(#list > 0 or switch)
-    if #list > 0 or switch then
-        b.caption:SetText(L.abilities)
-        Put(b.caption, 14, 6)
-    end
+    local card = b.tactics:Set(boss, width, d and d.id)
+    if card > 0 then Put(b.tactics, card, 16) end
+    local switch = list.guide == true and card == 0
     b.roles:SetShown(switch)
     if switch then
         b.roles:Refresh()
-        Put(b.roles, b.roles:GetHeight(), 8)
+        Put(b.roles, b.roles:GetHeight(), 10)
     end
+    b.caption:Hide()
+    b.caption.fold:Hide()
+    local open = ns.Fold.Open("abilities")
+    if #list > 0 or list.guide then Caption(b.caption, L.abilities, Put) end
     local key = Body.Key(id, boss, role)
     local used = 0
-    for _, v in ipairs(Body.Visible(list, key)) do
+    for _, v in ipairs(open and Body.Visible(list, key) or {}) do
         local r = b.rows[used + 1] or ns.AbilityRow.Create(b, function(row)
             Body.Toggle(row.key, row.index, not row.open)
             b.onChange()
@@ -178,6 +190,7 @@ local function Release(b)
         r:Hide()
     end
     b.lore:SetText("")
+    b.tactics:Release()
     cache = {}
 end
 
@@ -185,8 +198,11 @@ function Body.Create(parent, onChange)
     local b = CreateFrame("Frame", nil, parent)
     b.onChange = onChange or function() end
     b.caption = T.Text(b, S.font.caption, "textDim")
-    local options = { { "all", function() return L.roleAll end } }
-    for _, r in ipairs(ns.Role.ALL) do options[#options + 1] = { r, function() return L[ROLE_TEXT[r]] end } end
+    b.caption.fold = ns.Fold.Attach(b.caption, "abilities", function() b.onChange() end)
+    b.tactics = ns.TacticsPart.Create(b, { onChange = function() b.onChange() end })
+    local color = ns.TacticsPart.COLOR
+    local options = { { "all", function() return L.roleAll end, color.all } }
+    for _, r in ipairs(ns.Role.ALL) do options[#options + 1] = { r, function() return L[ROLE_TEXT[r]] end, color[r] } end
     b.roles = W.Segmented(b, options, Body.Role, function(r)
         Body.SetRole(r)
         b.onChange()

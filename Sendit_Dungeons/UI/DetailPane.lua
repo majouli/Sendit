@@ -14,8 +14,8 @@
   DetailPane.Page() -> page
   DetailPane.Reset() (the picked dungeon opens at its default page again);  the page is State's page / pageFor  DetailPane.OnShown(fn(index, page))
   DetailPane.builds: how many times a page was built (tests); Paint is timed (Perf "page")
-  A dungeon's spells are asked for when it is picked; a boss page whose spells' data has not come stays hidden up to
-  HOLD s and then shows laid out once (no icons or texts moving after it shows).
+  A dungeon's spells and the displays its bosses lack (Faces) are asked for when it is picked; a boss page whose
+  spells' data has not come stays hidden up to HOLD s and then shows laid out once (no icons or texts moving after it shows).
 ]]
 local _, ns = ...
 local L, DB, S, Model = ns.L, ns.Database, ns.Style, ns.ListModel
@@ -141,7 +141,10 @@ function Pane.Paint(frame)
     local page = ns.Router.Valid(d, State.Get("page"))
     State.Set("page", page)
     local changed = painted.id ~= d.id or painted.page ~= page
-    if painted.id ~= d.id then ns.BossBody.Prefetch(d) end
+    if painted.id ~= d.id then
+        ns.BossBody.Prefetch(d)
+        ns.Faces.Prefetch(ns.Faces.Of(d.map), frame)  -- portraits the data lacks (Signals "faces" repaints)
+    end
     Pane.Place(frame)
     frame.strip:Set(d, page, frame.metrics.right - 2 * S.space.inner)
     local y, view, v = Body(frame, d, page)

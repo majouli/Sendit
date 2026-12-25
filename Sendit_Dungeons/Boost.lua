@@ -1,6 +1,7 @@
 --[[
   Boost: gear boost for dungeons, the Quests algorithm - every boss drop of the dungeons in range
-  rated once by Sendit Upgrade (Sendit.ItemRatings -> Service "upgrade"); an item counts at Min %
+  rated once by Sendit Upgrade (Sendit.ItemRatings -> Service "upgrade"; drops one cannot wear are skipped); an
+  item counts at Min %
   for the whole character, a dungeon with its best item. Ahead = N levels above: such items are rated
   as if wearable and carry their level (gate). Runs only when started; changes mark it stale. Rated in this order:
   the dungeon on screen, the dungeons for your level, the rest (level order); a dungeon picked while it runs moves up.
@@ -73,7 +74,9 @@ local function Candidates()
         if ns.Database.Enterable(d, reach) then
             local items = {}
             for _, boss in ipairs(d.bosses) do
-                for _, drop in ipairs(ns.Database.Loot(boss)) do items[#items + 1] = { drop[1], boss } end
+                for _, drop in ipairs(ns.Database.Loot(boss)) do
+                    if ns.Database.Wearable(drop[1]) then items[#items + 1] = { drop[1], boss } end
+                end
             end
             if #items > 0 then out[d.id] = items end
         end

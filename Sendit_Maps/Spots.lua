@@ -6,7 +6,8 @@
   are the given ones, else those of the smallest room holding the spot at its height (none in the open).
   Spots learned in game (account wide, SavedVariables SenditMapsSpots = { version, [instance map ID] =
   { [kind] = { [npc] = { x, y, z, n } } } }, n = visits averaged) replace a data spot more than OFF yards from
-  them (the data is wrong there) and add the ones the data lacks (after the data's, src "learned"). A boss only a
+  them (the data is wrong there) - never one measured from combat logs (src "combat log ..."): a learned spot rests on
+  the player's located position, which can be off by more than that - and add the ones the data lacks (after the data's, src "learned"). A boss only a
   drawn floor's pin knows (ns.Art: one who appears by transforming) comes last, from the pin (src "drawn").
   Spots.Of(id, kind) -> { { npc, x, y (map pixels), z (world height | nil), levels, src }, ... } in data order, cached;
   Spots.Learn(id, kind, npc, wx, wy, wz) one visit of the spot;  Spots.Changed(id) drops the map's cache
@@ -74,7 +75,8 @@ function Spots.Of(id, kind)
             if s.kind == kind then
                 local l = learned[s.npc]
                 used[s.npc] = true
-                if l and (l[1] - s.x) ^ 2 + (l[2] - s.y) ^ 2 > OFF * OFF then s = AsSpot(s.npc, l) end
+                local measured = type(s.src) == "string" and s.src:find("combat log", 1, true) ~= nil
+                if l and not measured and (l[1] - s.x) ^ 2 + (l[2] - s.y) ^ 2 > OFF * OFF then s = AsSpot(s.npc, l) end
                 list[#list + 1] = Place(map, s, heights[s.npc])
             end
         end

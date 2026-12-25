@@ -27,8 +27,10 @@ and whispers in one messenger window.
 - The messages window fades in gliding up and fades out sinking a little
   (can be switched off: Design page, Animations).
 - Own tabs: "+" beside the tabs (or Settings > Chat > "Own tabs") picks a name
-  and the channels / message kinds it takes out of General; right-click it to
-  change or delete it.
+  and what it shows, laid out like Blizzard's chat settings (Chat, Channels,
+  Other - every message kind with its colour). General keeps its lines;
+  right-click General > "General settings" to leave kinds or channels out of
+  it. Right-click an own tab to change or delete it.
 - The combat log is a tab too. Its strip switches Blizzard's quick filters
   ("My actions", "What happened to me?"); the gear opens Blizzard's combat log
   menu with the full settings (Blizzard's own window - only it may change them).
@@ -109,6 +111,6 @@ with R in the main chat.
 
 ## Notes
 
-- Sendit Chat replaces EllesmereUI Chat; disable EllesmereUI Chat to use it.
+- Sendit Chat steps aside when another chat addon takes over the chat frames.
 - With Fade: pressing Enter shows the chat while you type ("Typing" trigger);
   party, raid and loot messages show it for a moment ("Group chat" and "Loot" triggers).

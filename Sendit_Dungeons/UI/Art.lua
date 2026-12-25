@@ -37,7 +37,7 @@ function Art.Thumb(tex, d)
     tex:SetTexCoord(0.29, 0.71, 0.45 - h / 2, 0.45 + h / 2)
 end
 
--- A model from the boss's display ID, else its NPC ID (Forever's own bosses).
+-- A model from the boss's display ID, else its NPC ID (Forever's own bosses: the display is learned, Faces).
 -- Repaints are frequent: a model already showing this boss is left alone (a reload restarts it).
 local function Load(model, boss)
     local key = (boss.display or 0) > 0 and ("d" .. boss.display) or (boss.npc or 0) > 0 and ("n" .. boss.npc) or nil
@@ -45,7 +45,10 @@ local function Load(model, boss)
     if model.senditKey == key then return true end
     local ok
     if key:sub(1, 1) == "d" then ok = pcall(model.SetDisplayInfo, model, boss.display)
-    else ok = pcall(model.SetCreature, model, boss.npc) end
+    else
+        ok = pcall(model.SetCreature, model, boss.npc)
+        if ok then ns.Faces.Watch(model, boss.npc) end  -- its display learned once loaded
+    end
     model.senditKey = ok and key or nil
     return ok
 end

@@ -1,13 +1,16 @@
 --[[
   BossRows: the parts of the boss card's body (BossPanel), each laying itself out at a given width and saying its height.
-  BossRows.Caption(parent) -> c;  c.text  a caption between two hairlines: ── TEXT ──
+  BossRows.Caption(parent[, kind, onToggle]) -> c;  c.text  a caption between two hairlines: ── TEXT ──; with a kind
+    a button that folds its section (BossFold), a chevron after the text (down: open, right: folded); c:Paint() turns
+    it to the state, onToggle() after a click
   BossRows.Note(parent, role) -> n;  n:Set(text, icon, width) -> height  a framed note, a bar in the role's colour
-  BossRows.Ability(parent) -> r;  r:Set(spellID, width) -> height | nil  icon, name, its hints (Sendit Dungeons) and the
-    client's own description
-    (nil: the client lacks the spell; a missing description is asked for once and comes with SPELL_DATA_LOAD_RESULT)
+  BossRows.Ability(parent) -> r;  r:Set(spellID, width) -> height | nil  icon, name, its hints and description (Sendit
+    Dungeons' data language, else the client's own)
+    (nil: the client lacks the spell; a missing description is asked for once and comes with SPELL_DATA_LOAD_RESULT);
+    hover shows the spell's tooltip, Shift-click puts its link into the chat (the dungeons service's InsertSpell)
   BossRows.Loot(parent) -> r;  r:Set(itemID, chance, width);  r:Paint(ratings)  icon, name in its quality's colour,
     slot and type, drop chance, what it gains you
-  BossRows.LOOT = a loot row's height
+  BossRows.Known(spellID) -> the client has the spell (an ability row shows it);  BossRows.LOOT = a loot row's height
   BossRows.Ask(spellID) the client asked for a spell's description once (it comes with SPELL_DATA_LOAD_RESULT)
   BossRows.Prepare(id) the descriptions of every boss's abilities in an instance asked for, a few a frame (the map
     showing it: by a click on a boss they are there, the card opens whole)
@@ -55,18 +58,32 @@ function BossRows.Prepare(id)
     if #queue > 0 then asker:Show() end
 end
 
-function BossRows.Caption(parent)
-    local c = CreateFrame("Frame", nil, parent)
+function BossRows.Caption(parent, kind, onToggle)
+    local c = CreateFrame(kind and "Button" or "Frame", nil, parent)
     c:SetHeight(16)
     c.text = T.Text(c, "caption", "accent")
-    c.text:SetPoint("CENTER")
+    c.text:SetPoint("CENTER", kind and -6 or 0, 0)
+    local after = c.text
+    c.kind = kind
+    if kind then
+        c.chevron = Sendit.Widgets.Chevron(c, "accent", "down")
+        c.chevron:SetPoint("LEFT", c.text, "RIGHT", 6, 0)
+        after = c.chevron
+        function c:Paint() self.chevron:Point(ns.BossFold.Open(kind) and "down" or "right") end
+        c:SetScript("OnClick", function(self)
+            ns.BossFold.Toggle(kind)
+            self:Paint()
+            if onToggle then onToggle() end
+        end)
+        c:Paint()
+    end
     local left = T.Fill(c, "divider", "ARTWORK")
     left:SetHeight(1)
     left:SetPoint("LEFT")
     left:SetPoint("RIGHT", c.text, "LEFT", -8, 0)
     local right = T.Fill(c, "divider", "ARTWORK")
     right:SetHeight(1)
-    right:SetPoint("LEFT", c.text, "RIGHT", 8, 0)
+    right:SetPoint("LEFT", after, "RIGHT", 8, 0)
     right:SetPoint("RIGHT")
     return c
 end
@@ -99,11 +116,19 @@ function BossRows.Note(parent, role)
     return n
 end
 
--- the client's own icon, name and description of a spell (nil: the client lacks it)
+-- whether the client has a spell (its icon): an ability row shows it
+function BossRows.Known(id)
+    return Safe.Call((C_Spell or {}).GetSpellTexture or _G["GetSpellTexture"], id) ~= nil
+end
+
+-- a spell's icon (the client's), name and description (Dungeons' data language, else the client's; nil: the client
+-- lacks the spell)
 local function Spell(id)
     local api = C_Spell or {}
     local icon = Safe.Call(api.GetSpellTexture or _G["GetSpellTexture"], id)
     if not icon then return nil end
+    local shippedName, shippedText = ns.BossFacts.Spell(id)
+    if shippedName then return icon, shippedName, shippedText end
     local name = Safe.Call(api.GetSpellName, id) or Safe.Call(_G["GetSpellInfo"], id)
     local text = Safe.Call(api.GetSpellDescription or _G["GetSpellDescription"], id)
     if not text or text == "" then BossRows.Ask(id) end
@@ -155,6 +180,12 @@ function BossRows.Ability(parent)
         GameTooltip:Show()
     end)
     r:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    r:SetScript("OnClick", function(self)
+        local modified = _G["IsModifiedClick"]
+        if not (self.spell and modified and Safe.Call(modified, "CHATLINK") == true) then return end
+        local svc = Sendit.Service("dungeons")
+        if svc and svc.InsertSpell then pcall(svc.InsertSpell, self.spell) end
+    end)
     r.Set = SetAbility
     return r
 end

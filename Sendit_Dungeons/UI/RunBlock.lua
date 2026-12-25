@@ -1,16 +1,17 @@
 --[[
   RunBlock: "Typical fight" on a boss page (RunStats.Boss) - the median fight, player deaths per kill and the
   abilities that killed most (spell 1 = a melee swing, never looked up as a spell). Nothing without numbers.
-  RunBlock.Create(parent) -> b;  b:Set(boss, width) -> height (0: none)
+  RunBlock.Create(parent[, onToggle]) -> b;  b:Set(boss, width) -> height (0: none; folded by its caption: the caption only)
   RunBlock.Encounter(boss) -> the encounter its numbers are under | nil;  RunBlock.Time(seconds) -> "1:32" | "1:02:15"
   RunBlock.Killers(stats[, max]) -> "Melee swing 40 %, Fireball 25 %" | nil
 ]]
 local _, ns = ...
-local T, S, Safe = Sendit.Theme, ns.Style, Sendit.Safe
+local T, S = Sendit.Theme, ns.Style
 local L = ns.L
 local Block = {}
 ns.RunBlock = Block
 local MELEE, KILLERS = 1, 3
+local FOLDED = 28  -- the caption alone
 
 function Block.Encounter(boss)
     if not boss or boss.drops then return nil end
@@ -27,8 +28,7 @@ end
 
 local function SpellName(id)
     if id == MELEE then return L.meleeSwing end
-    local api = C_Spell or {}
-    return Safe.Plain(Safe.Call(api.GetSpellName, id) or Safe.Call(_G["GetSpellInfo"], id), "string")
+    return ns.BossSpells.Name(id)
 end
 
 function Block.Killers(stats, max)
@@ -54,6 +54,14 @@ local function Set(b, boss, width)
     if killers then lines[#lines + 1] = L.runKillers:format(killers) end
     b:SetWidth(width)
     b.caption:SetText(L.fromRuns)
+    b.fold:Paint()
+    local open = ns.Fold.Open("runs")
+    b.text:SetShown(open)
+    if not open then
+        b:SetHeight(FOLDED)
+        b:Show()
+        return FOLDED
+    end
     b.text:SetWidth(width - 24)
     b.text:SetText(table.concat(lines, "\n"))
     local h = 30 + b.text:GetStringHeight() + 10
@@ -62,9 +70,9 @@ local function Set(b, boss, width)
     return h
 end
 
-function Block.Create(parent)
+function Block.Create(parent, onToggle)
     local b = CreateFrame("Frame", nil, parent)
-    ns.Section.Head(b)
+    ns.Section.Head(b, "runs", onToggle)
     b.text = T.Text(b, S.font.meta, "textDim")
     b.text:SetPoint("TOPLEFT", 12, -30)
     b.text:SetJustifyH("LEFT")

@@ -1,12 +1,14 @@
 --[[
   BossPanel: the boss card flush beside the map window (right, or left when the screen ends) for the boss whose pin
   was clicked. A banner on top: the dungeon's loading-screen art, darkened toward the card, the boss's 3D model
-  turning slowly on it, framed whole ("down this run" over it once dead). Under it the name, creature type, level and
+  turning slowly on it (by its NPC where the data has no display), framed whole ("down this run" over it once dead).
+  Under it the name, creature type, level and
   rank (BossFacts: Sendit Dungeons) and the wing. A scrolling body: how it comes when it does not simply stand there
   (BossAppear) in a framed note, the Reals it gives today or when again (Reals), a "watch out" note where one is
-  written (BossFacts), its abilities one under the other - icon, name and the client's own description of the spell (a spell the client lacks is left out) - and its
+  written and no tactic is (BossFacts), its tactic card with the role tabs (BossTactics), its abilities one under the other - icon, name and the client's own description of the spell (a spell the client lacks is left out) - and its
   loot as rows - icon, name in its quality's colour, slot and type, drop chance, what it gains you (Sendit Upgrade,
-  when on) - the parts BossRows lays out. At the foot the way there (again: off) and the dungeon browser. Opaque,
+  when on) - the parts BossRows lays out. Tactic, abilities and loot fold by their captions (BossFold: no height
+  folded, kept per kind). At the foot the way there (again: off) and the dungeon browser. Opaque,
   above the run panel.
   BossPanel.Create(window) -> panel;  panel:ShowBoss(npc) / panel:Close().  It moves and hides with the window.
   BossPanel.Beside(panel, window, width): flush on the window's right edge, on its left when the screen ends.
@@ -98,45 +100,75 @@ function Methods:PaintBody(keep)
     end
     local appear = self.mapId and ns.BossAppear.Of(self.mapId, npc, info)
     Note(self.note, appear and appear.text, appear and ns.BossAppear.BADGE[appear.badge])
-    Note(self.watch, ns.BossFacts.Tip(npc), WATCH)
+    local tactic = ns.BossTactics.Of(npc, info and info.enc)
+    Note(self.watch, not tactic and ns.BossFacts.Tip(npc) or nil, WATCH)  -- a tactic says it better
     Note(self.reals, ns.Reals.Line(npc, info and info.enc, true), ns.Reals.ICON)
-    -- abilities: the ones the client has
+    local function Head(head)
+        head:SetWidth(inner)
+        head:Paint()
+        y = y + 6 + Put(head, 24)
+        return ns.BossFold.Open(head.kind)
+    end
+    if tactic and not self.tactics then self.tactics = ns.BossTactics.Card(body, function() self:PaintBody(true) end) end
+    if self.tactics then self.tactics:Hide() end
+    self.tacticsHead:Hide()
+    local card = 0
+    if tactic and self.tactics and Head(self.tacticsHead) then
+        card = self.tactics:Set({ npc = npc, enc = info and info.enc }, inner)
+    end
+    if card > 0 then y = y + 6 + Put(self.tactics, card) + 10 end
+    -- abilities: the ones the client has (folded: the caption alone, where it has one)
+    local spells = ns.BossFacts.Info(npc) and ns.BossFacts.Info(npc).spells or {}
     local shown = 0
     self.spellHead:Hide()
-    for _, id in ipairs(ns.BossFacts.Info(npc) and ns.BossFacts.Info(npc).spells or {}) do
-        local r = self.abilities[shown + 1] or ns.BossRows.Ability(body)
-        local h = r:Set(id, inner)
-        if h then
-            if shown == 0 then
-                self.spellHead:SetWidth(inner)
-                y = y + 6 + Put(self.spellHead, 24)
+    if ns.BossFold.Open("abilities") then
+        for _, id in ipairs(spells) do
+            local r = self.abilities[shown + 1] or ns.BossRows.Ability(body)
+            local h = r:Set(id, inner)
+            if h then
+                if shown == 0 then Head(self.spellHead) end
+                shown = shown + 1
+                self.abilities[shown] = r
+                y = y + Put(r, h) + 10
             end
-            shown = shown + 1
-            self.abilities[shown] = r
-            y = y + Put(r, h) + 10
+        end
+    else
+        for _, id in ipairs(spells) do
+            if ns.BossRows.Known(id) then Head(self.spellHead) break end
         end
     end
     for i = shown + 1, #self.abilities do self.abilities[i]:Hide() end
     -- loot
-    self.lootHead:SetWidth(inner)
-    y = y + 6 + Put(self.lootHead, 24)
     local ids, loot = {}, info.loot or {}
-    for i, drop in ipairs(loot) do
+    local lootOpen = Head(self.lootHead)
+    for i, drop in ipairs(lootOpen and loot or {}) do
         local r = self.loot[i] or ns.BossRows.Loot(body)
         self.loot[i] = r
         r:Set(drop[1], drop[2], inner)
         ids[#ids + 1] = drop[1]
         y = y + Put(r, ns.BossRows.LOOT)
     end
-    for i = #loot + 1, #self.loot do self.loot[i]:Hide() end
-    self.empty:SetShown(#loot == 0)
-    if #loot == 0 then y = y + Put(self.empty, 20) end
+    for i = (lootOpen and #loot or 0) + 1, #self.loot do self.loot[i]:Hide() end
+    self.empty:SetShown(lootOpen and #loot == 0)
+    if lootOpen and #loot == 0 then y = y + Put(self.empty, 20) end
     body:SetHeight(math.max(1, y))
     self.body:SetVerticalScroll(keep and self.body.target or 0)
-    if not keep and ratings and #ids > 0 and ns.LootCells.Wanted() then
+    if not keep then self.rated = nil end
+    if not self.rated and ratings and #ids > 0 and ns.LootCells.Wanted() then  -- once per boss shown, its loot open
+        self.rated = true
         ratings.Start(ids, function() self:PaintLoot() end, function() self:PaintLoot() end)
     end
     self:PaintLoot()
+end
+
+-- the banner's model from the display, else from the NPC (a boss the data has no display for: the dungeons service
+-- learns it once loaded) -> loaded
+function Methods:LoadModel(info, npc)
+    if (info.display or 0) > 0 then return pcall(self.model.SetDisplayInfo, self.model, info.display) end
+    local svc = Sendit.Service("dungeons")
+    if not pcall(self.model.SetCreature, self.model, npc) then return false end
+    if svc and svc.Watch then svc.Watch(self.model, npc) end
+    return true
 end
 
 function Methods:ShowBoss(npc)
@@ -145,8 +177,7 @@ function Methods:ShowBoss(npc)
     if not info then return self:Hide() end
     self.info, self.npc, self.mapId = info, npc, ns.Window.Current and ns.Window.Current() or nil
     ns.Perf.Time("boss card banner", self.PaintBanner, self)
-    local shown = self.model and (info.display or 0) > 0
-        and ns.Perf.Time("boss card model", pcall, self.model.SetDisplayInfo, self.model, info.display)
+    local shown = self.model and ns.Perf.Time("boss card model", self.LoadModel, self, info, npc)
     if self.model then self.model:SetShown(shown == true) end
     self.face:SetShown(not shown)
     if not shown then
@@ -261,10 +292,11 @@ function BossPanel.Create(window)
     end, "primary")
     panel.way:SetPoint("BOTTOMLEFT", PAD, PAD + 34)
     panel.way:SetPoint("BOTTOMRIGHT", -PAD, PAD + 34)
-    local open = W.Button(panel, Sendit.Locale.Text(L, "inDungeons"), function()
+    local open = W.Button(panel, L.inDungeons, function()
         local svc = Sendit.Service("dungeons")
         if svc and svc.Open and panel.info then svc.Open(panel.info.id, panel.info.boss) end
     end)
+    panel.open = open
     open:SetPoint("BOTTOMLEFT", PAD, PAD)
     open:SetPoint("BOTTOMRIGHT", -PAD, PAD)
 
@@ -275,14 +307,18 @@ function BossPanel.Create(window)
     panel.note = ns.BossRows.Note(content, "warning")
     panel.watch = ns.BossRows.Note(content, "danger")
     panel.reals = ns.BossRows.Note(content, "accent")
-    panel.spellHead = ns.BossRows.Caption(content)
-    panel.lootHead = ns.BossRows.Caption(content)
+    local function Refold() panel:PaintBody(true) end
+    panel.tacticsHead = ns.BossRows.Caption(content, "tactics", Refold)
+    panel.spellHead = ns.BossRows.Caption(content, "abilities", Refold)
+    panel.lootHead = ns.BossRows.Caption(content, "loot", Refold)
     panel.empty = T.Text(content, "note", "textMuted")
     local function Texts()
+        panel.tacticsHead.text:SetText(L.bossTactics:upper())
         panel.spellHead.text:SetText(L.bossAbilities:upper())
         panel.lootHead.text:SetText(L.loot:upper())
         panel.empty:SetText(L.noLoot)
         panel.dead:SetText(CHECK .. L.bossKilled)
+        panel.open:SetLabel(L.inDungeons)  -- a language switch: the buttons speak it too
     end
     Texts()
 

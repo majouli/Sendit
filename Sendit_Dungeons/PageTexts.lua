@@ -1,7 +1,8 @@
 --[[
   PageTexts: the dungeon page's texts in five languages, merged into ns.L by Locale.lua - the ability hints
   (hint<Kind>, Data/SpellHints.lua bits), the guide's role tags (role<Kind>), the boss line, the story, the quests,
-  the way in, the page strip, the role switch, recorded runs, chance labels and the drops page.
+  the way in, the page strip, the role switch, the tactic's marked words (TacticMarks: comma lists of word stems),
+  recorded runs, chance labels and the drops page.
 ]]
 local _, ns = ...
 ns.pageTexts = {
@@ -10,7 +11,7 @@ ns.pageTexts = {
         hintDisease = "Disease: cure", hintFear = "Fear", hintControl = "Control", hintStun = "Stun", hintSilence = "Silence",
         hintSummon = "Summons help", hintArea = "Area damage", hintEnrage = "Enrage",
         roleTank = "Tanks", roleHealer = "Healers", roleDamage = "Damage dealers", roleDeadly = "Deadly", roleImportant = "Important",
-        story = "Story", storyMore = "Read more", storyLess = "Less", abilities = "Abilities",
+        story = "Story", storyMore = "Read more", storyLess = "Less", abilities = "Abilities", tactics = "Tactics", tacticWords = "interrupt,dispel,decurse,cure,avoid", tacticPhase = "phase",
         bossBossTitle = "Boss", bossLevel = "Level %s", bossElite = "elite", bossRareElite = "rare elite", bossBoss = "boss", rankRare = "rare",
         creatureKinds = "Beast,Dragonkin,Demon,Elemental,Giant,Undead,Humanoid,Critter,Mechanical,",
         questsHere = "Quests here", questReady = "Turn in", questActive = "In your log", questOpen = "Available",
@@ -30,7 +31,7 @@ ns.pageTexts = {
         hintDisease = "Krankheit: heilen", hintFear = "Furcht", hintControl = "Kontrolle", hintStun = "Betäubung",
         hintSilence = "Stille", hintSummon = "Ruft Helfer", hintArea = "Flächenschaden", hintEnrage = "Raserei",
         roleTank = "Tanks", roleHealer = "Heiler", roleDamage = "Schadensverursacher", roleDeadly = "Tödlich", roleImportant = "Wichtig",
-        story = "Geschichte", storyMore = "Weiterlesen", storyLess = "Weniger", abilities = "Fähigkeiten",
+        story = "Geschichte", storyMore = "Weiterlesen", storyLess = "Weniger", abilities = "Fähigkeiten", tactics = "Taktik", tacticWords = "unterbrech,unterbricht,unterbroch,bannen,bannbar,bannt,reinig,ausweich,meide", tacticPhase = "phase",
         bossBossTitle = "Boss", bossLevel = "Stufe %s", bossElite = "Elite", bossRareElite = "seltene Elite", bossBoss = "Boss", rankRare = "selten",
         creatureKinds = "Wildtier,Drachkin,Dämon,Elementar,Riese,Untoter,Humanoid,Kleintier,Mechanisch,",
         questsHere = "Quests hier", questReady = "Abgeben", questActive = "Im Log", questOpen = "Annehmbar",
@@ -51,7 +52,7 @@ ns.pageTexts = {
         hintStun = "Étourdissement", hintSilence = "Silence", hintSummon = "Invoque de l'aide", hintArea = "Dégâts de zone",
         hintEnrage = "Enrager",
         roleTank = "Tanks", roleHealer = "Soigneurs", roleDamage = "Dégâts", roleDeadly = "Mortel", roleImportant = "Important",
-        story = "Histoire", storyMore = "Lire la suite", storyLess = "Moins", abilities = "Techniques",
+        story = "Histoire", storyMore = "Lire la suite", storyLess = "Moins", abilities = "Techniques", tactics = "Tactique", tacticWords = "interromp,dissip,évit,Évit,esquiv", tacticPhase = "phase",
         bossBossTitle = "Boss", bossLevel = "Niveau %s", bossElite = "élite", bossRareElite = "élite rare", bossBoss = "boss", rankRare = "rare",
         creatureKinds = "Bête,Draconien,Démon,Élémentaire,Géant,Mort-vivant,Humanoïde,Bestiole,Machine,",
         questsHere = "Quêtes ici", questReady = "À rendre", questActive = "Dans le journal", questOpen = "Disponible",
@@ -71,7 +72,7 @@ ns.pageTexts = {
         hintDisease = "Enfermedad: curar", hintFear = "Miedo", hintControl = "Control", hintStun = "Aturdimiento",
         hintSilence = "Silencio", hintSummon = "Invoca ayuda", hintArea = "Daño en área", hintEnrage = "Enfurecer",
         roleTank = "Tanques", roleHealer = "Sanadores", roleDamage = "Daño", roleDeadly = "Mortal", roleImportant = "Importante",
-        story = "Historia", storyMore = "Leer más", storyLess = "Menos", abilities = "Habilidades",
+        story = "Historia", storyMore = "Leer más", storyLess = "Menos", abilities = "Habilidades", tactics = "Táctica", tacticWords = "interrump,disip,evit,esquiv", tacticPhase = "fase",
         bossBossTitle = "Jefe", bossLevel = "Nivel %s", bossElite = "élite", bossRareElite = "élite raro", bossBoss = "jefe", rankRare = "raro",
         creatureKinds = "Bestia,Dragonante,Demonio,Elemental,Gigante,No-muerto,Humanoide,Alimaña,Mecánico,",
         questsHere = "Misiones aquí", questReady = "Entregar", questActive = "En tu registro", questOpen = "Disponible",
@@ -92,7 +93,7 @@ ns.pageTexts = {
         hintStun = "Оглушение", hintSilence = "Немота", hintSummon = "Призывает помощь", hintArea = "Урон по площади",
         hintEnrage = "Исступление",
         roleTank = "Танки", roleHealer = "Лекари", roleDamage = "Бойцы", roleDeadly = "Смертельно", roleImportant = "Важно",
-        story = "История", storyMore = "Читать дальше", storyLess = "Свернуть", abilities = "Способности",
+        story = "История", storyMore = "Читать дальше", storyLess = "Свернуть", abilities = "Способности", tactics = "Тактика", tacticWords = "прерв,Прерв,прерыв,Прерыв,рассеив,Рассеив,рассей,Рассей,сним,Сним,избег,Избег,уклон,Уклон", tacticPhase = "фаз,Фаз",
         bossBossTitle = "Босс", bossLevel = "Уровень %s", bossElite = "элита", bossRareElite = "редкий элитный", bossBoss = "босс", rankRare = "редкий",
         creatureKinds = "Животное,Дракон,Демон,Элементаль,Великан,Нежить,Гуманоид,Существо,Механизм,",
         questsHere = "Задания здесь", questReady = "Сдать", questActive = "В журнале", questOpen = "Доступно",

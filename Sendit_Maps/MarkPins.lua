@@ -4,7 +4,9 @@
   number badge, name, a key or star when it is not simply there, a spotlight glow and hop) and a quest (Quest: the
   game's sign on a dark disc, a followed goal's item icon, a count, a flash glow and hop).
   MarkPins.Link/Portal/Exit/Door/Pin/Quest(parent) -> mark
-  MarkPins.Fill(pin, id, npc, info, x, y) a boss's pin for the boss (portrait, size, killed, number, badge)
+  MarkPins.Fill(pin, id, npc, info, x, y) a boss's pin for the boss (portrait, size, killed, number, badge);
+    pin.faceOk false: the client has no portrait for it (the skull shows; PinHead may put its model's head there)
+  MarkPins.Stack(pin) the pin's head model and the marks over it (pin.top) above the pin, after a level change
   MarkPins.Number(pins, shown) each wing's next living boss's number in gold, a run's numbers on their legs' colours
   MarkPins.LINK / PORTAL / PIN (sizes) / SKULL
 ]]
@@ -101,7 +103,9 @@ local function Pin(parent)
     pin.face = pin:CreateTexture(nil, "ARTWORK")
     pin.face:SetSize(PIN, PIN)
     pin.face:SetPoint("CENTER")
-    pin.dead = pin:CreateTexture(nil, "OVERLAY")
+    pin.top = CreateFrame("Frame", nil, pin)  -- the marks over the face: above a head model (PinHead)
+    pin.top:SetAllPoints()
+    pin.dead = pin.top:CreateTexture(nil, "OVERLAY")
     pin.dead:SetSize(PIN - 6, PIN - 6)
     pin.dead:SetPoint("CENTER")
     pin.dead:SetTexture("Interface\\RaidFrame\\ReadyCheck-NotReady")
@@ -138,18 +142,18 @@ local function Pin(parent)
     down:SetSmoothing("IN")
     down:SetOrder(2)
     pin.hop = hop
-    pin.badge = T.Circle(pin, "onAccent", BADGE, "OVERLAY")
+    pin.badge = T.Circle(pin.top, "onAccent", BADGE, "OVERLAY")
     pin.badge:SetPoint("CENTER", pin, "BOTTOMRIGHT", -2, 2)
-    pin.number = T.Text(pin, "caption", "text", "OVERLAY")
+    pin.number = T.Text(pin.top, "caption", "text", "OVERLAY")
     pin.number:SetDrawLayer("OVERLAY", 7)
     pin.number:SetPoint("CENTER", pin.badge, "CENTER", 0, 0)
     pin.name = T.Text(pin, "small", "text", "OVERLAY")
     pin.name:SetPoint("TOP", pin, "BOTTOM", 0, -3)
-    pin.appear = pin:CreateTexture(nil, "OVERLAY")  -- not simply there (BossAppear): a key, a star for a rare one
+    pin.appear = pin.top:CreateTexture(nil, "OVERLAY")  -- not simply there (BossAppear): a key, a star for a rare one
     pin.appear:SetSize(APPEAR, APPEAR)
     pin.appear:SetPoint("CENTER", pin, "TOPRIGHT", -2, -2)
     pcall(pin.appear.SetMask, pin.appear, MASK)
-    pin.reals = pin:CreateTexture(nil, "OVERLAY")  -- Reals it still gives today (Reals)
+    pin.reals = pin.top:CreateTexture(nil, "OVERLAY")  -- Reals it still gives today (Reals)
     pin.reals:SetSize(APPEAR, APPEAR)
     pin.reals:SetPoint("CENTER", pin, "BOTTOMLEFT", 2, 2)
     pin.reals:SetTexture(ns.Reals.ICON)
@@ -228,13 +232,21 @@ local function QuestMark(parent)
     return m
 end
 
--- the client renders a portrait at a cost (milliseconds): a face already showing that display stays
+-- the client renders a portrait at a cost (milliseconds): a face already showing that display stays.
+-- -> true with a portrait, false with the skull
 local function Face(tex, display)
-    if tex.display == display then return end
+    if tex.display == display and tex.faceOk ~= nil then return tex.faceOk end
     tex.display = display
     local fn = _G["SetPortraitTextureFromCreatureDisplayID"]
-    if fn and display and display > 0 and pcall(fn, tex, display) then return end
-    tex:SetTexture(SKULL)
+    tex.faceOk = (fn and display and display > 0 and pcall(fn, tex, display)) and true or false
+    if not tex.faceOk then tex:SetTexture(SKULL) end
+    return tex.faceOk
+end
+
+local function Stack(pin)
+    local level = pin:GetFrameLevel()
+    if pin.head then pin.head:SetFrameLevel(level + 1) end
+    pin.top:SetFrameLevel(level + 2)
 end
 
 -- a boss killed in this run: the portrait greyed, a red cross over it
@@ -253,11 +265,14 @@ local function Fill(pin, id, npc, info, x, y)
     pin.order = not info.rare and (tour or ns.BossOrder.Of(id))[npc] or nil
     pin.leg = tour and pin.order
     local size = info.rare and RARE or PIN
+    pin.size = size
     pin:SetSize(size, size)
     pin.ring:SetSize(size + 3, size + 3)
     pin.face:SetSize(size, size)
     pin.dead:SetSize(size - 6, size - 6)
-    Face(pin.face, info.display)
+    pin.display = info.display
+    pin.faceOk = Face(pin.face, info.display)
+    Stack(pin)
     Dead(pin, id, info)
     T.Paint(pin.ring, info.rare and "textDim" or "accent")
     pin.name:SetText(info.name)
@@ -296,4 +311,4 @@ local function Next(pins, shown)
 end
 
 MarkPins.Link, MarkPins.Portal, MarkPins.Exit, MarkPins.Door = LinkMark, PortalMark, ExitMark, DoorMark
-MarkPins.Pin, MarkPins.Quest, MarkPins.Fill, MarkPins.Number = Pin, QuestMark, Fill, Next
+MarkPins.Pin, MarkPins.Quest, MarkPins.Fill, MarkPins.Number, MarkPins.Stack = Pin, QuestMark, Fill, Next, Stack

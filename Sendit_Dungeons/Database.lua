@@ -5,7 +5,8 @@
                                       its group finder activity; a rare
                                       (enc 0) by its NPC ID
   Database.Kind(d) -> "Dungeon" | "Raid" | "Open world"
-  Database.Loot(boss) -> { { itemID, chance, kind, n }, ... } biggest chance first (kind: LootKind)
+  Database.Loot(boss) -> { { itemID, chance, kind, n }, ... } biggest chance first (kind: LootKind); items the
+                                      server said it does not have (Missing) are left out
   Database.LootKind(row) -> kind, n   what a chance rests on: "server" (a value the classic server data
                                       states), "split" (its group of n items shares equally, one always drops:
                                       no measured value), "recorded" (kills seen in game), "listed"
@@ -19,6 +20,7 @@
   Database.Fit(d, level) -> "fits" (min .. max + 2) | "above" | "below" | "unknown"
   Database.Enterable(d, level);  Database.Search(text, filter, level) (what a text hits: Find)
   Database.SetItem(itemID) -> its client item set ID | nil
+  Database.Wearable(itemID) -> false for a drop one cannot wear (quest item, token, recipe: ns.notWorn)
   Database.FoughtWith(d, boss) -> the boss of d whose encounter this one is fought in (boss.with) | nil
 ]]
 local _, ns = ...
@@ -91,8 +93,10 @@ function DB.Loot(boss)
     local out = {}
     for i = 1, #boss.loot, 2 do
         local item, chance = boss.loot[i], boss.loot[i + 1]
-        local kind, n = Kind(boss, (i + 1) / 2, item, chance)
-        out[#out + 1] = { item, chance, kind, n }
+        if not (ns.Missing and ns.Missing.Is(item)) then  -- the server does not have it: it cannot drop
+            local kind, n = Kind(boss, (i + 1) / 2, item, chance)
+            out[#out + 1] = { item, chance, kind, n }
+        end
     end
     return out
 end
@@ -137,6 +141,7 @@ function DB.Fit(d, level)
 end
 
 function DB.SetItem(itemID) return ns.setItems[itemID] end
+function DB.Wearable(itemID) return not (ns.notWorn and ns.notWorn[itemID]) end
 
 function DB.FoughtWith(d, boss)
     if not (d and boss and boss.with) then return nil end

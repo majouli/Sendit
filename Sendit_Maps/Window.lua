@@ -13,6 +13,7 @@
   changes; a level browsed by hand stays until the player walks on MOVE yards RETURN s after. The way to the goal
   (Nav, RouteLine); a shift-click on the room map sets the goal there.
   Window.Tracking() -> on;  Window.Level() -> the level / floor shown (0: all)
+  Bosses the data has no display for get it learned while shown (dungeons service Prefetch), then the faces repaint.
   Window.Refresh() after a settings or language change.  Account: ns.module.db.window (point, listFolded: the list folded away by SideToggle,
   InstanceList's listClosed / listFilters); a fixed size.
 ]]
@@ -126,6 +127,21 @@ local function Vignette()
     end
 end
 
+-- the faces its bosses lack, learned by the dungeons service while the window is shown: pins, run panel and the card
+-- repaint with them
+local function LearnFaces(id)
+    local svc = Sendit.Service("dungeons")
+    if not (svc and svc.Prefetch) then return end
+    svc.Prefetch(id, frame, function(npcs)
+        if not (Window.Shown() and current == id) then return end
+        SetLevel(level)
+        run:Refresh()
+        for _, npc in ipairs(npcs) do
+            if boss:IsShown() and boss.npc == npc then boss:ShowBoss(npc) end
+        end
+    end)
+end
+
 local function Show(id)
     if not ns.Catalog.Has(id) then return end
     current = id
@@ -166,6 +182,7 @@ local function Show(id)
     steadyFloor:Reset()
     ns.Perf.Time("open runs", tours.ShowFor, tours, id)
     PaintList()
+    LearnFaces(id)
 end
 
 local function BuildList() list:Build() end
@@ -327,6 +344,7 @@ function Window.Open(id)
         PaintList()
         run:Refresh()
         cave:ShowFor(current and ns.Caves.Is(current) and current or nil)
+        if current then LearnFaces(current) end
     end
 end
 

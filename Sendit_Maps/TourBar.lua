@@ -399,5 +399,6 @@ function TourBar.Create(parent, view, onChange)
     ns.BossOrder.OnChange(function(id) if id == bar.id then bar:ShowFor(id) end end)
     ns.RunPlan.OnChange(function(id) if id == bar.id and bar.tour then bar:Search() end end)
     bars[#bars + 1] = bar
+    Sendit.OnSettingsChanged(function() bar:Label() end)  -- a language switch: "Routes" in it
     return bar
 end

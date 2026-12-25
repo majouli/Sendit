@@ -15,7 +15,8 @@
   marks:Flash(quest) its goals' marks glow and hop a moment (a quest just followed);
   marks:Highlight({ bosses = { [npc] = true }, quests = { [quest] = true } } | nil): the run panel's search - the rest fade.
   A boss killed in this run (Kills) is greyed and crossed out; one not simply there (BossAppear: a quest, an event, a rare
-  spawn) has a key or a star at its top and the way it comes in its tooltip.
+  spawn) has a key or a star at its top and the way it comes in its tooltip. A boss the client has no portrait for
+  shows its model's head on the big map (PinHead), the skull on the compact one.
   - the quests: the game's quest sign on a dark disc, as the run panel's rows (Sendit.QuestSign) - in a
     cave (CaveQuests) on the floor whose ground holds it (every floor when unsure), in an instance (InstanceQuests)
     at its giver, its turn-in, or each place of a followed quest's objective not done (a boss's beside its pin): there
@@ -133,7 +134,7 @@ function Methods:Show(id, map, level, onLevel)
             P.Fill(self:PinFor(b.npc, shown), id, b.npc, info, b.x, b.y)
         end
     end
-    self:EndPins(shown)
+    self:EndPins(shown, id)
     self:ShowQuests(id, level, function(wx, wy)
         local a = map.w2p
         return a[1] * wx + a[2] * wy + a[3], a[4] * wx + a[5] * wy + a[6]
@@ -237,7 +238,7 @@ function Methods:ShowArt(id, floor)
             if f == floor then Put(b.npc, px, py) end
         end
     end
-    self:EndPins(shown)
+    self:EndPins(shown, id)
     self:ShowQuests(id, floor, function(wx, wy) return ns.Art.At(id, floor, wx, wy) end, true)
     self.stale = true
     self.view:Apply()
@@ -346,6 +347,7 @@ local function Lit(pin, on)
     if on then
         pin.baseLevel = pin:GetFrameLevel()
         pin:SetFrameLevel(pin.baseLevel + RAISE)
+        P.Stack(pin)
         pin.spot:Show()
         if T.Animated() then
             pin.spot.pulse:Play()
@@ -354,6 +356,7 @@ local function Lit(pin, on)
         end
     else
         if pin.baseLevel then pin:SetFrameLevel(pin.baseLevel) end
+        P.Stack(pin)
         pin.spot.pulse:Stop()
         pin.spot:Hide()
     end
@@ -366,13 +369,15 @@ end
 
 function Methods:OnLevel(npc) return self.pinned[npc] or not self.mapped[npc] end
 
--- the pins placed: the rest hidden, numbered; switched off (markBosses) all hidden - still counted as on the level
-function Methods:EndPins(shown)
+-- the pins placed: the rest hidden, numbered; switched off (markBosses) all hidden - still counted as on the level;
+-- a boss without a portrait its model's head (PinHead)
+function Methods:EndPins(shown, id)
     for i = shown + 1, #self.pins do self.pins[i]:Hide() end
     P.Number(self.pins, shown)
     if not On("markBosses") then
         for i = 1, shown do self.pins[i]:Hide() end
     end
+    ns.PinHead.Show(self, id)
     self:Spotlight(self.spotNpc)
 end
 

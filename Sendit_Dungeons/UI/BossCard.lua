@@ -1,8 +1,9 @@
 --[[
-  BossCard: the scrolling body of a boss page, two columns that scroll together (narrow: stacked, loot on top) -
-  left its abilities and story (BossBody), right its loot (LootGrid: upgrades first, then by chance; "Loot unknown" /
+  BossCard: the scrolling body of a boss page, two columns that scroll together (narrow: stacked, the tactic on top) -
+  left its tactic, abilities and story (BossBody), right its loot (LootGrid: upgrades first, then by chance; "Loot unknown" /
   "world drops only" instead of an empty grid, a hint when the list may be incomplete), how it comes (a key note),
-  what to watch out for (an alert note) and its numbers from recorded runs (RunBlock).
+  what to watch out for (an alert note; none for a boss with a tactic: BossBody shows that) and its numbers from
+  recorded runs last (RunBlock, "Typical fight": starts folded). Loot and the runs fold by their captions (Fold).
   BossCard.Create(parent, onChange) -> card   onChange(): a fold or the role changed
   card:Set(d, boss, width) -> height, best (boost result), hits (set pieces);  card:Release() (the window closing)
   Registered as the view "boss" (Views: the boss numbers' pages, under the host's BossHead); a page whose spells'
@@ -26,17 +27,20 @@ local function Side(c, d, boss, width)
         y = y + h + (gap or 8)
     end
     c.lootCaption:SetText(L.loot)
+    c.lootCaption.fold:Paint()
     Put(c.lootCaption, 14, 6)
-    local h, best, hits = c.grid:Set(boss, width)
-    if h > 0 then Put(c.grid, h, 10) end
-    local none = c.grid.count == 0
+    local open = ns.Fold.Open("loot")
+    local h, best, hits = c.grid:Set(boss, width)  -- set while folded too: the head's boost result comes from it
+    c.grid:SetShown(open and h > 0)
+    if open and h > 0 then Put(c.grid, h, 10) end
+    local none = open and c.grid.count == 0
     c.none:SetShown(none)
     if none then
         c.none:SetWidth(width)
         c.none:SetText(boss.known and L.worldOnly or L.lootUnknown)
         Put(c.none, c.none:GetStringHeight(), 10)
     end
-    local partial = not none and not boss.known
+    local partial = open and not none and not boss.known
     c.partial:SetShown(partial)
     if partial then
         c.partial:SetWidth(width)
@@ -46,7 +50,7 @@ local function Side(c, d, boss, width)
     local appear = ns.BossFacts.AppearIn(d, boss)
     c.appear:SetShown(appear ~= nil)
     if appear then Put(c.appear, c.appear:Set(appear.text, appear.badge == "rare" and STAR or KEY, width)) end
-    local tip = ns.BossFacts.Tip(boss.npc)
+    local tip = not ns.Tactics.Has(boss) and ns.BossFacts.Tip(boss.npc) or nil  -- a tactic says it better
     c.tip:SetShown(tip ~= nil)
     if tip then Put(c.tip, c.tip:Set(tip, WATCH, width)) end
     local runs = c.runs:Set(boss, width)
@@ -70,9 +74,9 @@ local function Set(c, d, boss, width)
         c.side:SetPoint("TOPLEFT", left + GAP, 0)
         h = math.max(bodyH, sideH)
     else
-        c.side:SetPoint("TOPLEFT", 0, 0)
-        c.body:SetPoint("TOPLEFT", 0, -sideH)
-        h = sideH + bodyH
+        c.body:SetPoint("TOPLEFT", 0, 0)
+        c.side:SetPoint("TOPLEFT", 0, -(bodyH > 0 and bodyH + 8 or 0))
+        h = sideH + (bodyH > 0 and bodyH + 8 or 0)
     end
     c:SetHeight(math.max(1, h))
     c:Show()
@@ -84,6 +88,7 @@ function Card.Create(parent, onChange)
     c.body = ns.BossBody.Create(c, onChange)
     c.side = CreateFrame("Frame", nil, c)
     c.lootCaption = T.Text(c.side, S.font.caption, "textDim")
+    c.lootCaption.fold = ns.Fold.Attach(c.lootCaption, "loot", onChange)
     c.grid = ns.LootGrid.Create(c.side)
     c.icons = c.grid.icons
     c.none = T.Text(c.side, S.font.meta, "textMuted")
@@ -94,7 +99,7 @@ function Card.Create(parent, onChange)
     c.partial:SetWordWrap(true)
     c.appear = ns.Note.Create(c.side, "accent")
     c.tip = ns.Note.Create(c.side, "warning")
-    c.runs = ns.RunBlock.Create(c.side)
+    c.runs = ns.RunBlock.Create(c.side, onChange)
     c.Set = Set
     function c:Release()
         self.body:Release()

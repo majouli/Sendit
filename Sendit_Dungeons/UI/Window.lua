@@ -7,8 +7,8 @@
   picked dungeon, its open state, the list's scroll and the window's place last across sessions (module account
   section: picked, open, listScroll, point). Opened inside an instance with nothing asked for, it shows that dungeon at
   its next boss (Router.Here); OpenAt resolves its page through Router (an item target: its icon scrolled into view, Focus). While the boost rates, the list repaints at most every THROTTLE s and the page every
-  DETAIL s; an arriving item repaints only its own icons. It listens to Signals (boost, found, wish, settings, show,
-  close); every wait is a Signals.Schedule. Opening builds the page once; a resize lays the list out at
+  DETAIL s; an arriving item repaints only its own icons. It listens to Signals (boost, found, wish, settings, faces,
+  show, close); every wait is a Signals.Schedule. Opening builds the page once; a resize lays the list out at
   once and the page RESIZE s after the last size change. Hidden it does no work: item arrivals are heard only while
   shown, every other change is skipped (opening repaints both panes).
   Window:Open(text) / OpenAt(id, bossIndex | target) / Search(text, keep[, listOnly]) / Pick(id) / Refresh([listOnly]) /
@@ -219,6 +219,7 @@ function Window:IsShown() return frame ~= nil and frame:IsShown() end
 
 Signals.On("boost", function() Window:BoostChanged() end)
 Signals.On("settings", function() if frame then Window:Refresh() end end)
+Signals.On("faces", function() if frame then Window:Refresh() end end)  -- learned displays: the portraits
 Signals.On("wish", function()  -- the boss rows' counts, the wishlist tab
     if not Window:IsShown() then return end
     ListPane.Render(frame)

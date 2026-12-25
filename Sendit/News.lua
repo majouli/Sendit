@@ -3,6 +3,63 @@
 ]]
 Sendit:AddNews({
     {
+        version = "1.20.0", icon = "Interface\\AddOns\\Sendit_Dungeons\\Media\\Icon",
+        animation = { "Interface\\AddOns\\Sendit_Dungeons\\Media\\News\\tactics_card", cols = 4, rows = 1, frames = 3, w = 256, h = 512, seconds = 4.5, map = 249 },
+        enUS = {
+            "Dungeons: a plan for every boss",
+            "Every boss now has a short plan for tanks, healers and damage dealers.",
+            "/sd, a boss page, or Map (M): click a boss.",
+        },
+        deDE = {
+            "Dungeons: ein Plan für jeden Boss",
+            "Jeder Boss hat jetzt eine kurze Taktik für Tanks, Heiler und DDs.",
+            "/sd, eine Bossseite, oder Karte (M): Klick auf einen Boss.",
+        },
+        frFR = {
+            "Donjons : un plan pour chaque boss",
+            "Chaque boss a maintenant une courte tactique pour tanks, soigneurs et dégâts.",
+            "/sd, une page de boss, ou Carte (M) : clic sur un boss.",
+        },
+        esES = {
+            "Mazmorras: un plan para cada jefe",
+            "Cada jefe tiene ahora una táctica corta para tanques, sanadores y daño.",
+            "/sd, una página de jefe, o Mapa (M): clic en un jefe.",
+        },
+        ruRU = {
+            "Подземелья: план на каждого босса",
+            "У каждого босса теперь есть короткая тактика для танков, лекарей и бойцов.",
+            "/sd, страница босса, или Карта (M): клик по боссу.",
+        },
+    },
+    {
+        version = "1.20.0", icon = "Interface\\AddOns\\Sendit_Dungeons\\Media\\Icon",
+        enUS = {
+            "Dungeons: loot you can trust",
+            "Boss loot lists now match what drops on Forever: tier tokens and quest items are in with their chances, items the server doesn't have are gone, and the drop chances are the ones measured on Forever.",
+            "/sd, a boss page or Drops.",
+        },
+        deDE = {
+            "Dungeons: Beute, auf die Verlass ist",
+            "Die Beutelisten der Bosse stimmen jetzt mit Forever überein: Set-Marken und Questgegenstände stehen mit ihrer Chance drin, was der Server nicht kennt, fliegt raus, und die Dropchancen sind die auf Forever gemessenen.",
+            "/sd, eine Bossseite oder Gesamtbeute.",
+        },
+        frFR = {
+            "Donjons : un butin fiable",
+            "Les listes de butin des boss correspondent à Forever : les jetons d'ensemble et les objets de quête y sont avec leur chance, ce que le serveur n'a pas a disparu, et les chances de butin sont celles mesurées sur Forever.",
+            "/sd, une page de boss ou Tout le butin.",
+        },
+        esES = {
+            "Mazmorras: botín de fiar",
+            "Las listas de botín de los jefes coinciden con Forever: las fichas de conjunto y los objetos de misión aparecen con su probabilidad, lo que el servidor no tiene ya no sale, y las probabilidades son las medidas en Forever.",
+            "/sd, una página de jefe o Todo el botín.",
+        },
+        ruRU = {
+            "Подземелья: честная добыча",
+            "Списки добычи боссов теперь совпадают с Forever: жетоны комплектов и предметы для заданий указаны с шансом, то, чего нет на сервере, убрано, а шансы выпадения - те, что измерены на Forever.",
+            "/sd, страница босса или Вся добыча.",
+        },
+    },
+    {
         version = "1.19.0", icon = "Interface\\AddOns\\Sendit_Dungeons\\Media\\Icon",
         enUS = {
             "Dungeons: your wishlist",

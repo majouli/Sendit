@@ -3,7 +3,8 @@
   has not seen yet (News.Unseen: the loaded addons' own, over every version missed, each version under its
   number when there are several); closing it (button, X, Escape) marks them seen. /sendit news and the
   settings window show the newest version's entries again. An entry with a tour (entry.tour = Tours id) gets a
-  "Show me" button that starts it; one with pictures (entry.pictures) shows them small under its text, named.
+  "Show me" button that starts it; one with pictures (entry.pictures) shows them small under its text, named;
+  one with an animation (entry.animation, NewsAnim) shows it as one picture under them, centred.
   In the season the XmasBanner strip sits above the entries.
   Sendit.NewsWindow.Show(entries) / Maybe()
 ]]
@@ -14,6 +15,7 @@ ns.NewsWindow = NewsWindow
 
 local WIDTH, PAD, HEAD, ICON, GAP = 500, 22, 86, 38, 10
 local SHOT_GAP, SHOT_RATIO = 8, 2 / 3  -- the pictures under an entry: two in a row, 3:2
+local ANIM_WIDTH = 150  -- an entry's animation: a preview, not the card itself
 local win ---@type table
 local cards, heads = {}, {}
 
@@ -49,6 +51,7 @@ local function Card(parent)
     c.show:SetHeight(22)
     c.show:SetPoint("TOPRIGHT", -10, -10)
     c.shots = {}
+    c.anim = ns.NewsAnim.New(c)
     return c
 end
 
@@ -128,7 +131,9 @@ local function Fill(entries)
         c.show:SetLabel(ns.TourL.SHOW)
         c.show:SetShown(entry.tour ~= nil and ns.Tours.Has(entry.tour))
         local h = 14 + (c.title:GetStringHeight() or 0) + 6 + (c.body:GetStringHeight() or 0) + 9
-            + (c.howLabel:GetStringHeight() or 0) + 3 + (c.how:GetStringHeight() or 0) + 14 + Shots(c, entry.pictures)
+            + (c.howLabel:GetStringHeight() or 0) + 3 + (c.how:GetStringHeight() or 0)
+        h = h + Shots(c, entry.pictures)
+        h = h + c.anim:Set(entry.animation, ANIM_WIDTH, h) + 14
         h = math.max(h, ICON + 28)
         c:ClearAllPoints()
         c:SetPoint("TOPLEFT", PAD, -y)

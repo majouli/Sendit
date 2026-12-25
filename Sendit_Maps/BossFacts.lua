@@ -3,6 +3,8 @@
   the hand-written watch-out line) for the boss card - nil without the Dungeons module.
   BossFacts.Info(npc) -> { min, max, rank, kind, spells } | nil;  BossFacts.Tip(npc) -> text | nil
   BossFacts.Hints(spellID) -> "Interruptible, Area damage" | nil   an ability's hints in one line
+  BossFacts.Spell(spellID) -> name, text | nil   an ability's name and description in Dungeons' data language (nil:
+    the client's own then)
 ]]
 local _, ns = ...
 local BossFacts = {}
@@ -19,6 +21,12 @@ function BossFacts.Hints(spellID)
     local svc = Service()
     local list = svc and svc.Hints and svc.Hints(spellID)
     return list and #list > 0 and table.concat(list, ", ") or nil
+end
+
+function BossFacts.Spell(spellID)
+    local svc = Service()
+    if not (svc and svc.Spell) then return nil end
+    return svc.Spell(spellID)
 end
 
 function BossFacts.Tip(npc)

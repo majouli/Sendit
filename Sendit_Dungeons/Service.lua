@@ -5,13 +5,22 @@
   Open(id, bossIndex) | Open(target)   the browser at that dungeon, scrolled to the boss; a Router target
                    ({ dungeon, page, boss, item }: an item alone opens its likeliest source, its icon focused)
   Boss(npcID) -> { id, boss = index, enc (encounter ID, 0: none), with (the encounter it is fought in | nil), name,
-    display, rare, dungeon = its dungeon's (wing's) name, loot = { { itemID, chance % }, ... } } | nil  (the map's
-    boss pins and their loot panel)
+    display (0: none known; a display learned in game counts: Faces), rare, dungeon = its dungeon's (wing's) name,
+    loot = { { itemID, chance % }, ... } } | nil  (the map's boss pins and their loot panel)
+  Watch(model, npcID)   a model just loaded by SetCreature(npcID): its display is learned once it has loaded
+  Prefetch(instanceMapID, owner[, done(npcs)])   the displays its bosses lack learned in a hidden model while owner is
+    shown (Faces.Prefetch); done when any were learned
   Map(instanceMapID) -> { name (suite language; an instance of wings only: the words its wings share), raid, min, max,
     art (loading screen file ID) } | nil
   BossByName(instanceMapID, name) -> npc | nil   a boss of that instance by its name in any language
   BossInfo(npc) -> { min, max, rank, kind, spells } | nil;  Appear(npc[, opts]) -> { text, badge } | nil;
   Tip(npc) -> text | nil;  Hints(spellID) -> { text, ... } | nil   what is known about a boss (BossFacts: the map's boss card reads it here)
+  Spell(spellID) -> name, text | nil   a boss ability in the data language (BossSpells; nil: the client's own texts)
+  InsertSpell(spellID) -> inserted   the client's spell link into the chat edit box (SpellLink: a Shift-click on a row)
+  Tactics(who[, role]) -> Tactics.For's { sum, role, lines, groups } | nil   who: an npc ID or { npc, enc } (a boss
+    without an npc: by its encounter); role nil: the boss page's (the pick, else the player's role, else "all")
+  TacticsCard(parent, opts) -> card (TacticsPart: the tactic card with its role tabs, the boss page's role);
+    card:Set(who, width) -> height (0: none)   the map's boss card shows it
   ShowModel(owner, npcID[, opts]) / HideModel()   the boss's turning 3D model beside the owner (as the browser's
                        cards); opts = { small = a compact card, hint = a line under the name }
   Loot(instanceMapID) -> { { npc, name, rare, loot = { { itemID, chance % }, ... } }, ...,
@@ -143,6 +152,8 @@ Sendit.Provide("dungeons", {
     HideModel = function() ns.Art.HideModel() end,
     Drops = Drops,
     Boss = Boss,
+    Watch = ns.Faces.Watch,
+    Prefetch = function(map, owner, done) ns.Faces.Prefetch(ns.Faces.Of(map), owner, done) end,
     Map = Map,
     BossByName = BossByName,
     Open = function(id, bossIndex)
@@ -152,4 +163,8 @@ Sendit.Provide("dungeons", {
     Appear = ns.BossFacts.Appear,
     Tip = ns.BossFacts.Tip,
     Hints = ns.BossFacts.Hints,
+    Spell = ns.BossSpells.Get,
+    InsertSpell = ns.SpellLink.Insert,
+    Tactics = function(who, role) return ns.Tactics.For(who, role or ns.BossBody.Role()) end,
+    TacticsCard = function(parent, opts) return ns.TacticsPart.Create(parent, opts) end,
 })

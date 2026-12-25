@@ -1,9 +1,10 @@
 --[[
   AbilityRow: one ability on a boss page, a folding header - a chevron (when it folds: it has a text or parts under
-  it), the spell's round icon (the client's; none for a guide heading), its name (the guide's title, else the client's
-  spell name), a line of tags (roles, hints: interruptible, dispel, fear ...) and, while open, the text (the guide's,
-  else the client's own description). Nested guide parts step in by their depth. A click on a folding row calls
-  onToggle(row); the owner keeps the open state.
+  it), the spell's round icon (the client's; none for a guide heading), its name (the guide's title, else the spell's
+  name in the data language: BossSpells), a line of tags (roles, hints: interruptible, dispel, fear ...) and, while
+  open, the text (the guide's, else the spell's description: BossSpells, else the client's own). Nested guide parts step in by their depth. A click on a folding row calls
+  onToggle(row); the owner keeps the open state. Hover shows the spell's tooltip, Shift-click puts its link into the
+  chat (SpellLink) and folds nothing.
   AbilityRow.Create(parent, onToggle) -> r;  r:Set(a, width, open) -> height | nil (nothing to show)
     a = { spell (0: none), title, tags (text | nil), text (nil: the client's description), depth, folds }
     open: true | false (shown folded) | nil (a row that does not fold)
@@ -45,9 +46,15 @@ local function Spell(id)
     if not id or id == 0 then return nil end
     local api = C_Spell or {}
     local icon = Safe.Call(api.GetSpellTexture or _G["GetSpellTexture"], id)
-    local name = Safe.Call(api.GetSpellName, id) or Safe.Call(_G["GetSpellInfo"], id)
-    local text = Safe.Plain(Safe.Call(api.GetSpellDescription or _G["GetSpellDescription"], id), "string")
-    if (not text or text == "" or not icon) and api.RequestLoadSpellData and not asked[id] then
+    local name, text = ns.BossSpells.Get(id)
+    local shipped = name ~= nil
+    if shipped then
+        text = text or ""
+    else
+        name = Safe.Call(api.GetSpellName, id) or Safe.Call(_G["GetSpellInfo"], id)
+        text = Safe.Plain(Safe.Call(api.GetSpellDescription or _G["GetSpellDescription"], id), "string")
+    end
+    if (not icon or not shipped and (not text or text == "")) and api.RequestLoadSpellData and not asked[id] then
         asked[id], waiting[id] = true, true
         pcall(api.RequestLoadSpellData, id)
     end
@@ -126,12 +133,14 @@ function Row.Create(parent, onToggle)
     r.text = T.Text(r, "small", "textDim")
     r.text:SetJustifyH("LEFT")
     r.text:SetWordWrap(true)
-    r:SetScript("OnClick", function(self) if self.folds and onToggle then onToggle(self) end end)
-    r:SetScript("OnEnter", function(self)
-        if not self.spell or self.spell == 0 then return end
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        if pcall(GameTooltip.SetSpellByID, GameTooltip, self.spell) then GameTooltip:Show() else GameTooltip:Hide() end
+    r:SetScript("OnClick", function(self)
+        if self.spell and self.spell ~= 0 and ns.SpellLink.Modified() then
+            ns.SpellLink.Insert(self.spell)
+            return
+        end
+        if self.folds and onToggle then onToggle(self) end
     end)
+    r:SetScript("OnEnter", function(self) ns.SpellLink.Tooltip(self, self.spell, "ANCHOR_RIGHT") end)
     r:SetScript("OnLeave", function() GameTooltip:Hide() end)
     r.Set = Set
     return r

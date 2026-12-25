@@ -1,7 +1,8 @@
 --[[
   Theme: palettes, fonts and paint helpers of every module; the profile's design repaints all live.
   Palettes dusk (default), light, wood, each with a chat sub-palette ("chat.<name>"); frame style
-  "modern" | "azeroth" (Theme.Decorate); fonts for every alphabet (Theme.SetFont).
+  "modern" | "azeroth" (Theme.Decorate); fonts for every alphabet (Theme.SetFont). Every palette has the group roles'
+  colours (roleTank, roleHealer, roleDamage) and one for ability names in texts (ability).
   Painted objects remember role and alpha. Never SetAlpha a painted texture (it shares SetVertexColor's
   alpha): use Theme.Paint(obj, role, alpha) / Theme.Alpha(obj, alpha).
 ]]
@@ -29,6 +30,8 @@ local PALETTES = {
         text = { 0.967, 0.974, 0.991, 1 }, textDim = { 0.765, 0.793, 0.868, 1 }, textMuted = { 0.606, 0.637, 0.726, 1 },
         accent = { 0.900, 0.730, 0.400, 1 }, onAccent = { 0.040, 0.050, 0.080, 1 },
         success = { 0.420, 0.850, 0.600, 1 }, warning = { 0.980, 0.750, 0.300, 1 }, danger = { 0.960, 0.450, 0.450, 1 },
+        roleTank = { 0.420, 0.660, 1.000, 1 }, roleHealer = { 0.420, 0.860, 0.540, 1 }, roleDamage = { 1.000, 0.470, 0.450, 1 },
+        ability = { 0.800, 0.700, 1.000, 1 },
         star = { 1, 1, 1, 1 }, shadow = { 0, 0, 0.02, 0.6 }, textShadow = 0.6,
         ink = { 1, 1, 1 }, wash = WASH,
     },
@@ -40,6 +43,8 @@ local PALETTES = {
         text = { 0.090, 0.100, 0.130, 1 }, textDim = { 0.300, 0.320, 0.380, 1 }, textMuted = { 0.460, 0.480, 0.540, 1 },
         accent = { 0.780, 0.540, 0.100, 1 }, onAccent = { 1, 1, 1, 1 },
         success = { 0.120, 0.560, 0.330, 1 }, warning = { 0.820, 0.450, 0.050, 1 }, danger = { 0.800, 0.200, 0.200, 1 },
+        roleTank = { 0.130, 0.380, 0.800, 1 }, roleHealer = { 0.080, 0.520, 0.260, 1 }, roleDamage = { 0.780, 0.170, 0.170, 1 },
+        ability = { 0.450, 0.240, 0.760, 1 },
         star = { 0.780, 0.540, 0.100, 1 }, shadow = { 0, 0, 0, 0.25 }, textShadow = 0,
         ink = { 0, 0, 0 }, wash = LIGHT_WASH,
     },
@@ -51,6 +56,8 @@ local PALETTES = {
         text = { 0.980, 0.940, 0.860, 1 }, textDim = { 0.850, 0.780, 0.660, 1 }, textMuted = { 0.660, 0.580, 0.470, 1 },
         accent = { 1.000, 0.820, 0.000, 1 }, onAccent = { 0.120, 0.080, 0.030, 1 },
         success = { 0.550, 0.850, 0.400, 1 }, warning = { 1.000, 0.600, 0.240, 1 }, danger = { 0.950, 0.400, 0.330, 1 },
+        roleTank = { 0.480, 0.720, 1.000, 1 }, roleHealer = { 0.560, 0.880, 0.420, 1 }, roleDamage = { 1.000, 0.440, 0.360, 1 },
+        ability = { 0.860, 0.760, 1.000, 1 },
         star = { 1, 0.9, 0.6, 1 }, shadow = { 0, 0, 0, 0.7 }, textShadow = 0.8,
         ink = { 1, 0.92, 0.75 }, wash = WASH,
     },
