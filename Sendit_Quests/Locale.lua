@@ -254,7 +254,7 @@ local track = {
 local menuKeys = { "menuChain", "menuGiver", "menuTarget", "menuTurnIn", "trackNoPlace", "routeTitle", "routeEmpty",
     "routeSetting", "routeSettingDesc", "menuGiverTurnIn",
     "stepPickUp", "stepObjective", "stepTurnIn", "guideSPF", "guideOwn", "guideNoPlace", "guideStop", "guideTitle",
-    "boostAhead", "needsLevel", "favorites", "favoriteAdd", "favoriteRemove" }
+    "boostAhead", "needsLevel", "favorites", "favoriteAdd", "favoriteRemove", "stepItem", "stepItemUnknown" }
 local menu = {
     enUS = { "Follow the chain", "Show the quest giver", "Show the objective", "Show the turn-in",
         "%s: that place is not known", "Quest route", "Pick a quest in the quest log to see its chain.",
@@ -263,7 +263,8 @@ local menu = {
         "Pick up: %s", "Objective: %s", "Turn in: %s", "Shortest Path Forever leads you: %d stops",
         "Following the chain: %d steps - the map pin shows the next", "No place known for the next steps",
         "Stop following", "Steps", "Preview: also quests up to this many levels above you", "from level %d",
-        "Favorites", "Mark as favorite", "Remove from favorites" },
+        "Favorites", "Mark as favorite", "Remove from favorites",
+        "Start %s: use %s", "the item that begins it" },
     deDE = { "Kette verfolgen", "Questgeber zeigen", "Questziel zeigen", "Abgabe zeigen",
         "%s: dieser Ort ist nicht bekannt", "Questroute", "Wähle eine Quest im Questlog, um ihre Kette zu sehen.",
         "Questroute am Questlog", "Neben Blizzards Questlog: die Kette der Quest unter der Maus, mit Belohnungen.",
@@ -271,7 +272,8 @@ local menu = {
         "Annehmen: %s", "Ziel: %s", "Abgeben: %s", "Shortest Path Forever führt dich: %d Stopps",
         "Kette verfolgen: %d Schritte - der Kartenmarker zeigt den nächsten", "Für die nächsten Schritte ist kein Ort bekannt",
         "Verfolgen beenden", "Schritte", "Vorschau: auch Quests bis so viele Level über dir", "ab Stufe %d",
-        "Favoriten", "Als Favorit merken", "Favorit entfernen" },
+        "Favoriten", "Als Favorit merken", "Favorit entfernen",
+        "%s beginnen: %s benutzen", "den Gegenstand, mit dem sie beginnt" },
     frFR = { "Suivre la suite", "Montrer le donneur de quête", "Montrer l'objectif", "Montrer la remise",
         "%s : ce lieu est inconnu", "Route de quêtes", "Choisissez une quête dans le journal pour voir sa suite.",
         "Route de quêtes au journal", "À côté du journal de quêtes de Blizzard : la suite de la quête sous la souris, avec les récompenses.",
@@ -279,7 +281,8 @@ local menu = {
         "Accepter : %s", "Objectif : %s", "Rendre : %s", "Shortest Path Forever vous guide : %d étapes",
         "Suite suivie : %d étapes - le repère montre la prochaine", "Aucun lieu connu pour les prochaines étapes",
         "Arrêter le suivi", "Étapes", "Aperçu : aussi les quêtes jusqu'à ce nombre de niveaux au-dessus de vous", "dès le niveau %d",
-        "Favoris", "Ajouter aux favoris", "Retirer des favoris" },
+        "Favoris", "Ajouter aux favoris", "Retirer des favoris",
+        "Commencer %s : utiliser %s", "l'objet qui la commence" },
     esES = { "Seguir la cadena", "Mostrar el instructor", "Mostrar el objetivo", "Mostrar la entrega",
         "%s: ese lugar no se conoce", "Ruta de misiones", "Elige una misión en el registro para ver su cadena.",
         "Ruta de misiones en el registro", "Junto al registro de misiones de Blizzard: la cadena de la misión bajo el ratón, con recompensas.",
@@ -287,7 +290,8 @@ local menu = {
         "Aceptar: %s", "Objetivo: %s", "Entregar: %s", "Shortest Path Forever te guía: %d paradas",
         "Siguiendo la cadena: %d pasos - el marcador muestra el siguiente", "No se conoce el lugar de los próximos pasos",
         "Dejar de seguir", "Pasos", "Vista previa: también misiones hasta estos niveles por encima de ti", "desde el nivel %d",
-        "Favoritas", "Marcar como favorita", "Quitar de favoritas" },
+        "Favoritas", "Marcar como favorita", "Quitar de favoritas",
+        "Empezar %s: usa %s", "el objeto que la inicia" },
     ruRU = { "Следовать по цепочке", "Показать квестодателя", "Показать цель", "Показать сдачу",
         "%s: это место неизвестно", "Маршрут заданий", "Выберите задание в журнале, чтобы увидеть его цепочку.",
         "Маршрут заданий у журнала", "Рядом с журналом заданий Blizzard: цепочка задания под курсором, с наградами.",
@@ -295,7 +299,8 @@ local menu = {
         "Взять: %s", "Цель: %s", "Сдать: %s", "Shortest Path Forever ведёт вас: остановок %d",
         "Цепочка отслеживается: шагов %d - метка показывает следующий", "Место следующих шагов неизвестно",
         "Прекратить отслеживание", "Шаги", "Предпросмотр: также задания до стольких уровней выше вашего", "с уровня %d",
-        "Избранное", "В избранное", "Убрать из избранного" },
+        "Избранное", "В избранное", "Убрать из избранного",
+        "Начать «%s»: используйте %s", "предмет, с которого он начинается" },
 }
 local factionTexts = {  -- used where the client lacks FACTION_ALLIANCE / FACTION_HORDE
     enUS = { "Alliance", "Horde", "Both factions" }, deDE = { "Allianz", "Horde", "Beide Fraktionen" },

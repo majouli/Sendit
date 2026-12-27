@@ -3,6 +3,14 @@
 ]]
 Sendit:AddNews({
     {
+        version = "1.21.0", icon = "Interface\\AddOns\\Sendit_Maps\\Media\\Icon",
+        enUS = { "Raid bosses where you fight them", "In the Barrow Deeps and on Mount Hyjal the bosses stand on the floor and spot where raids really fight them. A floor you pick by hand stays.", "Map (M) in a raid." },
+        deDE = { "Raidbosse dort, wo du sie bekämpfst", "In den Barrow Deeps und am Hyjal stehen die Bosse auf der Ebene und an der Stelle, wo Raids sie wirklich bekämpfen. Eine von Hand gewählte Ebene bleibt.", "Karte (M) im Raid." },
+        frFR = { "Les boss de raid là où on les combat", "Dans les Barrow Deeps et au mont Hyjal, les boss sont à l'étage et à l'endroit où les raids les combattent vraiment. Un étage choisi à la main reste.", "Carte (M) en raid." },
+        esES = { "Jefes de banda donde se lucha contra ellos", "En las Barrow Deeps y en el monte Hyjal los jefes están en el piso y el lugar donde las bandas luchan de verdad. Un piso elegido a mano se queda.", "Mapa (M) en una banda." },
+        ruRU = { "Рейдовые боссы там, где с ними сражаются", "В Barrow Deeps и на горе Хиджал боссы стоят на том уровне и в том месте, где рейды на самом деле с ними бьются. Уровень, выбранный вручную, остаётся.", "Карта (M) в рейде." },
+    },
+    {
         version = "1.20.0", icon = "Interface\\AddOns\\Sendit_Maps\\Media\\Icon",
         enUS = { "Better pathfinding in raids", "General improvements.", "Map (M)." },
         deDE = { "Verbesserte Wegfindung in Raids", "Allgemeine Verbesserungen.", "Karte (M)." },

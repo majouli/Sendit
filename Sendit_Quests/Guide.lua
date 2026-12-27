@@ -1,6 +1,7 @@
 --[[
-  Guide: follow a chain - the player's own way to its goal (Plan), every known step in order: pick up, objective,
-  turn in; one place that ends a quest and starts the next is one step. Left out: quests behind the player (done,
+  Guide: follow a chain - the player's own way to its goal (Plan), every known step in order: pick up (kind "g";
+  a quest begun by an item: "i", no place), objective, turn in; one place that ends a quest and starts the next is
+  one step. Left out: quests behind the player (done,
   implied, or needed by a quest done or in the log), other race / class, quests locked by a done alternative,
   objectives without a known place.
   With Shortest Path Forever: the steps go to ShortestPathForever.API.NavigateRoute as one itinerary
@@ -29,10 +30,17 @@ end
 
 local VERB = { g = "stepPickUp", t = "stepObjective", f = "stepTurnIn" }
 
+local function ItemName(item)
+    local name = C_Item and Read(C_Item.GetItemNameByID, item)
+    return type(name) == "string" and name ~= "" and name or ns.L.stepItemUnknown
+end
+
 local function Title(step)
     local parts = {}
     for _, a in ipairs(step.actions) do
-        parts[#parts + 1] = ns.L[VERB[a.kind]]:format(ns.Database.Name(a.quest))
+        local q = ns.quests[a.quest]
+        parts[#parts + 1] = a.kind == "i" and ns.L.stepItem:format(ns.Database.Name(a.quest), ItemName(q.startItem))
+            or ns.L[VERB[a.kind]]:format(ns.Database.Name(a.quest))
     end
     return table.concat(parts, ", ")
 end
@@ -65,7 +73,7 @@ function Guide.Steps(id)
     for _, row in ipairs(rows) do
         local sid = row.id
         if not behind[sid] and ns.Eligibility.Counts(sid) then
-            if ns.Progress.State(sid) ~= "active" then Add("g", sid) end
+            if ns.Progress.State(sid) ~= "active" then Add(ns.quests[sid].startItem and "i" or "g", sid) end
             if not Complete(sid) then Add("t", sid) end
             Add("f", sid)
         end

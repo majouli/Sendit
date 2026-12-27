@@ -3,7 +3,7 @@
   Window.Open([id]) the instance or cave you are in, else the last instance shown / Toggle() / Hide() / Shown()
   A cave (Caves) shows like an instance (its rooms when it has them, else only Blizzard's map), outside the list
   and with its list of where to go (CavePanel) instead of the run panel; the level column picks its floor.
-  Window.ShowBoss(npc) the boss and its loot beside the map;  Window.Spotlight(npc | nil) its pin lit on the map;  Window.Highlight(found | nil) the run panel's search (no boss found on the level shown: the first one's level shows)
+  Window.ShowBoss(npc) the boss and its loot beside the map;  Window.Spotlight(npc | nil) its pin lit on the map;  Window.Highlight(found | nil) the run panel's search (no boss found on the level shown: the first one's level shows, once per first boss found - a floor picked by hand stays)
   what the run panel's search found (Marks:Highlight);  Window.Current() -> the instance shown;  Window.ShowQuest(quest) a quest just followed: the level of
   its goal and its goals flashing
   Looks (Catalog.Look, profile mapStyle, also switched in the header): the rooms in the drawn look (default)
@@ -464,10 +464,14 @@ local function LevelOf(npc)
 end
 
 -- the run panel's search: the rest fades; no boss found on the level shown - the level of the first one found
+local jumped  -- the first boss found whose level was shown: a repaint of the same search never takes the level back
 function Window.Highlight(found)
     if not marks then return end
     marks:Highlight(found)
-    if not (found and found.first and current) then return end
+    local first = found and found.first
+    if first == jumped then return end
+    jumped = first
+    if not (first and current) then return end
     for npc in pairs(found.bosses) do
         if marks.pinned[npc] then return end
     end

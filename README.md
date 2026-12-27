@@ -21,7 +21,13 @@ profiles. Pick a palette once and everything follows.
 - **Apps at your fingertips:** a little app bar slides out Messenger, Upgrade,
   Quests, Dungeons, Maps, Wardrobe and the Dribbler.
 
-## New: a plan for every boss
+## New in 1.21.0: every boss explained
+
+Every boss tactic now tells the whole fight in plain sentences, and Molten Core, Blackwing
+Lair, Zul'Gurub, both Ahn'Qiraj raids and Naxxramas have one for every boss. On the map,
+the bosses of the Barrow Deeps and Mount Hyjal stand where raids really fight them.
+
+## A plan for every boss
 
 All 346 bosses of the dungeons and raids come with a plan: what the fight is about in a
 few words, then what tanks, healers and damage dealers should do - each role in its own

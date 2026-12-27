@@ -4,7 +4,7 @@
   in SenditDungeonsSeen.displays[npc] (account; the data generator reads it for the next update) and written into the
   boss records, so every reader (Service.Boss, Art.Portrait) has it.
   Faces.Unknown(npc) -> a boss of the data with no display in it and none learned
-  Faces.Learn(npc, display) -> true when new;  Faces.Watch(model, npc) the model's next load teaches npc's display
+  Faces.Learn(npc, display) -> true when new (never a display another boss has: a stale load read for the wrong one);  Faces.Watch(model, npc) the model's next load teaches npc's display
   Faces.Of(map) -> the unknown bosses' npcs of that instance
   Faces.Prefetch(npcs, owner[, done]) the unknown ones loaded in one hidden model, one at a time STEP s apart, only
     while owner is shown (a new call replaces the queue; each npc is tried once a session, a load gives up after WAIT
@@ -59,17 +59,34 @@ function Faces.Unknown(npc)
     return true
 end
 
+-- a display another boss already has (its data, learned or saved): a stale load read for the wrong boss, never kept
+local function Taken(display, npc)
+    for other, list in pairs(Records(npc) and byNpc or {}) do
+        if other ~= npc then
+            for _, boss in ipairs(list) do if boss.display == display then return true end end
+        end
+    end
+    for other, d in pairs(Store()) do
+        if other ~= npc and d == display then return true end
+    end
+    return false
+end
+
 function Faces.Learn(npc, display)
-    if not (Valid(display) and Faces.Unknown(npc)) then return false end
+    if not (Valid(display) and Faces.Unknown(npc)) or Taken(display, npc) then return false end
     Store()[npc] = display
     Fill(npc, display)
     return true
 end
 
--- the learned ones into the records (the saved data has come)
+-- the learned ones into the records (the saved data has come); a display saved for two bosses is a stale load's and
+-- goes (both learn again)
 local function Apply()
-    for npc, display in pairs(Store()) do
-        if Valid(npc) and Valid(display) then Fill(npc, display) end
+    local store, count = Store(), {}
+    for _, display in pairs(store) do count[display] = (count[display] or 0) + 1 end
+    for npc, display in pairs(store) do
+        if count[display] > 1 then store[npc] = nil
+        elseif Valid(npc) and Valid(display) then Fill(npc, display) end
     end
 end
 
@@ -137,6 +154,15 @@ local function Done(mine)
     C_Timer.After(STEP, function() if after == token then Next() end end)
 end
 
+-- the hidden model let go for good (a load given up may still finish on it); the next load takes a new one
+local function Retire()
+    if not model then return end
+    pcall(model.SetScript, model, "OnModelLoaded", nil)
+    pcall(model.ClearModel, model)
+    model:Hide()
+    model = nil
+end
+
 local function Model()
     if model then return model end
     local ok, m = pcall(CreateFrame, "PlayerModel", nil, UIParent)
@@ -169,7 +195,10 @@ function Next()
     m.npc, m.token = npc, mine
     m:Show()
     if not pcall(m.SetCreature, m, npc) then return Done(mine) end
-    C_Timer.After(WAIT, function() Done(mine) end)
+    C_Timer.After(WAIT, function()
+        if mine == token then Retire() end  -- given up: its late load must not land on the next boss
+        Done(mine)
+    end)
 end
 
 function Faces.Prefetch(npcs, who, fn)

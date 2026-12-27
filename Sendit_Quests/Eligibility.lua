@@ -9,8 +9,8 @@
     "exclusive" an alternative is; "parent" the quest it helps (parentQuest) is done; "maxLevel" above its level.
   E.Blocked(id) -> reason | nil: a requirement known to fail now - "race" / "class", "parent" (helps a quest not
     in the log), "skill" (profession rank below, or not learned), "rep" (standing below / above the bound),
-    "spell" (known / not known).
-  E.Unclear(id) -> reason | nil: a requirement the client cannot confirm here - "skill" / "rep" / "spell" when
+    "spell" (known / not known), "item" (begun by an item - startItem - not in the bags or bank).
+  E.Unclear(id) -> reason | nil: a requirement the client cannot confirm here - "skill" / "rep" / "spell" / "item" when
     the client does not answer (a collapsed skill list hides a profession: unclear, not missing).
   E.SkillRank(skill) -> rank (0 = not learned) | nil: the client's skill list, by the skill's client names
     (Data/Skills.lua).
@@ -104,6 +104,14 @@ local function Standing(pair)
     return st and st.value or nil
 end
 
+-- the start item in the bags or bank: true / false, nil when the client does not answer
+local function Owns(item)
+    local api = C_Item and C_Item.GetItemCount
+    local n = api and Read(api, item, true)
+    if type(n) ~= "number" then return nil end
+    return n > 0
+end
+
 function E.Blocked(id)
     local q = ns.quests[id]
     if not q or Taken(id) or E.Implied(id) then return nil end
@@ -116,6 +124,7 @@ function E.Blocked(id)
         local known = KnowsSpell(math.abs(q.requiredSpell))
         if known ~= nil and known ~= (q.requiredSpell > 0) then return "spell" end
     end
+    if q.startItem and Owns(q.startItem) == false then return "item" end
     return nil
 end
 
@@ -127,6 +136,7 @@ function E.Unclear(id)
         return "rep"
     end
     if q.requiredSpell and KnowsSpell(math.abs(q.requiredSpell)) == nil then return "spell" end
+    if q.startItem and Owns(q.startItem) == nil then return "item" end
     return nil
 end
 

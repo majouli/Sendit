@@ -3,6 +3,34 @@
 ]]
 Sendit:AddNews({
     {
+        version = "1.21.0", icon = "Interface\\AddOns\\Sendit_Dungeons\\Media\\Icon",
+        enUS = {
+            "Dungeons: every boss explained",
+            "Every boss tactic now tells the whole fight in plain sentences, and Molten Core, Blackwing Lair, Zul'Gurub, both Ahn'Qiraj raids and Naxxramas have one for every boss.",
+            "/sd, a boss page, or Map (M): click a boss.",
+        },
+        deDE = {
+            "Dungeons: jeder Boss erklärt",
+            "Jede Bosstaktik erzählt jetzt den ganzen Kampf in klaren Sätzen, und Geschmolzener Kern, Pechschwingenhort, Zul'Gurub, beide Ahn'Qiraj-Raids und Naxxramas haben eine für jeden Boss.",
+            "/sd, eine Bossseite, oder Karte (M): Klick auf einen Boss.",
+        },
+        frFR = {
+            "Donjons : chaque boss expliqué",
+            "Chaque tactique raconte maintenant tout le combat en phrases simples, et le Cœur du Magma, le Repaire de l'Aile noire, Zul'Gurub, les deux raids d'Ahn'Qiraj et Naxxramas en ont une pour chaque boss.",
+            "/sd, une page de boss, ou Carte (M) : clic sur un boss.",
+        },
+        esES = {
+            "Mazmorras: cada jefe explicado",
+            "Cada táctica cuenta ahora todo el combate con frases claras, y el Núcleo de Magma, la Guarida Alanegra, Zul'Gurub, las dos bandas de Ahn'Qiraj y Naxxramas tienen una para cada jefe.",
+            "/sd, una página de jefe, o Mapa (M): clic en un jefe.",
+        },
+        ruRU = {
+            "Подземелья: каждый босс объяснён",
+            "Каждая тактика теперь рассказывает весь бой простыми словами, а у Огненных Недр, Логова Крыла Тьмы, Зул'Гуруба, обоих рейдов Ан'Киража и Наксрамаса она есть для каждого босса.",
+            "/sd, страница босса, или Карта (M): клик по боссу.",
+        },
+    },
+    {
         version = "1.20.0", icon = "Interface\\AddOns\\Sendit_Dungeons\\Media\\Icon",
         animation = { "Interface\\AddOns\\Sendit_Dungeons\\Media\\News\\tactics_card", cols = 4, rows = 1, frames = 3, w = 256, h = 512, seconds = 4.5, map = 249 },
         enUS = {
