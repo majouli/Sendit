@@ -19,6 +19,7 @@ function Methods:DrawRoute()
     local way = self.shown and ns.Nav.Way(self.shown)
     if not way then return self.route:Hide() end
     self.route:SetColor(ns.TourBar.GoalColor(self.shown))
+    self.route:SetQuiet(ns.Nav.Goal().suggested)
     self.route:Show(way, function(p) return ns.Art.PlaceAny(self.shown, self.art, self.level, p) end)
 end
 

@@ -31,7 +31,7 @@ O:Register({
     module = ns.module,
     title = Tx("gearScore"),
     subtitle = Tx("title"),
-    resetKeys = { "itemTip", "playerTip", "auto", "charRow", "inspectPos" },
+    resetKeys = { "itemTip", "playerTip", "auto", "scan", "charRow", "inspectPos" },
     build = O.SettingsPage(function(Lay, c)
         Lay:Section(Tx("gearScore"))
         Lay:Row(UnitName("player") or "GearScore", nil, W.Value(c, 220, Own))
@@ -50,6 +50,8 @@ O:Register({
         Lay:Row(Tx("optPlayerTip"), Tx("optPlayerTipHint"), W.Switch(c, get, set))
         get, set = Bind("auto")
         Lay:Row(Tx("optAuto"), Tx("optAutoHint"), W.Switch(c, get, set))
+        get, set = Bind("scan")
+        Lay:Row(Tx("optScan"), Tx("optScanHint"), W.Switch(c, get, set))
         Lay:EndSection()
 
         Lay:Section(Tx("optWindows"))

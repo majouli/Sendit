@@ -3,7 +3,8 @@
   screen (any zoom), the places it jumps down (way.hints: a small mark, the drop in its tooltip), and the goal: a
   pulsing ring (click: the way is dropped, ns.Nav.Clear).
   RouteLine.Create(view[, opts]) -> line;  line:Show(way, place) / line:Hide();  line:SetFlow(false): the dots stand
-    still (laid out only when shown or the view moves - no work a frame);  line:Distance(cx, cy) -> screen pixels
+    still (laid out only when shown or the view moves - no work a frame);  line:SetQuiet(on): a suggested way (Suggest) -
+    the dots faint and still, the goal ring dim;  line:Distance(cx, cy) -> screen pixels
     from a point of the viewport to the way shown | nil
     opts.color = { r, g, b }: the dots in that colour (else the theme's accent; line:SetColor(c | nil) later);
     opts.goal = false: no goal ring;  opts.all = true: every stretch both of whose ends are placed is drawn, one off
@@ -23,6 +24,7 @@ local FRAME = 0.05                      -- seconds between the flow's steps
 local GOAL = 18
 local DIM = 0.35                        -- alpha of the dots of a stretch off the level shown (opts.all)
 local HINT = 16                         -- a jump mark's size
+local QUIET = 0.55                      -- alpha of a suggested way's dots
 
 local Methods = {}
 
@@ -170,10 +172,23 @@ function Methods:SetColor(c)
             T.Paint(dot.core, "accent", 1)
         end
     end
-    if self.goal and self.goal.ring then
+    if self.goal and self.goal.ring and not self.quiet then
         if c then T.Own(self.goal.ring); self.goal.ring:SetVertexColor(c[1], c[2], c[3], 1)
         else T.Paint(self.goal.ring, "accent") end
     end
+end
+
+function Methods:SetQuiet(on)
+    on = on == true
+    if self.quiet == on then return end
+    self.quiet = on
+    self.layer:SetAlpha(on and QUIET or 1)
+    self:SetFlow(not on)
+    local ring = self.goal and self.goal.ring
+    if not ring then return end
+    if on then T.Paint(ring, "textDim")
+    elseif self.color then T.Own(ring); ring:SetVertexColor(self.color[1], self.color[2], self.color[3], 1)
+    else T.Paint(ring, "accent") end
 end
 
 function Methods:SetFlow(on)
@@ -207,7 +222,7 @@ local function Goal(view)
     pulse:Play()
     g:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:SetText(L.goal, T.Color("text"))
+        GameTooltip:SetText(self.line and self.line.quiet and L.goalSuggested or L.goal, T.Color("text"))
         local _, len = ns.Nav.Way(ns.Nav.Goal() and ns.Nav.Goal().id)
         local r, gr, b = T.Color("textDim")
         if len then GameTooltip:AddLine(L.goalLeft:format(math.floor(len + 0.5)), r, gr, b) end
@@ -237,7 +252,10 @@ function RouteLine.Create(view, opts)
         ns.Perf.Time("route flow", line.Layout, line)
     end
     line:SetFlow(true)
-    if not (opts and opts.goal == false) then line.goal = Goal(view) end
+    if not (opts and opts.goal == false) then
+        line.goal = Goal(view)
+        line.goal.line = line
+    end
     view:AddLayer(line)
     return line
 end

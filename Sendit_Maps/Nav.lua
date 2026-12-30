@@ -3,12 +3,15 @@
   search over the instance (Route) runs a slice per frame; the way starts at the player inside that
   instance (on the layer walked on, Footing, else their height picks the floor where floors lie above each other),
   else at the nearest entrance.
-  Reaching the goal ends it; there is one goal at a time.
-  Nav.Set(id, level, x, y[, npc, z]) (z: the goal's world height) / Nav.ToBoss(id, npc) / Nav.ToExit(id) -> found:
+  Reaching the goal ends it; there is one goal at a time. While the search runs, a player standing at a boss sees the
+  way measured beforehand from it (BossOrder.Walks), so a kill never leaves the map without a way for seconds.
+  Nav.Set(id, level, x, y[, npc, z]) (z: the goal's world height) / Nav.ToBoss(id, npc[, suggested]) / Nav.ToExit(id) -> found:
   the entrance the shortest walk from the player (a cave's exit; that walk searched a slice per frame too, the goal set once it is known) /
   Nav.Clear()
+  A suggested goal (Suggest: goal.suggested) is one nobody picked - the run's goal or the player's own replaces it;
+  Nav.Take() makes it the player's own.
   Nav.ToggleExit(id) the way to the nearest exit, or off when it is the way shown
-  Nav.SetOnMap(id, art, level, x, y[, prefer]) a spot of a view's canvas (art: a cave's drawn floor) as the goal / Nav.Goal() -> { id, level, x, y, npc } | nil
+  Nav.SetOnMap(id, art, level, x, y[, prefer]) a spot of a view's canvas (art: a cave's drawn floor) as the goal / Nav.Goal() -> { id, level, x, y, npc, suggested } | nil
   Nav.Way(id) -> { { level, x, y }, ... }, yards | nil  (nil: no goal there, or still searching); a map without walk
   data (an open ruin) gets the straight line from the player
   Nav.LevelAt(id, x, y, prefer) -> the level whose floor holds a spot (prefer first);  Nav.Here() -> the player's
@@ -25,6 +28,7 @@ local Nav = {}
 ns.Nav = Nav
 
 local SLICE = 4000  -- search steps per frame
+local AT_BOSS = 30  -- yards: standing this near a boss, the way measured beforehand from it shows until the search is done
 local REACH = 10    -- map pixels (five yards): the goal is reached
 local REWALK = 4    -- map pixels (two yards) the player moves before the way is drawn again from there
 
@@ -33,6 +37,7 @@ local shownFrom, waiting  -- the fix the way shown starts at; a look again after
 local hold = ns.WayHold.New()
 local choosing  -- the exit being chosen: { id, grid, around (the search from the player), exits }
 local here  -- the player's last spot: { id, level, x, y, wz }, kept with or without a goal
+local suggesting  -- Nav.Set from a suggestion (Nav.ToBoss)
 local listeners = {}
 
 local function Changed() for _, fn in ipairs(listeners) do fn() end end
@@ -64,6 +69,29 @@ local function ToGoal()
     end
     way[#way + 1] = { goal.level, goal.x, goal.y, goal.z or last[4] }
     length = length + gap / PxPerYard(goal.id)
+end
+
+-- while the search runs: the player stands at a boss (a kill just moved the goal on) - the way measured beforehand from
+-- that boss to the goal (BossOrder.Walks), from the player's spot; never past a shut door (those ways know none)
+local function Measured(id)
+    if not (goal.npc and from) or goal.shut:find("1", 1, true) then return end
+    local w = ns.BossOrder.Walks(id)
+    if not (w and w.ways) then return end
+    local j
+    for k, b in ipairs(w.bosses) do if b.npc == goal.npc then j = k end end
+    if not j then return end
+    local reach, best, gap = (AT_BOSS * PxPerYard(id)) ^ 2, nil, nil
+    for i, b in ipairs(w.bosses) do
+        local d = (b.x - from[2]) ^ 2 + (b.y - from[3]) ^ 2
+        if i ~= j and w.ways[i] and w.ways[i][j] and w.pair[i][j] and d <= reach and (not gap or d < gap) then best, gap = i, d end
+    end
+    if not (best and gap) then return end
+    local measured = w.ways[best][j]
+    way = { { from[1], from[2], from[3], from[4] } }
+    for k = 2, #measured do way[#way + 1] = measured[k] end
+    length = w.pair[best][j] + math.sqrt(gap) / PxPerYard(id)
+    goal.measured = true
+    ToGoal()
 end
 
 -- the way from the player's last fix (none when no way joins it to the goal - never the entrance's instead), else
@@ -144,7 +172,7 @@ end
 function Nav.Set(id, level, x, y, npc, z)
     if not ns.maps[id] then return end
     ns.Trace("goal", id, level, x, y, npc, z)
-    goal = { id = id, level = level, x = x, y = y, npc = npc, z = z, shut = Shut(id) }
+    goal = { id = id, level = level, x = x, y = y, npc = npc, z = z, shut = Shut(id), suggested = suggesting or nil }
     hold:Reset()
     shownFrom = nil
     if here and here.id == id then from = { here.level, here.x, here.y, here.wz } end
@@ -158,16 +186,28 @@ function Nav.Set(id, level, x, y, npc, z)
     search = ns.Route.Search(grid, level, x, y, z, ns.Doors.Blocked(id, grid))
     way, length, locked = nil, nil, nil
     driver:SetShown(search ~= nil)
-    if not search then goal = nil end
+    if not search then goal = nil else Measured(id) end
     Changed()
 end
 
-function Nav.ToBoss(id, npc)
+function Nav.ToBoss(id, npc, suggested)
     for _, b in ipairs(ns.Spots.Of(id, "boss")) do
         if b.npc == npc then
-            return Nav.Set(id, (b.levels and b.levels[1]) or Nav.LevelAt(id, b.x, b.y), b.x, b.y, npc, b.z)
+            local level = (b.levels and b.levels[1]) or Nav.LevelAt(id, b.x, b.y)
+            if not suggested then return Nav.Set(id, level, b.x, b.y, npc, b.z) end
+            suggesting = true
+            Nav.Set(id, level, b.x, b.y, npc, b.z)
+            suggesting = false
+            return
         end
     end
+end
+
+function Nav.Take()
+    if not (goal and goal.suggested) then return end
+    goal.suggested = nil
+    ns.Trace("goal taken", goal.id, goal.npc)
+    Changed()
 end
 
 -- the walk from the player to each exit: one search from the player's spot (a cave is small enough to search at once)
@@ -267,19 +307,26 @@ ns.Tracker.On(function(s, id)
         Straight()
         return Changed()
     end
-    if search and search.done then Rewalk() end
+    if search and search.done then Rewalk()
+    elseif way and goal.measured then  -- the measured way follows the player until the search is done
+        way[1] = { level, s.x, s.y, s.wz }
+        Changed()
+    end
 end, "nav")
 
 -- a door opened or shut (a kill, a key into or out of the bags): the way planned again
 local function Replan()
     local g = goal
     if not g or #ns.Doors.Of(g.id) == 0 or g.shut == Shut(g.id) then return end
+    suggesting = g.suggested
     Nav.Set(g.id, g.level, g.x, g.y, g.npc, g.z)
+    suggesting = false
     if goal then goal.exit = g.exit end
 end
 
 local events = CreateFrame("Frame")
 events:RegisterEvent("PLAYER_ENTERING_WORLD")
+ns.Arrival.Also(events)
 events:RegisterEvent("BAG_UPDATE_DELAYED")
 events:RegisterEvent("PLAYER_LOGIN")
 events:SetScript("OnEvent", function(_, event)

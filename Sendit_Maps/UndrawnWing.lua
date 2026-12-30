@@ -66,6 +66,7 @@ end, "undrawn wing")
 
 local events = CreateFrame("Frame")
 events:RegisterEvent("PLAYER_ENTERING_WORLD")
+ns.Arrival.Also(events)
 events:SetScript("OnEvent", function()  -- a new place: no wing yet
     local was = inside
     inside, seen, since = nil, nil, nil

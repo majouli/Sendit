@@ -305,6 +305,7 @@ ns.Kills.OnEnd(function(id, run) Journal.Store(id, run) end)
 
 local events = CreateFrame("Frame")
 for _, ev in ipairs({ "GROUP_ROSTER_UPDATE", "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_ENABLED" }) do events:RegisterEvent(ev) end
+ns.Arrival.Also(events)
 events:SetScript("OnEvent", function()
     C_Timer.After(1, function() Gather() end)  -- after Kills took the entering
 end)

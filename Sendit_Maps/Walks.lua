@@ -32,6 +32,7 @@ function Walks.Settled() return tried or Sendit.Service("mapsWalk") ~= nil end
 
 local events = CreateFrame("Frame")
 events:RegisterEvent("PLAYER_ENTERING_WORLD")
+ns.Arrival.Also(events)
 events:SetScript("OnEvent", function()
     if IsInInstance() then Load() end
 end)

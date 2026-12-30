@@ -8,6 +8,7 @@
     only the bosses of those wings
   BossTally.OneWing(id) -> true when every boss of the instance belongs to one dungeon (no wings to tell apart)
   BossTally.Optional(id, npc) -> true for an OPTIONAL boss (ready-made runs leave it out too)
+  BossTally.Due(id, npc, killed) -> a boss the run still needs: counted, and neither it nor its ONE_OF group down
 ]]
 local _, ns = ...
 local BossTally = {}
@@ -33,6 +34,8 @@ local OPTIONAL = {
         -- the Stratholme Courier (a walking key carrier)
     [429] = { [11467] = true, [16097] = true, [14506] = true, [14324] = true },  -- Tsu'zee (a rare spawn), Isalien,
         -- Lord Hel'nurath (summoned), Cho'Rush the Observer (gives up when King Gordok dies)
+    [2974] = { [269104] = true, [269151] = true },                   -- Moontouched Wanderer (fought in 11 logged runs, the
+        -- other bosses in 26-30), Sabella No-Eyes (in none): no encounter of their own, groups do not plan them
     [3001] = { [261993] = true },                                    -- King Op: a rare that does not come every run
 }
 
@@ -53,6 +56,16 @@ end
 
 function BossTally.Optional(id, npc)
     return OPTIONAL[id] ~= nil and OPTIONAL[id][npc] == true
+end
+
+function BossTally.Due(id, npc, killed)
+    local info = Info(npc)
+    if not info or info.rare or BossTally.Optional(id, npc) then return false end
+    for _, n in ipairs(Group(id, npc) or { npc }) do
+        local i = n == npc and info or Info(n)
+        if i and killed(n, i) then return false end
+    end
+    return true
 end
 
 function BossTally.OneWing(id)

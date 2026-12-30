@@ -1,7 +1,8 @@
 --[[
   Tooltip lines. Item: "GearScore 87 (+12)   iLvl 63" - coloured like a full set of it, the change of
   your total when equipped (hidden for unusable items). Player: score, item level, spec and points;
-  unknown or stale players are inspected on hover and the lines rewritten in place. Never a tooltip
+  unknown or stale players are inspected on hover and the lines rewritten in place; a player never read (out of
+  inspect range, e.g. a group frame far away) says so. Never a tooltip
   refresh from our code: that runs Blizzard's unit tooltip tainted (secret unit values).
 ]]
 local _, ns = ...
@@ -77,7 +78,7 @@ local function PlayerLines(guid)
     local entry = Inspect.Get(guid)
     if not entry then
         if Inspect.Pending(guid) then return { { LABEL .. GREY .. L.inspecting .. "|r", "" } } end
-        return {}
+        return { { LABEL .. GREY .. L.notSeen .. "|r", "" } }
     end
     local right = GREY .. L.itemLevel .. " " .. entry.ilvl
     local age = Age(entry.t)

@@ -2,9 +2,10 @@
   BossLine: which boss is next and the others after it, for the boss bar under the compact map (BossBar, BossList).
   The next boss: the one the way leads to; else a living one the player stands within NEAR yards of (the group is at
   it); else the run's next (RunGoal) where a run is picked; else the nearest living one; else the first in the kill
-  order. Rares left out.
+  order. Rares left out. A boss no walk from the player's spot reaches (Reachable) has no yards and sorts last.
   BossLine.Of(id) -> { next = entry | nil, after = { entry... } (living, nearest first), done = { entry... }, all = { entry... } }
-    entry: npc, info (dungeons service), leg (in the run picked) | nil, yards (Reach) | nil, sort (kill order), wing
+    entry: npc, info (dungeons service), leg (in the run picked) | nil, yards (Reach) | nil, sort (kill order), wing,
+    off (out of reach) | nil
   BossLine.Leads(id, entry) -> the way shown leads to it;  BossLine.Dead(id, entry);  BossLine.Nearer(a, b) the sort;
   BossLine.Info(npc) -> the dungeons service's boss | nil
 ]]
@@ -26,8 +27,9 @@ function BossLine.Leads(id, e)
     return e ~= nil and g ~= nil and g.id == id and g.npc == e.npc
 end
 
--- nearest first; without yards by the kill order, after the measured
+-- nearest first; without yards by the kill order, after the measured; the ones out of reach last
 function BossLine.Nearer(a, b)
+    if (a.off ~= nil) ~= (b.off ~= nil) then return b.off ~= nil end
     if (a.yards ~= nil) ~= (b.yards ~= nil) then return a.yards ~= nil end
     if a.yards and a.yards ~= b.yards then return a.yards < b.yards end
     if a.sort ~= b.sort then return a.sort < b.sort end
@@ -44,8 +46,9 @@ local function All(id)
         if info and not info.rare and not seen[b.npc] then
             seen[b.npc] = true
             local wing = info.dungeon and (info.dungeon:match("%((.-)%)%s*$") or info.dungeon) or ""
-            list[#list + 1] = { npc = b.npc, info = info, leg = run[b.npc], yards = reach[b.npc],
-                sort = kill[b.npc] or 999, wing = wing }
+            local off = ns.Reachable.Off(id, b.npc)
+            list[#list + 1] = { npc = b.npc, info = info, leg = run[b.npc], yards = not off and reach[b.npc] or nil,
+                sort = kill[b.npc] or 999, wing = wing, off = off }
         end
     end
     return list

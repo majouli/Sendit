@@ -3,6 +3,34 @@
 ]]
 Sendit:AddNews({
     {
+        version = "1.22.0", icon = "Interface\\AddOns\\Sendit_GearScore\\Media\\Icon",
+        enUS = {
+            "GearScore: everyone around you",
+            "Your group, your target and the players on name plates get their score read one after another out of combat, so group frames show it. A player not read yet says so in the tooltip.",
+            "Settings: GearScore, scan players around me.",
+        },
+        deDE = {
+            "GearScore: alle um dich herum",
+            "Deine Gruppe, dein Ziel und die Spieler auf Namensplaketten bekommen außerhalb des Kampfes nacheinander ihren Wert, damit Gruppenrahmen ihn zeigen. Ein noch nicht gelesener Spieler sagt es im Tooltip.",
+            "Einstellungen: GearScore, Spieler um mich herum scannen.",
+        },
+        frFR = {
+            "GearScore : tout le monde autour de toi",
+            "Ton groupe, ta cible et les joueurs des barres de nom reçoivent leur score l'un après l'autre hors combat, pour que les cadres de groupe l'affichent. Un joueur pas encore lu le dit dans l'infobulle.",
+            "Options : GearScore, analyser les joueurs autour de moi.",
+        },
+        esES = {
+            "GearScore: todos a tu alrededor",
+            "Tu grupo, tu objetivo y los jugadores de las placas de nombre reciben su puntuación uno tras otro fuera de combate, para que los marcos de grupo la muestren. Un jugador aún sin leer lo indica en el tooltip.",
+            "Opciones: GearScore, escanear a los jugadores a mi alrededor.",
+        },
+        ruRU = {
+            "GearScore: все вокруг тебя",
+            "Твоя группа, цель и игроки на индикаторах имён по очереди получают свой показатель вне боя, чтобы рамки группы его показывали. Ещё не прочитанный игрок сообщает об этом в подсказке.",
+            "Настройки: GearScore, сканировать игроков вокруг.",
+        },
+    },
+    {
         version = "1.21.0", icon = "Interface\\AddOns\\Sendit_Dungeons\\Media\\Icon",
         enUS = {
             "Dungeons: every boss explained",

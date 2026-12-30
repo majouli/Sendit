@@ -4,7 +4,9 @@
   there - and the leg), small beside it the other living ones nearest first, on the right a badge with the bosses
   done (hover: their names) and the chevron that opens the list (BossList; the name opens it too). A click on the big
   card shows the way there or turns it off; a small one becomes the goal. All done: the big card leads to the exit.
-  A new next boss slides in.
+  A suggested way (Suggest) names its boss "Next: <boss>" without the glow; a click on the card takes it, the close
+  button beside the text drops it. A boss no walk from here reaches says so instead of its yards. A new next boss
+  slides in.
   BossBar.Create(map) -> bar (under `map`, as wide);  bar:ShowFor(id) (nil: hidden) -> height used (0: none);
   bar:Paint() (after kills, goal, run or yards changed);  bar:Open(on);  bar.list (BossList)
 ]]
@@ -42,25 +44,26 @@ local Methods = {}
 function Methods:PaintCard(line)
     local c, id, e = self.card, self.id, line.next
     local leads = Line.Leads(id, e)
-    c.e = e
+    local suggested = leads and ns.Nav.Goal().suggested == true
+    c.e, self.suggested = e, suggested
     if e then
         Look.Face(c.face, e.info)
         Look.Ring(c.ring, e)
-        c.name:SetText(e.info.name)
+        c.name:SetText(suggested and L.suggestNext:format(e.info.name) or e.info.name)
     else
         c.face:SetTexture(EXIT)
         T.Paint(c.ring, "danger")
         c.name:SetText(L.bossBarExit)
     end
-    local left = leads and select(2, ns.Nav.Way(id)) or (e and e.yards)
+    local left = leads and select(2, ns.Nav.Way(id))
     local parts = {}
-    if left then parts[#parts + 1] = Look.Yards(left) end
+    if left then parts[#parts + 1] = Look.Yards(left) elseif e then parts[#parts + 1] = Look.Distance(e) end
     if e and e.leg then parts[#parts + 1] = L.bossBarLeg:format(e.leg) end
     if #parts == 0 then parts[1] = e and L.bossBarGo or L.exitTip end
     c.sub:SetText(table.concat(parts, ", "))
-    T.Paint(c.sub, leads and "text" or "textDim")
-    c.halo:SetShown(leads)
-    if leads then
+    T.Paint(c.sub, leads and not suggested and "text" or "textDim")
+    c.halo:SetShown(leads and not suggested)
+    if leads and not suggested then
         if e.leg then c.glow:SetVertexColor(ns.TourBar.Color(e.leg)) else c.glow:SetVertexColor(T.Color("accent")) end
         if not c.pulse:IsPlaying() then c.pulse:Play() end
     elseif c.pulse:IsPlaying() then
@@ -99,6 +102,13 @@ function Methods:PaintRest(line)
     end
     for i = n + 1, #self.smalls do self.smalls[i]:Hide() end
     local textRight = (n > 0 and right - n * (SMALL + GAP) or right) - GAP
+    local drop = self.drop
+    drop:SetShown(self.suggested == true)
+    if self.suggested then
+        drop:ClearAllPoints()
+        drop:SetPoint("RIGHT", self.frame, "LEFT", textRight, 0)
+        textRight = textRight - drop:GetWidth()
+    end
     local w = math.max(20, textRight - textLeft)
     self.card.name:SetWidth(w)
     self.card.sub:SetWidth(w)
@@ -194,7 +204,9 @@ local function Card(bar)
     c.slide = slide
     c:SetScript("OnEnter", function(self)
         if not self.e then return Look.Tip(self, L.bossBarExit, L.exitTip) end
-        Look.Tip(self, self.e.info.name, Look.About(bar.id, self.e), Line.Leads(bar.id, self.e) and L.bossBarOff or L.bossBarGo)
+        local leads = Line.Leads(bar.id, self.e)
+        Look.Tip(self, self.e.info.name, Look.About(bar.id, self.e),
+            leads and (ns.Nav.Goal().suggested and L.suggestTip or L.bossBarOff) or L.bossBarGo)
     end)
     c:SetScript("OnLeave", function() GameTooltip:Hide() end)
     c:SetScript("OnClick", function(self)
@@ -247,6 +259,10 @@ function BossBar.Create(map)
     bar.label:SetPoint("TOPLEFT", bar.card, "TOPRIGHT", GAP, 0)
     bar.label:SetHeight(BIG)
     bar.badge = Badge(bar)
+    bar.drop = W.Close(f, function() ns.Suggest.Dismiss() end)  -- drops a suggested way
+    bar.drop:HookScript("OnEnter", function(self) Look.Tip(self, L.suggestDrop) end)
+    bar.drop:HookScript("OnLeave", function() GameTooltip:Hide() end)
+    bar.drop:Hide()
     bar.chev = Opener(bar)
     bar.chev:SetSize(CHEV, HEIGHT)
     bar.chev:SetPoint("RIGHT", -3, 0)

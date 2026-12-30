@@ -62,6 +62,7 @@ local function DrawRouteNow()
     local way = current and ns.Nav.Way(current)
     if not way then return route:Hide() end
     route:SetColor(ns.TourBar.GoalColor(current))
+    route:SetQuiet(ns.Nav.Goal().suggested)
     route:Show(way, PlaceAny)
 end
 

@@ -463,6 +463,7 @@ function RunPanel.Create(window)
     ns.RunPlan.OnChange(Route)
     ns.TourBar.OnPick(Route)
     ns.BossOrder.OnChange(Route)
+    ns.Reachable.OnChange(Route)
     ns.Nav.OnChange(function() if panel:IsShown() then panel.route:PaintDistance() end end)
 
     local pending

@@ -21,7 +21,13 @@ profiles. Pick a palette once and everything follows.
 - **Apps at your fingertips:** a little app bar slides out Messenger, Upgrade,
   Quests, Dungeons, Maps, Wardrobe and the Dribbler.
 
-## New in 1.21.0: every boss explained
+## New in 1.22.0: the map knows where to go next
+
+With no route picked, the map suggests the nearest boss you can reach - one click makes it
+your goal, and the next way is there right after every kill. A boss you cannot walk back
+to says so. New ways in The Drowned City, Maraudon, Mount Hyjal and Upper Blackrock Spire.
+
+## Every boss explained
 
 Every boss tactic now tells the whole fight in plain sentences, and Molten Core, Blackwing
 Lair, Zul'Gurub, both Ahn'Qiraj raids and Naxxramas have one for every boss. On the map,

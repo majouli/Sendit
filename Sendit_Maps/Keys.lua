@@ -44,6 +44,7 @@ local events = CreateFrame("Frame")
 for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "UPDATE_BINDINGS", "PLAYER_REGEN_ENABLED" }) do
     events:RegisterEvent(e)
 end
+ns.Arrival.Also(events)
 events:SetScript("OnEvent", function(_, event)
     if event == "PLAYER_REGEN_ENABLED" and not pending then return end
     Apply()

@@ -20,6 +20,7 @@ local PULSES = 3  -- "save as a run" pulses this often when it comes up
 local ICON_X, TEXT_X, RIGHT = 12, 40, 30    -- the kind's picture, the name, the stats' right edge (the chevron beside)
 -- a run's kind: its picture (a glyph, or the suite's icon for the Sendit Route)
 local KIND = { all = "skull", ["end"] = "damage" }
+local GUIDE = { full = "skull", fast = "damage", common = "group" }
 local function Yards(n) return ns.BossLook.Yards(n) end
 local Part = {}
 
@@ -88,6 +89,7 @@ local function Row(part)
             GameTooltip:SetText(ns.TourBar.Name(part.id, t), T.Color("text"))
             local cr, cg, cb = T.Color("textDim")
             GameTooltip:AddLine(L.tourTip:format(#t.stops, math.floor((t.yards or 0) + 0.5)), cr, cg, cb, true)
+            if t.guide then GameTooltip:AddLine(L.guideTip:format(t.guide.runs, t.guide.of), cr, cg, cb, true) end
         else
             GameTooltip:SetText(L.routePick, T.Color("text"))
         end
@@ -151,7 +153,7 @@ function Part:PlaceChoices(y, width)
     local wing = t and ns.TourBar.Wing(id, t)
     if t then
         r.icon:Show()
-        Sendit.Glyphs.Set(r.icon, t.name and "upgrade" or KIND[t.key] or "skull", "accent")
+        Sendit.Glyphs.Set(r.icon, t.name and "upgrade" or t.guide and GUIDE[t.guide.kind] or KIND[t.key] or "skull", "accent")
     else
         r.icon:Hide()
     end

@@ -1,5 +1,5 @@
 --[[
-  Init: namespace, settings binding (ns.db = the profile section: auto, itemTip, playerTip, charRow,
+  Init: namespace, settings binding (ns.db = the profile section: auto, scan, itemTip, playerTip, charRow,
   inspectPos), saved data, event dispatch, secret-safe helpers, slash.
   Sendit_GearScoreDB (account): players by GUID (Store.lua), talentPos, probes.
   ns.On(event, fn) adds a listener; files add slash sub commands to ns.commands.
@@ -8,7 +8,7 @@ local ADDON, ns = ...
 local L = ns.L
 
 ns.DB_VERSION = 1
-ns.defaults = { auto = true, itemTip = true, playerTip = true, charRow = true, inspectPos = "top" }
+ns.defaults = { auto = true, scan = true, itemTip = true, playerTip = true, charRow = true, inspectPos = "top" }
 ns.commands = {}
 
 local PREFIX = "|cffe6b84d" .. L.title .. "|r: "

@@ -206,6 +206,7 @@ local function Create()
     local function Rebuild(id) if frame:IsShown() and (id == nil or id == bar.id) then Bar(bar.id) end end
     ns.Nav.OnChange(Repaint)
     ns.Kills.OnChange(Repaint)
+    ns.Reachable.OnChange(Repaint)
     ns.TourBar.OnPick(Rebuild)
     ns.RunPlan.OnChange(Rebuild)
     ns.BossOrder.OnChange(Rebuild)

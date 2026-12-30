@@ -8,6 +8,11 @@
            nearest first by the straight line - in tour.lost, they have no leg;
     "end"  to the wing's last boss with what it needs and only the bosses close to the way there (a detour of at most
            DETOUR of the entrance's way to it); left out when the wing has no last boss or it is the same run as "all";
+    Where a wing has a recorded full run of SURE runs or more (Data/RunGuides.lua), "all" goes in its order (the bosses it lacks after them):
+           the walk's shortest order knows no crystals, doors or events that set the order groups play in;
+    "guide:<i>" a way groups really play it (Data/RunGuides.lua, recorded runs: the full run, a fast one to the same
+           last boss, a popular one), right after its wing's runs, in the recorded order; tour.guide = the entry (kind,
+           minutes, runs, of); one the same as a run above is left out;
     "own:<name>" a run the player saved (OwnTours), after the instance's own runs, with its name.
   Up to EXACT bosses the order is the best there is (every subset tried, Held-Karp); more get a nearest-neighbour
   start improved by reversing stretches (2-opt) until nothing gains.
@@ -20,6 +25,7 @@ ns.Tours = Tours
 
 local EXACT = 10     -- bosses a wing may have for the exact order
 local DETOUR = 0.25  -- share of the way to the last boss a boss on the way may add
+local SURE = 10      -- recorded runs a full run needs before the every-boss run takes its order
 
 local cache = {}  -- [id] = { walks, tours }: built again when the walks are new
 
@@ -240,10 +246,42 @@ local function Build(w, id)
     return tours
 end
 
--- the instance's runs (the same tables while the walks hold) and after them the ones the player saved (key "own:<name>")
+-- the instance's runs (the same tables while the walks hold), the recorded ones after their wing's, then the ones the
+-- player saved (key "own:<name>")
+-- the every-boss runs in their wing's recorded full order (header), once per built set
+local function Recorded(id, w, built)
+    for k, t in ipairs(built) do
+        for _, g in ipairs(ns.runGuides and ns.runGuides[id] or {}) do
+            if t.key == "all" and g.kind == "full" and g.wing == (t.wing or 0) and g.runs >= SURE then
+                local order, used = {}, {}
+                for _, npc in ipairs(g.stops) do used[npc] = true end
+                for _, npc in ipairs(g.stops) do
+                    for _, s in ipairs(t.stops) do if s == npc then order[#order + 1] = npc end end
+                end
+                for _, s in ipairs(t.stops) do if not used[s] then order[#order + 1] = s end end
+                built[k] = Ordered(w, "all", g.wing, order) or t
+            end
+        end
+    end
+    return built
+end
+
 local function All(id, w, built)
     local tours = {}
     for k, t in ipairs(built) do tours[k] = t end
+    for i, g in ipairs(ns.runGuides and ns.runGuides[id] or {}) do
+        local t = Ordered(w, "guide:" .. i, g.wing, g.stops)
+        local same = false
+        for _, o in ipairs(tours) do
+            if t and (o.wing or 0) == (t.wing or 0) and Same(o.stops, t.stops) then same = true end
+        end
+        if t and not same then
+            t.guide = g
+            local at = #tours + 1
+            for k, o in ipairs(tours) do if (o.wing or 0) == (t.wing or 0) then at = k + 1 end end
+            table.insert(tours, at, t)
+        end
+    end
     for _, own in ipairs(ns.OwnTours.Of(id)) do
         local t = Ordered(w, "own:" .. own.name, own.wing or 0, own.stops, own.name)
         if t then tours[#tours + 1] = t end
@@ -257,7 +295,7 @@ function Tours.Of(id)
     local c = cache[id]
     local own = ns.OwnTours.Version()
     if not (c and c.walks == w and c.own == own) then
-        local built = c and c.walks == w and c.built or Build(w, id)
+        local built = c and c.walks == w and c.built or Recorded(id, w, Build(w, id))
         c = { walks = w, own = own, built = built, tours = All(id, w, built) }
         cache[id] = c
         if Sendit.Debug.On() then

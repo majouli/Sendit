@@ -26,9 +26,10 @@ local function Info(npc)
     return svc and svc.Boss and svc.Boss(npc) or nil
 end
 
--- a card's line about its leg: its number and yards; no way known there
+-- a card's line about its leg: its number and yards; no way known there, none from where the player stands
 local function Leg(e)
     if e.lost then return L.routeNoWay:format(e.k) end
+    if e.off then return L.unreachable end
     return e.yards and L.routeLeg:format(e.k, Yards(e.yards)) or L.routeLegN:format(e.k)
 end
 
@@ -69,7 +70,7 @@ function Part:Paint()
     local behind = {}
     for k, npc in ipairs(ns.RunPlan.Stops(id, t)) do
         local e = { npc = npc, k = k, state = State(id, npc, nextNpc), yards = plan[k].yards, lost = plan[k].lost,
-            color = { ns.TourBar.Color(k) } }
+            color = { ns.TourBar.Color(k) }, off = ns.Reachable.Off(id, npc) }
         if e.state == "next" then table.insert(self.order, 1, e)
         elseif e.state == "open" then self.order[#self.order + 1] = e
         else behind[#behind + 1] = e end

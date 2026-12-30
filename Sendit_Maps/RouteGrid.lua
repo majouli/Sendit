@@ -48,13 +48,15 @@ local function AddLayer(g, idx, z, level, mask)
 end
 
 -- the client's floors: "~" + 2 digits skips cells; a DELTA char is a plain cell; else n then n layers of
--- height (2 digits, quarter yards) + level (+32: 2 digits follow, the steps a wall blocks)
+-- height (2 digits, in 1/zq yards above z0: quarters unless the map's span needs a coarser zq) + level (+32: 2 digits
+-- follow, the steps a wall blocks)
 -- (pause: called every PAUSE_CELLS cells - a warm-up's yield)
 local PAUSE_CELLS = 3000
 local function Decode(w, yards, pause)
     local g = New(w.x0, w.y0, w.cell, w.cols, w.rows, yards)
     local s, i, idx = w.data, 1, 0
     local lastQ, lastLevel = 0, 1
+    local zq = w.zq or 4
     local byte = string.byte
     local cells = 0
     while i <= #s do
@@ -66,7 +68,7 @@ local function Decode(w, yards, pause)
             i = i + 3
         elseif DELTA[c] then
             lastQ = lastQ + DELTA[c]
-            AddLayer(g, idx, w.z0 + lastQ / 4, lastLevel)
+            AddLayer(g, idx, w.z0 + lastQ / zq, lastLevel)
             i = i + 1
             idx = idx + 1
         else
@@ -77,7 +79,7 @@ local function Decode(w, yards, pause)
                     level, mask = level - 32, B64[byte(s, i + 4)] * 64 + B64[byte(s, i + 5)]
                     i = i + 2
                 end
-                AddLayer(g, idx, w.z0 + q / 4, level, mask)
+                AddLayer(g, idx, w.z0 + q / zq, level, mask)
                 lastQ, lastLevel = q, level
                 i = i + 3
             end
@@ -321,6 +323,7 @@ end
 
 -- entering an instance (after the walk data's load and the last map's release, both on this event)
 warmer:RegisterEvent("PLAYER_ENTERING_WORLD")
+ns.Arrival.Also(warmer)
 warmer:SetScript("OnEvent", function()
     C_Timer.After(0, function()
         local id = select(8, GetInstanceInfo())

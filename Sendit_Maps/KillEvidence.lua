@@ -1,6 +1,6 @@
 --[[
   KillEvidence: reads the client for Kills and hands every finding to Kills.Apply as typed evidence.
-    enter     PLAYER_ENTERING_WORLD: the instance (party or raid) the player is in, else none
+    enter     PLAYER_ENTERING_WORLD (or an Arrival without one): the instance (party or raid) the player is in, else none
     lock      the client's lock of that instance (GetInstanceLockTimeRemaining / ...Encounter(i) -> name, _,
               killed): LOCK_DELAY s after entering (the client fills it late; that read may end a run),
               LOCK_DELAY s after every won fight, and on UPDATE_INSTANCE_INFO
@@ -202,6 +202,7 @@ end
 
 local frame = CreateFrame("Frame")
 for event in pairs(On) do pcall(frame.RegisterEvent, frame, event) end
+ns.Arrival.Also(frame)
 frame:SetScript("OnEvent", function(_, event, ...) On[event](event, ...) end)
 
 function KillEvidence.LockLines()

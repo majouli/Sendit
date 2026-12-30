@@ -10,6 +10,7 @@
     NextBoss(instanceMapID) -> npc | nil   the run picked's next boss (RunGoal), else the first living one by its pin's
     number (BossOrder; nil: all down or no boss pinned);  Scripted(instanceMapID, npc) -> only a script or a drawn floor
     brings it in (BossAppear)
+  /maps opens the window; /maps 3d the 3D map part (Floors.Open3D; /maps 3d run with a recorded run); /maps probe, /maps debug: diagnostics.
 ]]
 local _, ns = ...
 
@@ -64,5 +65,7 @@ SlashCmdList.SENDITMAPS = function(msg)
     if what then return ns.Probe(what) end
     local debug = (msg or ""):lower():match("^%s*debug%s*(%a*)")
     if debug then return ns.DebugCommand(debug) end
+    local three = (msg or ""):lower():match("^%s*3d%s*(%a*)%s*$")
+    if three then return ns.Floors.Open3D(three == "run") end
     ns.Window.Toggle()
 end

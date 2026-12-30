@@ -15,6 +15,8 @@
   The grids themselves (Route.Grid / Ready / Warm / OnWarm / Release): RouteGrid.
   Route.Search(grid, level, x, y[, z][, blocked]) -> search | nil (no floor near the goal); z (world height): the goal
     is the floor at that height where floors lie above each other; blocked = { [layer] = true }: never walked (a shut door)
+  Route.Goals(grid, level, x, y[, z]) -> { layer, ... } | nil  the layers a search to that spot starts from (the floor
+    nearest it, with a height the floors beside it at that height too, without one every floor of its level in its cell)
   search:Run(budget) -> done   (steps per call, at most SLICE_MS a call; nil = to the end)
   Route.Way(search, level, x, y[, z][, layer][, fixZ]) -> { { level, x, y, z }, ..., hints = { { "jump", level, x, y, yards down }, ... } }
     (map pixels, z the floor's height: a drawn map's floor by it; hints: where it jumps down), yards (Route.Yards of
@@ -43,6 +45,7 @@
     beyond): not charged, so a narrow ramp costs its length only (RouteGrid keeps it as grid.clear; Route.CLEAR_OF[byte] -> k)
   Route.Moves(grid, layer, fn(other, jump, walled))  every layer a walker on that layer reaches with one step by its
     height (jump: down further than a step up; walled: a wall stands between)
+  Route.Walled(grid, layer, dc, dr) -> the layer's wall mask blocks the step to the neighbour cell (dc, dr)
 ]]
 local _, ns = ...
 local Route = {}
@@ -172,6 +175,11 @@ end
 
 -- step i from layer a to layer b: no wall on either side
 local function Open(g, a, b, i) return not (Walled(g, a, i) or Walled(g, b, BACK[i])) end
+
+function Route.Walled(g, n, dc, dr)
+    local i = DIR[dc * 3 + dr]
+    return i ~= nil and Walled(g, n, i)
+end
 
 function Route.Moves(g, n, fn)
     local idx, z, cols = g.at[n], g.z[n], g.cols
@@ -391,38 +399,44 @@ end
 
 local GOAL_TALL = 4  -- yards: a goal with a height takes the floors this near to it in its cell and the next ones
 
-function Route.Search(g, level, x, y, z, blocked)
+function Route.Goals(g, level, x, y, z)
     if not g then return nil end
     local goal = Route.Near(g, z and 0 or level, x, y, z)
     if not goal then return nil end
-    local search = { grid = g, goal = goal, dist = {}, next = {}, fd = {}, fn = {}, walk = {},
-        layers = #g.z, heap = {}, cost = {}, blocked = blocked, clear = g.clear }  -- the clearance as it is now: a whole search with or without
-                                                         -- the wall charge
-    for name, fn in pairs(Methods) do search[name] = fn end
-    local function Seed(n)
-        if search.dist[n] or (blocked and blocked[n]) then return end
-        search.dist[n] = 0
-        Push(search.heap, search.cost, n, 0)
-    end
-    local at = g.at[goal]
+    local out, at = { goal }, g.at[goal]
     if z then  -- its own floor only (with the floors beside it at that height: a boss on a step the grid misses)
-        Seed(goal)
         local c, r = at % g.cols, math.floor(at / g.cols)
         for dr = -1, 1 do
             for dc = -1, 1 do
                 local cc, rr = c + dc, r + dr
                 local first = cc >= 0 and rr >= 0 and cc < g.cols and rr < g.rows and g.first[rr * g.cols + cc]
                 for n = first or 1, first and first + g.count[rr * g.cols + cc] - 1 or 0 do
-                    if math.abs(g.z[n] - g.z[goal]) <= GOAL_TALL then Seed(n) end
+                    if n ~= goal and math.abs(g.z[n] - g.z[goal]) <= GOAL_TALL then out[#out + 1] = n end
                 end
             end
         end
-        return search
+        return out
     end
     -- a goal without a height: every floor of its level in that cell (one may be a rock top no one reaches)
     local first = g.first[at]
     for n = first, first + g.count[at] - 1 do
-        if g.level[n] == g.level[goal] then Seed(n) end
+        if n ~= goal and g.level[n] == g.level[goal] then out[#out + 1] = n end
+    end
+    return out
+end
+
+function Route.Search(g, level, x, y, z, blocked)
+    local goals = Route.Goals(g, level, x, y, z)
+    if not goals then return nil end
+    local search = { grid = g, goal = goals[1], dist = {}, next = {}, fd = {}, fn = {}, walk = {},
+        layers = #g.z, heap = {}, cost = {}, blocked = blocked, clear = g.clear }  -- the clearance as it is now: a whole search with or without
+                                                         -- the wall charge
+    for name, fn in pairs(Methods) do search[name] = fn end
+    for _, n in ipairs(goals) do
+        if not (search.dist[n] or (blocked and blocked[n])) then
+            search.dist[n] = 0
+            Push(search.heap, search.cost, n, 0)
+        end
     end
     return search
 end

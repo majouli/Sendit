@@ -4,7 +4,8 @@
   inspect window is open; uncached items and late talents are read again (READS); our own inspect is
   cleared afterwards.
   Inspect.Get(guid) -> { name, class, level, score, ilvl, trees, t } | nil
-  Inspect.Request(unit) / Pending(guid) / OnChange(fn(guid, entry))
+  Inspect.Request(unit[, scan]) (scan: asked by the scan, not a hover - not bound to the setting "auto") / Pending(guid)
+  / Ready() (no request pending, the throttle passed) / OnChange(fn(guid, entry))
 ]]
 local _, ns = ...
 local Score, Talents = ns.Score, ns.Talents
@@ -120,8 +121,8 @@ ns.On("INSPECT_READY", function(guid)
     end
 end)
 
-local function CanAsk(unit)
-    if not (ns.db and ns.db.auto) or InCombatLockdown() or InspectWindowOpen() then return false end
+local function CanAsk(unit, scan)
+    if not (ns.db and (ns.db.auto or scan)) or InCombatLockdown() or InspectWindowOpen() then return false end
     if not ns.Call(UnitIsPlayer, unit) then return false end
     local guid = ns.GUID(unit)
     if not guid or guid == ns.GUID("player") then return false end
@@ -133,8 +134,12 @@ local function CanAsk(unit)
     return true, guid
 end
 
-function Inspect.Request(unit)
-    local ok, guid = CanAsk(unit)
+function Inspect.Ready()
+    return not (pending and GetTime() - pending.at < TIMEOUT) and not queued and GetTime() - lastRequest >= THROTTLE
+end
+
+function Inspect.Request(unit, scan)
+    local ok, guid = CanAsk(unit, scan)
     if not ok then return false end
     local wait = lastRequest + THROTTLE - GetTime()
     if wait > 0 then

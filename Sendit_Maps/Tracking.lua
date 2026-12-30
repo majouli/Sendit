@@ -1,9 +1,10 @@
 --[[
   Tracking: the player's own super-tracking (quest, waypoint, content, map pin, vignette) is kept aside while the
   Locator borrows the navigation target, and given back afterwards; the client's on-screen navigation marker is
-  hidden meanwhile (its target alpha per navigation state, never the frame's own alpha). Where the client puts the
-  player on a continent map (an instance laid out in the open world, e.g. The Shaper's Terrace) the minimap points
-  its guide arrow at every borrowed target in turn: that arrow's texture is emptied meanwhile and set back after.
+  hidden meanwhile (its target alpha per navigation state, never the frame's own alpha). The minimap's guide arrow
+  would point at every borrowed target in turn (where the client puts the player on a continent map: an instance laid
+  out in the open world, The Shaper's Terrace): its texture is emptied while held - whatever map the client reports,
+  as it may report none yet on entering - again after each zone change, and set back on release.
   Tracking.Hold(isOurs(kind, id));  Tracking.Release()  (clears our pin, sets the kept targets again, the one the
   client showed last)
 ]]
@@ -14,7 +15,6 @@ ns.Tracking = Tracking
 local MARKER_STATES = { InRange = 1, Occluded = 0.6 }  -- the client's alphas for its marker states
 local GUIDE_ARROW = "Interface\\Minimap\\ROTATING-MINIMAPGUIDEARROW"  -- the client's own minimap guide arrow
 local NO_ARROW = "Interface\\Common\\spacer"                            -- a fully transparent texture
-local CONTINENT = Enum and Enum.UIMapType and Enum.UIMapType.Continent or 2
 local arrowHidden = false
 
 local kept, ours
@@ -35,16 +35,7 @@ local function Marker(shown)
     end
 end
 
-local function OnContinent()
-    local api = C_Map
-    if not (api and api.GetBestMapForUnit and api.GetMapInfo) then return false end
-    local ok, raw = pcall(api.GetBestMapForUnit, "player")
-    local id = ok and Sendit.Safe.Plain(raw, "number") or nil
-    local info = id and api.GetMapInfo(id)
-    return info ~= nil and Sendit.Safe.Plain(info.mapType, "number") == CONTINENT
-end
-
--- the minimap's guide arrow: emptied only where it would point at our borrowed targets
+-- the minimap's guide arrow: emptied while we hold the navigation target (header)
 local function GuideArrow(shown)
     local mm = _G["Minimap"]
     if type(mm) ~= "table" or not mm.SetPOIArrowTexture then return end
@@ -52,11 +43,17 @@ local function GuideArrow(shown)
         if not arrowHidden then return end
         arrowHidden = false
         pcall(mm.SetPOIArrowTexture, mm, GUIDE_ARROW)
-    elseif not arrowHidden and OnContinent() then
+    else
         arrowHidden = true
         pcall(mm.SetPOIArrowTexture, mm, NO_ARROW)
     end
 end
+
+local zones = CreateFrame("Frame")
+for _, e in ipairs({ "ZONE_CHANGED", "ZONE_CHANGED_INDOORS", "ZONE_CHANGED_NEW_AREA", "PLAYER_ENTERING_WORLD" }) do
+    zones:RegisterEvent(e)
+end
+zones:SetScript("OnEvent", function() if kept then GuideArrow(false) end end)
 
 -- each kept target: how to tell it is set, how to set it again
 local function Keep()

@@ -55,6 +55,7 @@ local function Store() local db = ns.module.db; db.tour = db.tour or {}; return 
 -- reconnect inside keeps the one picked)
 local visit = CreateFrame("Frame")
 visit:RegisterEvent("PLAYER_ENTERING_WORLD")
+ns.Arrival.Also(visit)
 visit:SetScript("OnEvent", function()
     local _, kind = GetInstanceInfo()
     if (kind ~= nil and kind ~= "none") or not ns.module.db then return end
@@ -104,7 +105,8 @@ local function Wings(tours)
 end
 
 local function Label(t, wings)
-    local text = t.name or t.key == "end" and L.tourEnd or L.tourAll
+    local text = t.name or t.guide and L["guide_" .. t.guide.kind]:format(t.guide.minutes)
+        or t.key == "end" and L.tourEnd or L.tourAll
     if wings > 1 and t.wing then
         local svc = Sendit.Service("dungeons")
         local info = svc and svc.Boss and svc.Boss(t.stops[1])
@@ -182,6 +184,8 @@ local function Row(bar, i)
         GameTooltip:SetText(self.text:GetText(), T.Color("text"))
         local cr, cg, cb = T.Color("textDim")
         GameTooltip:AddLine(L.tourTip:format(#self.tour.stops, math.floor(self.tour.yards + 0.5)), cr, cg, cb, true)
+        local g = self.tour.guide
+        if g then GameTooltip:AddLine(L.guideTip:format(g.runs, g.of), cr, cg, cb, true) end
         GameTooltip:Show()
     end)
     r:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -247,7 +251,7 @@ function Methods:Pick(t) TourBar.Pick(self.id, t) end
 
 -- the legs of a run in the player's order (RunPlan): { [k] = { npc, from, to (level, x, y, z), way, yards } } - way
 -- and yards those BossOrder measured beforehand where it did; lost = true: the walks know no way there (a gap in the
--- walk data); a skipped boss: { npc, skipped = true }
+-- walk data; a leg to or from a boss BossOrder never measured is searched instead); a skipped boss: { npc, skipped = true }
 function TourBar.Plan(id, t)
     local spots = {}
     for _, b in ipairs(ns.Spots.Of(id, "boss")) do spots[b.npc] = b end
@@ -264,12 +268,13 @@ function TourBar.Plan(id, t)
             local b, i = spots[npc], index[npc]
             local to = b and { b.levels and b.levels[1] or 0, b.x, b.y, b.z }
             local way, yards, lost
+            local fresh = i and (w.bosses[i].unmeasured or last and w.bosses[last].unmeasured)
             if w and i and last then
                 way, yards = w.ways and w.ways[last][i], w.pair[last][i]
-                lost = yards == nil
+                lost = yards == nil and not fresh
             elseif w and i and first then
                 if w.door[i] == (t.door or 1) then way, yards = w.entryWays and w.entryWays[i], w.entry[i] end
-                lost = w.entry[i] == nil
+                lost = w.entry[i] == nil and not fresh
             end
             list[k] = { npc = npc, from = from, to = to, way = way, yards = yards, lost = lost }
             from, last, first = to, i, false

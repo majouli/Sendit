@@ -5,7 +5,9 @@
   calls in it) - how often a module's work runs shows there.
   Sendit.Perf.New(sinks) -> perf;  perf.Time(label, fn, ...) -> fn's results (nested timed calls count in their own
     label, the frame's total once).  sinks = { slow = fn(ms, parts, fps), period = fn(fps, parts) | nil,
-    fps = fn(fps) | nil }; without slow: SenditLogDB.slow[sinks.name] (the last MAX_SLOW lines)
+    fps = fn(fps) | nil, frame = fn(ms, work) | nil }; without slow: SenditLogDB.slow[sinks.name] (the last MAX_SLOW
+    lines); frame: every frame with timed work, once the next frame's first timed call comes - its total and
+    work[label] = ms (reused: read it during the call only)
 ]]
 local _, ns = ...
 local Perf = {}
@@ -33,12 +35,17 @@ function Perf.New(sinks)
     local period, periodCalls, periodOrder = {}, {}, {}
 
     local function Flush()
+        if sinks.frame then sinks.frame(total, work) end
         if total > SLOW then
             local parts = {}
             for _, label in ipairs(order) do parts[#parts + 1] = ("%s %.1f/%d"):format(label, work[label], calls[label]) end
             slow(total, table.concat(parts, " "), GetFramerate and GetFramerate() or 0)
         end
-        work, calls, order, total = {}, {}, {}, 0
+        for k = #order, 1, -1 do  -- the same tables every frame (no garbage per frame)
+            local label = order[k]
+            work[label], calls[label], order[k] = nil, nil, nil
+        end
+        total = 0
     end
 
     local function Done(label, t0, ...)

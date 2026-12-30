@@ -86,6 +86,7 @@ ns.Tracker.On(Entrances.Seen, "entrances")
 
 local events = CreateFrame("Frame")
 events:RegisterEvent("PLAYER_ENTERING_WORLD")
+ns.Arrival.Also(events)
 -- only a real way in counts (a loading screen from outside): a login or /reload inside starts wherever you stand
 events:SetScript("OnEvent", function(_, _, isLogin, isReload)
     local here = ns.Catalog.Here()

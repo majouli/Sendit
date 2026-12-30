@@ -2,7 +2,8 @@
   BossLook: how a boss entry of BossLine looks and acts in the boss bar and its list - portrait, ring in its leg's
   colour, tooltip lines, the click that shows the way there or turns it off.
   BossLook.Face(tex, info);  BossLook.Ring(tex, entry);  BossLook.Tip(owner, title, lines...);  BossLook.Yards(n) -> text;
-  BossLook.About(id, entry) -> the tooltip's lines under the name | nil;  BossLook.Toggle(id, entry);
+  BossLook.About(id, entry) -> the tooltip's lines under the name | nil;  BossLook.Toggle(id, entry) (a suggested way:
+  taken as the player's own);  BossLook.Distance(entry) -> its yards, or that no walk from here reaches it | nil;
   BossLook.Leg(entry) -> its leg's number in the leg's colour ("" without a leg)
 ]]
 local _, ns = ...
@@ -40,10 +41,15 @@ end
 
 function BossLook.Yards(n) return L.tourYards:format(math.floor(n + 0.5)) end
 
+function BossLook.Distance(e)
+    if e.off then return L.unreachable end
+    return e.yards and BossLook.Yards(e.yards) or nil
+end
+
 -- yards and leg, then how it comes if it is not simply there (BossAppear)
 function BossLook.About(id, e)
     local parts = {}
-    if e.yards then parts[#parts + 1] = BossLook.Yards(e.yards) end
+    parts[#parts + 1] = BossLook.Distance(e)
     if e.leg then parts[#parts + 1] = L.bossBarLeg:format(e.leg) end
     local lines = {}
     if #parts > 0 then lines[1] = table.concat(parts, ", ") end
@@ -53,9 +59,11 @@ function BossLook.About(id, e)
     return #lines > 0 and table.concat(lines, "\n") or nil
 end
 
--- the way to a boss, or off when it is the one the way leads to
+-- the way to a boss, or off when it is the one the way leads to (a suggested way: taken)
 function BossLook.Toggle(id, e)
-    if ns.BossLine.Leads(id, e) then ns.Nav.Clear() else ns.Nav.ToBoss(id, e.npc) end
+    if not ns.BossLine.Leads(id, e) then return ns.Nav.ToBoss(id, e.npc) end
+    if ns.Nav.Goal().suggested then return ns.Nav.Take() end
+    ns.Nav.Clear()
 end
 
 function BossLook.Leg(e)

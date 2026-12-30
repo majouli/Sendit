@@ -3,6 +3,14 @@
 ]]
 Sendit:AddNews({
     {
+        version = "1.22.0", icon = "Interface\\AddOns\\Sendit_Maps\\Media\\Icon",
+        enUS = { "The map knows where to go next", "With no route picked, the map suggests the nearest boss you can reach - one click makes it your goal. A boss you cannot walk back to says so, and the next way is there right after every kill.", "Map (M) in a dungeon." },
+        deDE = { "Die Karte weiß, wohin es weitergeht", "Ohne gewählte Route schlägt die Karte den nächsten Boss vor, den du erreichst - ein Klick macht ihn zu deinem Ziel. Ein Boss, zu dem du nicht mehr zurückkommst, sagt es dir, und nach jedem Kill steht sofort der nächste Weg.", "Karte (M) im Dungeon." },
+        frFR = { "La carte sait où aller ensuite", "Sans itinéraire choisi, la carte propose le boss le plus proche que tu peux atteindre - un clic en fait ton objectif. Un boss où tu ne peux plus revenir le dit, et le chemin suivant est là juste après chaque victoire.", "Carte (M) en donjon." },
+        esES = { "El mapa sabe adónde ir después", "Sin ruta elegida, el mapa propone el jefe más cercano al que puedes llegar: un clic lo convierte en tu objetivo. Un jefe al que ya no puedes volver te lo dice, y el siguiente camino aparece justo después de cada victoria.", "Mapa (M) en una mazmorra." },
+        ruRU = { "Карта знает, куда дальше", "Если маршрут не выбран, карта предлагает ближайшего босса, до которого можно дойти, - один щелчок делает его твоей целью. Босс, к которому уже не вернуться, так и говорит, а следующий путь появляется сразу после каждой победы.", "Карта (M) в подземелье." },
+    },
+    {
         version = "1.21.0", icon = "Interface\\AddOns\\Sendit_Maps\\Media\\Icon",
         enUS = { "Raid bosses where you fight them", "In the Barrow Deeps and on Mount Hyjal the bosses stand on the floor and spot where raids really fight them. A floor you pick by hand stays.", "Map (M) in a raid." },
         deDE = { "Raidbosse dort, wo du sie bekämpfst", "In den Barrow Deeps und am Hyjal stehen die Bosse auf der Ebene und an der Stelle, wo Raids sie wirklich bekämpfen. Eine von Hand gewählte Ebene bleibt.", "Karte (M) im Raid." },

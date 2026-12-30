@@ -12,8 +12,9 @@
     pair = { [i] = { [j] = yards from boss i to boss j } }, ways = { [i] = { [j] = way } }, entryWays = { [i] = way } }
     | nil (not walked yet; a pair no way joins: nil). ways / entryWays (Route.Way's points) only where measured beforehand.
   Measured beforehand: the walk part's walks of an instance (service "mapsWalk" Walked(id), made by BossOrder.Measure
-    offline) are taken when they are of the same bosses - no search in the game; a boss whose spot was learned
-    elsewhere since (Spots) keeps the measured walk (its leg ends at the measured spot).
+    offline) are taken when every boss they measured is still there - no search in the game; a boss whose spot was
+    learned elsewhere since (Spots) keeps the measured walk (its leg ends at the measured spot); a boss only learned in
+    game (not in the data) has none (bosses[i].unmeasured: numbered after the walked ones, its legs searched).
   BossOrder.Measure(id) -> walks with the ways, every search run at once (tools; seconds for a big instance)
 ]]
 local _, ns = ...
@@ -174,12 +175,31 @@ local function Ready(id, list)
     local svc = Sendit.Service("mapsWalk")
     local w = svc and svc.Walked and svc.Walked(id)
     if not w then return nil, svc and "none for this map" or "walk part not loaded" end
-    if #w.bosses ~= #list then return nil, ("%d bosses measured, %d now"):format(#w.bosses, #list) end
-    for i, b in ipairs(list) do
-        local o = w.bosses[i]
-        if o.npc ~= b.npc then return nil, ("boss %d: %d measured, %d now"):format(i, o.npc, b.npc) end
+    local at, known = {}, 0
+    for i, o in ipairs(w.bosses) do at[o.npc] = i end
+    for _, b in ipairs(list) do if at[b.npc] then known = known + 1 end end
+    if known ~= #w.bosses then return nil, ("%d bosses measured, %d of them now"):format(#w.bosses, known) end
+    if known == #list then
+        local same = true
+        for i, b in ipairs(list) do same = same and at[b.npc] == i end
+        if same then return w end
     end
-    return w
+    -- the list's own order, a boss only learned in game (Spots) without walks: no way known to it yet
+    local r = { bosses = {}, entry = {}, door = {}, pair = {}, ways = {}, entryWays = {} }
+    for i, b in ipairs(list) do
+        local m = at[b.npc]
+        r.bosses[i] = m and w.bosses[m] or { npc = b.npc, wing = b.wing, index = b.index, level = b.level, x = b.x,
+            y = b.y, z = b.z, unmeasured = true }
+        r.pair[i], r.ways[i] = {}, {}
+        if m then
+            r.entry[i], r.door[i], r.entryWays[i] = w.entry[m], w.door[m], w.entryWays and w.entryWays[m]
+            for j, o in ipairs(list) do
+                local n = at[o.npc]
+                if n then r.pair[i][j], r.ways[i][j] = w.pair[m] and w.pair[m][n], w.ways and w.ways[m] and w.ways[m][n] end
+            end
+        end
+    end
+    return r
 end
 
 -- the walks measured beforehand need no grid; a search waits for the grid's decode a slice a frame (Route.Ready) -
