@@ -4,6 +4,7 @@ local L = ns.L
 local T, W = Sendit.Theme, Sendit.Widgets
 local V, Session, Market = ns.DribblerValue, ns.DribblerSession, ns.DribblerMarket
 local DE, Row, Summary, Mail = ns.DribblerDisenchant, ns.DribblerRow, ns.DribblerSummary, ns.DribblerMail
+local Gate, Scanner = ns.DribblerGate, ns.Scanner
 
 local Window = {}
 ns.DribblerWindow = Window
@@ -13,6 +14,8 @@ local PAD, HEADER, TILE_H, TOOL_H, MATS_H, FOOTER = 16, 60, 56, 30, 58, 64
 local MAT_SLOTS = 7
 local MATS_X, MAT_ICON, MAT_GAP = 136, 22, 14
 local ICON = "Interface\\Icons\\INV_Enchant_Disenchant"
+
+Window.FRESH = 30 * 60
 
 local frame
 local rows, offers = {}, {}
@@ -33,8 +36,29 @@ function Window.KindIndex()
     return d and V.KINDS[d.kind or 1] and d.kind or 1
 end
 
-local function Search()
+local function MatIDs()
+    local ids = {}
+    for _, m in ipairs(V.Mats(Window.BracketIndex(), Window.KindIndex())) do ids[#ids + 1] = m.item end
+    return ids
+end
+
+function Window.MatsAge(now)
+    local oldest, waiting
+    for _, id in ipairs(MatIDs()) do
+        if Scanner.Waiting(id) then waiting = true end
+        local p = ns.Prices.Get(id)
+        if p and (not oldest or p.t < oldest) then oldest = p.t end
+    end
+    return oldest and now - oldest or nil, waiting == true
+end
+
+local function Query()
     Market.Query(Window.BracketIndex(), Window.KindIndex())
+    Scanner.Refresh(MatIDs(), Window.FRESH)
+end
+
+local function Search()
+    Query()
     Window.Refresh()
 end
 
@@ -237,7 +261,17 @@ end
 
 local function PaintMats(f, index)
     local mats = V.Mats(index, Window.KindIndex())
-    f.matsTitle:SetText(L.dribMats)
+    local age, waiting = Window.MatsAge(time())
+    if waiting then
+        f.matsTitle:SetText(L.dribMatsUpdating)
+        T.Paint(f.matsTitle, "textMuted")
+    elseif age and age >= Window.FRESH then
+        f.matsTitle:SetText(L.dribMatsOld:format(ns.Prices.Age(age)))
+        T.Paint(f.matsTitle, "warning")
+    else
+        f.matsTitle:SetText(L.dribMats)
+        T.Paint(f.matsTitle, "textMuted")
+    end
     local x = MATS_X
     for i, slot in ipairs(f.mats) do
         local m = mats[i]
@@ -319,7 +353,7 @@ end
 function Window.Start()
     if not Session.Start(GetMoney(), time()) then return end
     Window.Refresh()
-    if Market.IsOpen() then Market.Query(Window.BracketIndex(), Window.KindIndex()) end
+    if Market.IsOpen() then Query() end
     Window.Refresh()
 end
 
@@ -369,12 +403,13 @@ local function Create()
 end
 
 function Window.Open()
+    if not Gate.Active() then return end
     if not frame then Create() end
     if InCombatLockdown() then return end
     if not frame:IsShown() then Anchor() end
     frame:Show()
     Window.Refresh()
-    if Session.Active() and Market.IsOpen() and not Market.Bracket() then Market.Query(Window.BracketIndex(), Window.KindIndex()) end
+    if Session.Active() and Market.IsOpen() and not Market.Bracket() then Query() end
 end
 
 function Window.Hide()
@@ -409,9 +444,11 @@ Sendit.OnSettingsChanged(function() if frame then Window.Refresh() end end)
 
 local events = CreateFrame("Frame")
 local mailOpened = false
-for _, e in ipairs({ "AUCTION_HOUSE_SHOW", "MAIL_SHOW", "MAIL_INBOX_UPDATE", "PLAYER_MONEY", "PLAYER_REGEN_ENABLED" }) do
-    pcall(events.RegisterEvent, events, e)
-end
+Gate.Events(events, { "AUCTION_HOUSE_SHOW", "MAIL_SHOW", "MAIL_INBOX_UPDATE", "PLAYER_MONEY" })
+events:RegisterEvent("PLAYER_REGEN_ENABLED")
+Gate.OnSwitch(function(on)
+    if not on then Window.Hide() end
+end)
 events:SetScript("OnEvent", function(_, event)
     if event == "AUCTION_HOUSE_SHOW" then
         C_Timer.After(0, function()
@@ -441,4 +478,5 @@ Sendit:AddLauncher({
     key = "dribbler", order = 50, icon = ns.ICON, title = function() return L.dribTitle end,
     toggle = Window.Toggle,
     shown = Window.Shown,
+    available = Gate.Active,
 })

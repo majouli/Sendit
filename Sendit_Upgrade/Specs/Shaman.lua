@@ -38,7 +38,8 @@ local function WindfuryDps(s)
 end
 ns.ShamanWindfury = WindfuryDps  -- tests
 
-local enhanceMelee = C.Melee({ flurry = 0.3, cds = { "STORMSTRIKE", "EARTH_SHOCK" } })
+local ENHANCE_SWING = { flurry = 0.3 }
+local enhanceMelee = C.Melee(setmetatable({ cds = { "STORMSTRIKE", "EARTH_SHOCK" } }, { __index = ENHANCE_SWING }))
 -- Mental Dexterity (level 14) / Mental Quickness (level 29), see the header
 local Enhance = C.FromIntellect(function(s) return enhanceMelee(s) + WindfuryDps(s) end,
     { { level = 14, ap = 1.5 }, { level = 29, spellDmg = 0.3 } })
@@ -51,7 +52,7 @@ ns.Specs.SHAMAN = {
         ELEMENTAL = { primary = C.Metric("damage", "DPS", C.Caster({ filler = { "LIGHTNING_BOLT" }, critBonus = 1.0,
                                                                          castDelta = { LIGHTNING_BOLT = -0.5 } })),
                       secondary = C.SURVIVAL, mana = true },
-        ENHANCE = { primary = C.Metric("damage", "DPS", Enhance), secondary = C.SURVIVAL },
+        ENHANCE = { primary = C.Metric("damage", "DPS", Enhance), secondary = C.SURVIVAL, swing = ENHANCE_SWING },
         RESTO = { primary = C.Metric("healing", "HPS", C.Healer({ big = { "HEALING_WAVE" }, fast = { "LESSER_HEALING_WAVE" },
                                                                     castDelta = { HEALING_WAVE = -0.5 } })),
                   secondary = C.SURVIVAL, mana = true },

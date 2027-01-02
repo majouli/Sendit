@@ -95,4 +95,10 @@ ns.Locales.esES = {
     dribKindWeapon = "Solo armas",
     dribWheelHint  = "Haz clic, o pasa el ratón por encima y usa la rueda: cada paso desencanta un objeto comprado.",
     dribMailTaking = "sacando del correo ...",
+    dribWindow     = "Ventana del Dribbler",
+    dribWindowWhat = "Muestra ofertas junto a la casa de subastas",
+    dribOffWhat    = "Apagado: sin botón en la casa de subastas, sin búsqueda de ofertas",
+    dribOffHint    = "El Dribbler está apagado - actívalo en los ajustes de Harvest.",
+    dribMatsUpdating = "Actualizando precios de materiales ...",
+    dribMatsOld    = "Precios de materiales: %s",
 }

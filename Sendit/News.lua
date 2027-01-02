@@ -3,6 +3,34 @@
 ]]
 Sendit:AddNews({
     {
+        version = "1.23.0", icon = "Interface\\AddOns\\Sendit_Dungeons\\Media\\Icon",
+        enUS = {
+            "Fresh data for the new year",
+            "Quests, items, loot and bosses are up to date again, built from real logged fights. Upgrade now rates melee, hunters and tanks at level 60 by what real raids need.",
+            "Harvest: the Dribbler can be switched off in the settings.",
+        },
+        deDE = {
+            "Frische Daten fürs neue Jahr",
+            "Quests, Items, Beute und Bosse sind wieder aktuell, aufgebaut aus echten geloggten Kämpfen. Upgrade bewertet Nahkämpfer, Jäger und Tanks auf Stufe 60 jetzt danach, was echte Raids brauchen.",
+            "Harvest: Der Dribbler lässt sich in den Einstellungen abschalten.",
+        },
+        frFR = {
+            "Des données fraîches pour la nouvelle année",
+            "Quêtes, objets, butin et boss sont de nouveau à jour, construits à partir de vrais combats enregistrés. Upgrade évalue désormais les combattants au corps à corps, les chasseurs et les tanks au niveau 60 selon ce dont les vrais raids ont besoin.",
+            "Harvest : le Dribbler peut être désactivé dans les options.",
+        },
+        esES = {
+            "Datos frescos para el año nuevo",
+            "Misiones, objetos, botín y jefes vuelven a estar al día, a partir de combates reales registrados. Upgrade ahora valora a los cuerpo a cuerpo, cazadores y tanques de nivel 60 según lo que necesitan las bandas reales.",
+            "Harvest: el Dribbler se puede desactivar en las opciones.",
+        },
+        ruRU = {
+            "Свежие данные к Новому году",
+            "Задания, предметы, добыча и боссы снова актуальны - на основе реальных записанных боёв. Upgrade теперь оценивает бойцов ближнего боя, охотников и танков 60 уровня по тому, что нужно настоящим рейдам.",
+            "Harvest: Dribbler можно отключить в настройках.",
+        },
+    },
+    {
         version = "1.22.0", icon = "Interface\\AddOns\\Sendit_GearScore\\Media\\Icon",
         enUS = {
             "GearScore: everyone around you",

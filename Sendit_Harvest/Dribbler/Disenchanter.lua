@@ -128,10 +128,13 @@ end
 function D.WheelActive() return wheelOwner ~= nil end
 
 local events = CreateFrame("Frame")
-for _, e in ipairs({ "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_SUCCEEDED", "UNIT_SPELLCAST_FAILED", "UNIT_SPELLCAST_INTERRUPTED",
-                     "BAG_UPDATE_DELAYED", "PLAYER_REGEN_ENABLED" }) do
-    pcall(events.RegisterEvent, events, e)
-end
+ns.DribblerGate.Events(events, { "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_SUCCEEDED", "UNIT_SPELLCAST_FAILED",
+                                 "UNIT_SPELLCAST_INTERRUPTED", "BAG_UPDATE_DELAYED" })
+events:RegisterEvent("PLAYER_REGEN_ENABLED")
+ns.DribblerGate.OnSwitch(function(on)
+    cast = nil
+    if not on then D.Wheel(nil, false) end
+end)
 events:SetScript("OnEvent", function(_, event, unit, _, spellID)
     if event == "PLAYER_REGEN_ENABLED" then
         if clearLater then

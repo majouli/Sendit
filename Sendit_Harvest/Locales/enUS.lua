@@ -106,4 +106,10 @@ ns.Locales.enUS = {
     dribKindWeapon = "Weapons only",
     dribWheelHint  = "Click, or hover and use the mouse wheel: every step disenchants one bought item.",
     dribMailTaking = "taking from the mail ...",
+    dribWindow     = "Dribbler window",
+    dribWindowWhat = "Shows offers beside the auction house",
+    dribOffWhat    = "Off: no button at the auction house, no offer search",
+    dribOffHint    = "The Dribbler is off - switch it on in the Harvest settings.",
+    dribMatsUpdating = "Mat prices are updating ...",
+    dribMatsOld    = "Mat prices from %s",
 }

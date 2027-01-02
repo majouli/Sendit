@@ -53,6 +53,11 @@ function P.Knows(prof)
     return cache[prof]
 end
 
+function P.Shown(prof)
+    if not ns.Get("enabled") or not ns.Get(prof) then return false end
+    return not ns.Get("onlyKnown") or P.Knows(prof) == true
+end
+
 local events = CreateFrame("Frame")
 for _, e in ipairs({ "PLAYER_LOGIN", "SKILL_LINES_CHANGED", "SPELLS_CHANGED", "LEARNED_SPELL_IN_TAB" }) do
     pcall(events.RegisterEvent, events, e)

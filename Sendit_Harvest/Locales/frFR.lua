@@ -95,4 +95,10 @@ ns.Locales.frFR = {
     dribKindWeapon = "Armes seules",
     dribWheelHint  = "Cliquez, ou survolez et utilisez la molette : chaque cran désenchante un objet acheté.",
     dribMailTaking = "retrait du courrier ...",
+    dribWindow     = "Fenêtre du Dribbler",
+    dribWindowWhat = "Affiche les offres à côté de l'hôtel des ventes",
+    dribOffWhat    = "Désactivé : aucun bouton à l'hôtel des ventes, aucune recherche d'offres",
+    dribOffHint    = "Le Dribbler est désactivé - active-le dans les réglages de Harvest.",
+    dribMatsUpdating = "Prix des matériaux en cours de mise à jour ...",
+    dribMatsOld    = "Prix des matériaux : %s",
 }

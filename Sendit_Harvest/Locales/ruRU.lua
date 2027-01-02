@@ -94,4 +94,10 @@ ns.Locales.ruRU = {
     dribKindWeapon = "Только оружие",
     dribWheelHint  = "Щёлкните или наведите курсор и крутите колёсико: каждый шаг распыляет один купленный предмет.",
     dribMailTaking = "забираю с почты ...",
+    dribWindow     = "Окно Dribbler",
+    dribWindowWhat = "Показывает предложения рядом с аукционом",
+    dribOffWhat    = "Выкл.: нет кнопки у аукциона, предложения не ищутся",
+    dribOffHint    = "Dribbler выключен - включи его в настройках Harvest.",
+    dribMatsUpdating = "Цены материалов обновляются ...",
+    dribMatsOld    = "Цены материалов: %s",
 }

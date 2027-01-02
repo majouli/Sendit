@@ -5,6 +5,7 @@
   Safe.IsPlain(v) -> v is there and no secret;  Safe.IsNumber(v) -> a number and no secret
   Safe.Plain(v[, kind]) -> v | nil  (nil: missing, secret, or not of that type);  Safe.Bool(v) -> true | false | nil
   Safe.Call(fn, ...) -> fn's values | nil  (nil: no function or it failed)
+  Safe.IsForbidden(frame) -> true: addons may not touch it (IsForbidden is unreliable: a harmless getter is probed too)
 ]]
 local _, ns = ...
 local Safe = {}
@@ -30,4 +31,11 @@ end
 function Safe.Call(fn, ...)
     if type(fn) ~= "function" then return nil end
     return Passed(pcall(fn, ...))
+end
+
+function Safe.IsForbidden(frame)
+    if type(frame) ~= "table" then return true end
+    local ok, forbidden = pcall(frame.IsForbidden, frame)
+    if ok and Safe.Bool(forbidden) == true then return true end
+    return not pcall(frame.GetParent, frame)
 end

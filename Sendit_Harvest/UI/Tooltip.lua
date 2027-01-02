@@ -74,10 +74,8 @@ local function AddYieldLines(tooltip, label, note, results)
 end
 
 local function Wanted(prof)
-    if not ns.Get("enabled") or not ns.Get(prof) then return false end
     if ns.Get("shiftOnly") and not IsShiftKeyDown() then return false end
-    if ns.Get("onlyKnown") and not ns.Professions.Knows(prof) then return false end
-    return true
+    return ns.Professions.Shown(prof)
 end
 
 local function AddDisenchant(tooltip, item)

@@ -16,6 +16,7 @@
 ]]
 local _, ns = ...
 local C = ns.SpecCommon
+local FURY_SWING = { offhand = 0.625, offhandHit = 10, flurry = 0.3 }
 
 ns.Specs = ns.Specs or {}
 ns.Specs.WARRIOR = {
@@ -28,8 +29,9 @@ ns.Specs.WARRIOR = {
             secondary = C.SURVIVAL,
         },
         FURY = {
-            primary = C.Metric("damage", "DPS", C.Melee({ offhand = 0.625, offhandHit = 10, flurry = 0.3, cds = { "BLOODTHIRST" },
-                                                           apAbility = true, rageDump = "HEROIC_STRIKE" })),
+            primary = C.Metric("damage", "DPS", C.Melee(setmetatable({ cds = { "BLOODTHIRST" }, apAbility = true,
+                                                                        rageDump = "HEROIC_STRIKE" }, { __index = FURY_SWING }))),
+            swing = FURY_SWING,
             secondary = C.SURVIVAL,
         },
         PROT = {

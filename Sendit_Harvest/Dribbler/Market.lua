@@ -3,7 +3,7 @@ local _, ns = ...
 local M = {}
 ns.DribblerMarket = M
 
-local V, Session = ns.DribblerValue, ns.DribblerSession
+local V, Session, Gate = ns.DribblerValue, ns.DribblerSession, ns.DribblerGate
 local Plain = ns.Plain
 local AH = C_AuctionHouse
 
@@ -33,6 +33,7 @@ function M.Available()
 end
 
 function M.IsOpen() return isOpen end
+function M.Sending() return sending end
 function M.Bracket() return state.bracket end
 function M.Browsing() return state.browsing == true end
 function M.Failed() return state.failed == true end
@@ -309,14 +310,27 @@ local function SearchAnswered(key)
     end
 end
 
-local events = CreateFrame("Frame")
-for _, e in ipairs({ "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED", "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED",
-                     "AUCTION_HOUSE_BROWSE_RESULTS_ADDED", "AUCTION_HOUSE_BROWSE_FAILURE",
-                     "ITEM_SEARCH_RESULTS_UPDATED", "AUCTION_HOUSE_PURCHASE_COMPLETED",
-                     "AUCTION_HOUSE_SHOW_ERROR", "GET_ITEM_INFO_RECEIVED", "ITEM_KEY_ITEM_INFO_RECEIVED",
-                     "PLAYER_MONEY" }) do
-    pcall(events.RegisterEvent, events, e)
+local revaluing = false
+local function Revalue()
+    revaluing = false
+    if not isOpen then return end
+    for _, o in ipairs(state.offers) do Resolve(o) end
+    Changed()
 end
+M.Revalue = Revalue
+
+ns.Scanner.OnResolved(function()
+    if revaluing or not isOpen or #state.offers == 0 then return end
+    revaluing = true
+    C_Timer.After(0.5, Revalue)
+end)
+
+local events = CreateFrame("Frame")
+Gate.Events(events, { "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED", "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED",
+                      "AUCTION_HOUSE_BROWSE_RESULTS_ADDED", "AUCTION_HOUSE_BROWSE_FAILURE",
+                      "ITEM_SEARCH_RESULTS_UPDATED", "AUCTION_HOUSE_PURCHASE_COMPLETED",
+                      "AUCTION_HOUSE_SHOW_ERROR", "GET_ITEM_INFO_RECEIVED", "ITEM_KEY_ITEM_INFO_RECEIVED",
+                      "PLAYER_MONEY" })
 events:SetScript("OnEvent", function(_, event, arg)
     if event == "AUCTION_HOUSE_SHOW" then
         isOpen = true
@@ -344,11 +358,20 @@ events:SetScript("OnEvent", function(_, event, arg)
     end
 end)
 
-if AH and AH.SendBrowseQuery then
+Gate.Hook(function()
+    if not (AH and AH.SendBrowseQuery) then return end
     hooksecurefunc(AH, "SendBrowseQuery", function()
-        if not sending and state.browsing then
+        if Gate.Active() and not sending and state.browsing then
             state.browsing = false
             Changed()
         end
     end)
-end
+end)
+
+Gate.OnSwitch(function(on)
+    generation = generation + 1
+    state = { offers = {}, byKey = {} }
+    local ah = _G["AuctionHouseFrame"]
+    isOpen = on and ah ~= nil and ah:IsShown() == true
+    Changed()
+end)

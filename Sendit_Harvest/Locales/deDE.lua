@@ -106,4 +106,10 @@ ns.Locales.deDE = {
     dribKindWeapon = "Nur Waffen",
     dribWheelHint  = "Klicken oder Maus darüber halten und scrollen: jeder Schritt entzaubert ein gekauftes Item.",
     dribMailTaking = "hole aus der Post ...",
+    dribWindow     = "Dribbler-Fenster",
+    dribWindowWhat = "Zeigt Angebote neben dem Auktionshaus",
+    dribOffWhat    = "Aus: kein Knopf am Auktionshaus, keine Angebotssuche",
+    dribOffHint    = "Der Dribbler ist aus - schalte ihn in den Harvest-Einstellungen ein.",
+    dribMatsUpdating = "Materialpreise werden aktualisiert ...",
+    dribMatsOld    = "Materialpreise von %s",
 }

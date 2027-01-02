@@ -5,7 +5,7 @@
   settings window show the newest version's entries again. An entry with a tour (entry.tour = Tours id) gets a
   "Show me" button that starts it; one with pictures (entry.pictures) shows them small under its text, named;
   one with an animation (entry.animation, NewsAnim) shows it as one picture under them, centred.
-  In the season the XmasBanner strip sits above the entries.
+  In their seasons the XmasBanner and NewYearBanner strips sit above the entries.
   Sendit.NewsWindow.Show(entries) / Maybe()
 ]]
 local _, ns = ...
@@ -105,7 +105,7 @@ local function Fill(entries)
     win.ok:SetLabel(L.OK)
     local several = #entries > 0 and entries[#entries].version ~= entries[1].version
     local y, usedHeads, version = HEAD + 6, 0, nil
-    y = y + ns.XmasBanner.Place(win, PAD, y)
+    y = y + ns.XmasBanner.Place(win, PAD, y) + ns.NewYearBanner.Place(win, PAD, y)
     for i, entry in ipairs(entries) do
         if several and entry.version ~= version then
             version = entry.version

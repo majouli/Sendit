@@ -10,8 +10,9 @@ local SETTLE = 0.2
 local TIMEOUT = 5
 local PAUSE = 2
 local RETRIES = 2
-local RESCAN_AFTER = 600
-local ABSENT_RECHECK = 3600
+local RESCAN_AFTER = 6 * 3600
+local ABSENT_RECHECK = 6 * 3600
+local START_DELAY = 3
 
 local AH = C_AuctionHouse
 local Search = AH and AH.SendSearchQuery
@@ -20,6 +21,10 @@ local SORT = { { sortOrder = Enum.AuctionHouseSortOrder and Enum.AuctionHouseSor
 
 local scan
 local generation = 0
+local open = false
+local resolvedListeners = {}
+
+function S.OnResolved(fn) resolvedListeners[#resolvedListeners + 1] = fn end
 
 local Plain = ns.Plain
 
@@ -27,23 +32,37 @@ function S.Available()
     return Search ~= nil and AH.MakeItemKey ~= nil and AH.GetCommoditySearchResultInfo ~= nil
 end
 
-local function Absent(id, now)
+local function Absent(id, now, window)
     local t = ns.db and ns.db.absent[id]
-    return t ~= nil and now - t < ABSENT_RECHECK
+    return t ~= nil and now - t < (window or ABSENT_RECHECK)
 end
 
 local function PriceItems()
-    local list = ns.Loot.Items()
-    for _, id in pairs(ns.Mats) do list[#list + 1] = id end
+    local seen, list = {}, {}
+    for _, prof in ipairs(ns.Professions.KEYS) do
+        if ns.Professions.Shown(prof) then
+            for _, id in ipairs(ns.Loot.ItemsOf(prof)) do
+                if not seen[id] then
+                    seen[id] = true
+                    list[#list + 1] = id
+                end
+            end
+        end
+    end
     return list
+end
+
+local function Stale(id, now, maxAge)
+    local price = ns.Prices.Get(id)
+    local t = price and price.t or 0
+    return now - t >= maxAge and not Absent(id, now, maxAge), t
 end
 
 function S.Queue(now)
     local list = {}
     for _, id in ipairs(PriceItems()) do
-        local price = ns.Prices.Get(id)
-        local t = price and price.t or 0
-        if now - t >= RESCAN_AFTER and not Absent(id, now) then list[#list + 1] = { id = id, t = t } end
+        local stale, t = Stale(id, now, RESCAN_AFTER)
+        if stale then list[#list + 1] = { id = id, t = t } end
     end
     table.sort(list, function(a, b)
         if a.t ~= b.t then return a.t < b.t end
@@ -112,6 +131,7 @@ local function Resolve(id, p, answered)
     elseif answered or scan.stats.dropped == 0 then
         ns.db.absent[id] = time()
     end
+    for _, fn in ipairs(resolvedListeners) do fn(id) end
 end
 
 local function Tick()
@@ -144,10 +164,7 @@ end
 
 function S.IsScanning() return scan ~= nil end
 
-function S.Start()
-    if scan or not ns.db or not ns.Get("value") or not S.Available() then return end
-    local queue = S.Queue(time())
-    if #queue == 0 then return end
+local function Begin(queue)
     generation = generation + 1
     scan = {
         queue = queue, total = #queue, next = 1, pending = {}, retries = {},
@@ -155,6 +172,43 @@ function S.Start()
         stats = { offers = 0, empty = 0, silent = 0, dropped = 0 },
     }
     Schedule(generation)
+end
+
+function S.Start()
+    if scan or not ns.db or not open or not ns.Get("enabled") or not ns.Get("value") or not S.Available() then return end
+    local queue = S.Queue(time())
+    if #queue > 0 then Begin(queue) end
+end
+
+function S.Refresh(ids, maxAge)
+    if not ns.db or not open or not S.Available() then return 0 end
+    local now, want, wanted = time(), {}, {}
+    for _, id in ipairs(ids) do
+        if not wanted[id] and Stale(id, now, maxAge) and not (scan and scan.pending[id]) then
+            wanted[id] = true
+            want[#want + 1] = id
+        end
+    end
+    if #want == 0 then return 0 end
+    if not scan then
+        Begin(want)
+        return #want
+    end
+    for i = #scan.queue, scan.next, -1 do
+        if wanted[scan.queue[i]] then table.remove(scan.queue, i) end
+    end
+    for i = #want, 1, -1 do table.insert(scan.queue, scan.next, want[i]) end
+    scan.total = #scan.queue
+    return #want
+end
+
+function S.Waiting(id)
+    if not scan then return false end
+    if scan.pending[id] then return true end
+    for i = scan.next, #scan.queue do
+        if scan.queue[i] == id then return true end
+    end
+    return false
 end
 
 local function Dropped()
@@ -180,8 +234,10 @@ for _, e in ipairs({ "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED", "AUCTION_HOUS
 end
 events:SetScript("OnEvent", function(_, event, arg)
     if event == "AUCTION_HOUSE_SHOW" then
-        C_Timer.After(0, S.Start)
+        open = true
+        C_Timer.After(START_DELAY, S.Start)
     elseif event == "AUCTION_HOUSE_CLOSED" then
+        open = false
         Finish("closed")
     elseif not scan then
         return
@@ -198,7 +254,9 @@ if AH then
     for _, name in ipairs({ "SendBrowseQuery", "SendSearchQuery", "SendSellSearchQuery" }) do
         if AH[name] then
             hooksecurefunc(AH, name, function()
-                if scan then scan.pausedUntil = GetTime() + PAUSE end
+                if scan and not (ns.DribblerMarket and ns.DribblerMarket.Sending()) then
+                    scan.pausedUntil = GetTime() + PAUSE
+                end
             end)
         end
     end

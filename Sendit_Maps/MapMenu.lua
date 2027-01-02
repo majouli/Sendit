@@ -90,7 +90,7 @@ local function BuildCard(parent, i)
     local c = CreateFrame("Button", nil, parent)
     c.style = STYLES[i][1]
     c.labelKey = STYLES[i][2]
-    c:SetSize((WIDTH - 2 * PAD - 2 * GAP) / 3, CARD_H)
+    c:SetSize((WIDTH - 2 * PAD - (#STYLES - 1) * GAP) / #STYLES, CARD_H)
     c.frameBg = T.Fill(c, "panelAlt", "BACKGROUND")
     c.frameBg:SetPoint("TOPLEFT", 0, 0)
     c.frameBg:SetPoint("TOPRIGHT", 0, 0)

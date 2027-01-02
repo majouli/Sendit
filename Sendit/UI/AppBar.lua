@@ -3,8 +3,9 @@
   wider side of the screen); drag moves it, right click opens the Sendit window. Only windows here.
   The tray is a grid: as many columns as fit beside the handle (at most MAX_COLS, rows balanced), more
   rows grow away from the nearer screen edge, so it never runs off screen or over half of it.
-  Sendit:AddLauncher{ key, title (string | fn), icon, toggle(), shown() -> bool, order } (also listed in
-  the Sendit window's sidebar); AppBar.Launchers() / IsShown(def)
+  Sendit:AddLauncher{ key, title (string | fn), icon, toggle(), shown() -> bool, order, available() -> bool }
+  (also listed in the Sendit window's sidebar; available() false = left out until it turns true, refreshed on
+  every settings change, the sidebar on Sendit.Options:Rebuild()); AppBar.Launchers() / IsShown(def)
   Account: ns.db.appbar = { hide, open, point }. Motion: alpha + translation, off with animations.
 ]]
 local _, ns = ...
@@ -22,6 +23,7 @@ local CLICK_AFTER_DRAG = 0.2
 local DEFAULT_POINT = { "RIGHT", "RIGHT", -70, 120 }
 
 local launchers = {}
+local visible = {}
 local handle, tray
 local cells = {}
 
@@ -37,7 +39,19 @@ function ns:AddLauncher(def)
     if ns.Options._Nav() then ns.Options:Rebuild() end
 end
 
-function AppBar.Launchers() return launchers end
+local function Available(def)
+    if not def.available then return true end
+    local ok, on = pcall(def.available)
+    return ok and on == true
+end
+
+function AppBar.Launchers()
+    local out = {}
+    for _, def in ipairs(launchers) do
+        if Available(def) then out[#out + 1] = def end
+    end
+    return out
+end
 
 function AppBar.OpensRight()
     local x = handle and handle:GetCenter()
@@ -97,7 +111,7 @@ end
 
 local function Place()
     local right = AppBar.OpensRight()
-    local n = #launchers
+    local n = #visible
     local cols, rows = Grid(math.max(1, n), right)
     tray:SetSize(PAD * 2 + cols * CELL + (cols - 1) * GAP, PAD * 2 + rows * CELL + (rows - 1) * GAP)
     local _, y = handle:GetCenter()
@@ -117,13 +131,14 @@ local function Place()
 end
 
 local function Layout()
-    for i, def in ipairs(launchers) do
+    visible = AppBar.Launchers()
+    for i, def in ipairs(visible) do
         local c = Cell(i)
         c.def = def
         c.icon:SetTexture(def.icon or 134400)
         c:Show()
     end
-    for i = #launchers + 1, #cells do cells[i]:Hide() end
+    for i = #visible + 1, #cells do cells[i]:Hide() end
 end
 
 local function Motion()
@@ -233,7 +248,7 @@ end
 
 function AppBar.Refresh()
     if not ns.db then return end
-    local show = not ns.db.appbar.hide and #launchers > 0
+    local show = not ns.db.appbar.hide and #AppBar.Launchers() > 0
     if not handle then
         if not show then return end
         Create()

@@ -21,7 +21,13 @@ profiles. Pick a palette once and everything follows.
 - **Apps at your fingertips:** a little app bar slides out Messenger, Upgrade,
   Quests, Dungeons, Maps, Wardrobe and the Dribbler.
 
-## New in 1.22.0: the map knows where to go next
+## New in 1.23.0: fresh data for the new year
+
+Quests, items, loot and bosses are up to date again, built from real logged fights. Upgrade
+now rates melee, hunters and tanks at level 60 by what real raids need, and Harvest's
+Dribbler can be switched off.
+
+## The map knows where to go next
 
 With no route picked, the map suggests the nearest boss you can reach - one click makes it
 your goal, and the next way is there right after every kill. A boss you cannot walk back

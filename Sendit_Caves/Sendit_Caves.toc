@@ -1,0 +1,14 @@
+## Interface: 16001
+## Title: Sendit: Caves
+## Notes: 3D models of raid fight rooms for Replay's films. Loaded only when one is shown.
+## Version: 1.23.0
+## X-License: GPL-3.0
+## X-Sendit-Part: Sendit
+## IconTexture: Interface\AddOns\Sendit\Media\Icon
+## Dependencies: Sendit
+## LoadOnDemand: 1
+
+Init.lua
+Data\Cave_OnyxiasLair.lua
+Data\Cave_HyjalSummit.lua
+Data\Cave_TheBarrowDeeps.lua

@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: Sendit: Harvest
 ## Notes: Shows what disenchanting, skinning, mining and herbalism yield, with AH prices. Part of the Sendit suite.
-## Version: 1.22.0
+## Version: 1.23.0
 ## IconTexture: Interface\AddOns\Sendit_Harvest\Media\Icon
 ## Category: Professions
 ## X-License: GPL-3.0
@@ -34,6 +34,7 @@ Professions\Gathering.lua
 
 Core\Scanner.lua
 
+Dribbler\Gate.lua
 Dribbler\Value.lua
 Dribbler\Session.lua
 Dribbler\Market.lua

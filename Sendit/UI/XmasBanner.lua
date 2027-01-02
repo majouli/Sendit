@@ -1,19 +1,15 @@
 --[[
-  XmasBanner: the season's strip at the top of the "What's new" window (Dec 20 to Jan 6, client date):
-  "Merry Christmas!", a line in the suite language and a small pixel scene - Santa with a candy-cane sword
-  fights a black dragon, snow falls. The sprites are grids of solid textures built once (a colour run of a
-  row = one texture); the scene's own colours (suit, scales, fire, night) are art, not Theme roles.
-  The animation runs only while the strip is visible (OnUpdate set on show, cleared on hide), and not at
-  all when the design turns animations off.
+  XmasBanner: the season's strip at the top of the "What's new" window (Dec 20 to Dec 30, client date):
+  "Merry Christmas!", a line in the suite language and a PixelArt scene - Santa with a candy-cane sword
+  fights a black dragon, snow falls.
   Sendit.XmasBanner.Place(parent, inset, y) -> height it takes below y (0 out of season)
   Sendit.XmasBanner.InSeason([dateTable])
 ]]
 local _, ns = ...
-local T = ns.Theme
+local Sprite = ns.PixelArt.Sprite
 local XmasBanner = {}
 ns.XmasBanner = XmasBanner
 
-local HEIGHT, GAP = 84, 10
 local PX = 3                              -- screen pixels per art pixel
 local SCENE_W, SCENE_H, GROUND = 232, 72, 9
 local STEP = 1 / 15                       -- animation frame rate
@@ -144,33 +140,6 @@ local SANTA_X, DASH, JUMP = 46, 64, 14
 local DRAGON_X, DRAGON_Y = 146, 14
 local FLAKES = 14
 
--- one sprite frame: each colour run of a row becomes one texture; `only` paints every pixel one colour
-local function Sprite(parent, rows, only)
-    local f = CreateFrame("Frame", nil, parent)
-    local w = 0
-    for r, row in ipairs(rows) do
-        w = math.max(w, #row)
-        local x = 1
-        while x <= #row do
-            local ch = row:sub(x, x)
-            local n = 1
-            while row:sub(x + n, x + n) == ch do n = n + 1 end
-            if ch ~= "." then
-                local col = only or COLORS[ch]
-                local t = f:CreateTexture(nil, "ARTWORK")
-                t:SetColorTexture(col[1], col[2], col[3], 1)
-                t:SetSize(n * PX, PX)
-                t:SetPoint("TOPLEFT", (x - 1) * PX, -(r - 1) * PX)
-            end
-            x = x + n
-        end
-    end
-    f:SetSize(w * PX, #rows * PX)
-    f:SetPoint("BOTTOMLEFT")
-    f:Hide()
-    return f
-end
-
 local function Only(set, pick)
     for _, f in pairs(set) do f:SetShown(f == pick) end
 end
@@ -180,38 +149,29 @@ local function Move(f, box, x, y)
     f:SetPoint("BOTTOMLEFT", box, "BOTTOMLEFT", x, y)
 end
 
-local function Scene(b)
-    local box = CreateFrame("Frame", nil, b)
-    box:SetSize(SCENE_W, SCENE_H)
-    box:SetPoint("RIGHT", -6, 0)
-    if box.SetClipsChildren then box:SetClipsChildren(true) end
-    local night = box:CreateTexture(nil, "BACKGROUND")
-    night:SetColorTexture(NIGHT[1], NIGHT[2], NIGHT[3], NIGHT[4])
-    night:SetAllPoints()
+local function Scene(b, box)
     local ground = box:CreateTexture(nil, "BORDER")
     ground:SetColorTexture(SNOW[1], SNOW[2], SNOW[3], 0.9)
     ground:SetPoint("BOTTOMLEFT")
     ground:SetPoint("BOTTOMRIGHT")
     ground:SetHeight(GROUND)
-    T.Border(box, "border")
-    b.box = box
 
     b.santa = CreateFrame("Frame", nil, box)
     b.santa:SetSize(18 * PX, #SANTA_READY * PX)
-    b.santaFrames = { ready = Sprite(b.santa, SANTA_READY), swing = Sprite(b.santa, SANTA_SWING) }
+    b.santaFrames = { ready = Sprite(b.santa, SANTA_READY, COLORS, PX), swing = Sprite(b.santa, SANTA_SWING, COLORS, PX) }
 
     b.dragon = CreateFrame("Frame", nil, box)
     b.dragon:SetSize(DRAGON_W * PX, DRAGON_H * PX)
-    b.dragonFrames = { up = Sprite(b.dragon, DRAGON_UP), down = Sprite(b.dragon, DRAGON_DOWN),
-        breath = Sprite(b.dragon, DRAGON_BREATH), flash = Sprite(b.dragon, DRAGON_UP, COLORS.W) }
+    b.dragonFrames = { up = Sprite(b.dragon, DRAGON_UP, COLORS, PX), down = Sprite(b.dragon, DRAGON_DOWN, COLORS, PX),
+        breath = Sprite(b.dragon, DRAGON_BREATH, COLORS, PX), flash = Sprite(b.dragon, DRAGON_UP, COLORS, PX, COLORS.W) }
     b.fire = {}
     for i, rows in ipairs(FIRE) do
-        local f = Sprite(b.dragon, rows)
+        local f = Sprite(b.dragon, rows, COLORS, PX)
         f:ClearAllPoints()
         f:SetPoint("TOPRIGHT", b.dragon, "TOPLEFT", PX, -6 * PX)  -- out of the open jaw
         b.fire[i] = f
     end
-    b.spark = Sprite(b.dragon, SPARK)
+    b.spark = Sprite(b.dragon, SPARK, COLORS, PX)
     b.spark:ClearAllPoints()
     b.spark:SetPoint("CENTER", b.dragon, "TOPLEFT", 2 * PX, -6 * PX)
 
@@ -267,44 +227,15 @@ local function Snow(b, dt)
     end
 end
 
-local function Tick(b, elapsed)
-    b.wait = b.wait + elapsed
-    if b.wait < STEP then return end
-    b.clock = (b.clock + b.wait) % PERIOD
-    Snow(b, b.wait)
-    b.wait = 0
+local function Tick(b, dt)
+    b.clock = (b.clock + dt) % PERIOD
+    Snow(b, dt)
     Pose(b, b.clock)
-end
-
-local function Build(parent)
-    local b = CreateFrame("Frame", nil, parent)
-    b:SetHeight(HEIGHT)
-    T.Fill(b, "panelAlt", "BACKGROUND"):SetAllPoints()
-    local stripe = T.Fill(b, "accent", "ARTWORK")
-    stripe:SetPoint("TOPLEFT")
-    stripe:SetPoint("BOTTOMLEFT")
-    stripe:SetWidth(3)
-    b.title = T.Text(b, "heading", "accent")
-    b.title:SetPoint("TOPLEFT", 18, -24)
-    b.line = T.Text(b, "note", "textDim")
-    b.line:SetPoint("TOPLEFT", b.title, "BOTTOMLEFT", 0, -6)
-    b.line:SetPoint("RIGHT", b, "RIGHT", -(SCENE_W + 18), 0)
-    b.line:SetWordWrap(true)
-    Scene(b)
-    b.clock, b.wait = 0, 0
-    Pose(b, 0)
-    Snow(b, 0)
-    b:SetScript("OnShow", function(self)
-        if T.Animated() then self:SetScript("OnUpdate", Tick) end
-    end)
-    b:SetScript("OnHide", function(self) self:SetScript("OnUpdate", nil) end)
-    b:Hide()
-    return b
 end
 
 function XmasBanner.InSeason(d)
     d = d or date("*t")
-    return (d.month == 12 and d.day >= 20) or (d.month == 1 and d.day <= 6)
+    return d.month == 12 and d.day >= 20 and d.day <= 30
 end
 
 function XmasBanner.Place(parent, inset, y)
@@ -312,13 +243,7 @@ function XmasBanner.Place(parent, inset, y)
         if XmasBanner.frame then XmasBanner.frame:Hide() end
         return 0
     end
-    local b = XmasBanner.frame or Build(parent)
-    XmasBanner.frame = b
-    b.title:SetText("Merry Christmas!")
-    b.line:SetText(XmasBanner.L.LINE)
-    b:ClearAllPoints()
-    b:SetPoint("TOPLEFT", inset, -y)
-    b:SetPoint("RIGHT", -inset, 0)
-    b:Show()
-    return HEIGHT + GAP
+    XmasBanner.frame = XmasBanner.frame or ns.PixelArt.Strip(parent, { sceneW = SCENE_W, sceneH = SCENE_H,
+        sky = NIGHT, step = STEP, build = Scene, tick = Tick })
+    return ns.PixelArt.Place(XmasBanner.frame, "Merry Christmas!", XmasBanner.L.LINE, inset, y)
 end

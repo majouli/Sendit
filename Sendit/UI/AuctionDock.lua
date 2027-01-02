@@ -1,7 +1,8 @@
 --[[
   AuctionDock: the column of module buttons right of the auction house, top down by order, shown
-  while it is open. Sendit.AuctionDock.Add{ name, order, icon, onClick, tooltip(GameTooltip) } -> button
-  (button.dot = a status dot, hidden until the module shows it). Buttons carry a frame name because
+  while it is open. Sendit.AuctionDock.Add{ name, order, icon, onClick, tooltip(GameTooltip), shown() } -> button
+  (button.dot = a status dot, hidden until the module shows it; shown() false = left out of the column,
+  call Sendit.AuctionDock.Layout() when it changes). Buttons carry a frame name because
   UI suites sweep unnamed frames beside Blizzard windows.
   Sendit.AuctionDock.Panel(frame): the modules' windows share the place beside the dock - showing one
   hides the others.
@@ -19,12 +20,23 @@ local function AuctionFrame()
     return ah and ah:IsShown() and ah or nil
 end
 
+local function Wanted(b)
+    if not b.wanted then return true end
+    local ok, on = pcall(b.wanted)
+    return ok and on == true
+end
+
 function Dock.Layout()
     local ah = AuctionFrame()
-    for i, b in ipairs(buttons) do
+    local i = 0
+    for _, b in ipairs(buttons) do
+        local show = ah ~= nil and Wanted(b)
         b:ClearAllPoints()
-        if ah then b:SetPoint("TOPLEFT", ah, "TOPRIGHT", 2, TOP - (i - 1) * (SIZE + GAP)) end
-        b:SetShown(ah ~= nil)
+        if show then
+            i = i + 1
+            b:SetPoint("TOPLEFT", ah, "TOPRIGHT", 2, TOP - (i - 1) * (SIZE + GAP))
+        end
+        b:SetShown(show)
     end
 end
 
@@ -32,6 +44,7 @@ function Dock.Add(def)
     local b = CreateFrame("Button", def.name, UIParent)
     ns.ownFrames[b] = true
     b.order = def.order
+    b.wanted = def.shown
     b:SetSize(SIZE, SIZE)
     b:SetFrameStrata("HIGH")
     b:Hide()

@@ -29,6 +29,8 @@
     castDelta = { SPELL_KEY = -0.5 }: talents that shorten a cast (Improved
         Frostbolt ...), never below the global cooldown
     Common.Melee{ offhand, offhandHit, flurry, abilityCrit, deepWounds, builder, cds, apAbility, rageDump }
+    Common.White(s, { offhand, offhandHit, flurry }) -> white dps, landed, crit (both hands, Flurry)
+    spec.swing = those swing talents, for the level-60 profile rating (Profile.lua)
         white damage of both hands (+ Flurry haste) plus weapon abilities:
         cooldown abilities on cooldown, the builder from the energy left over,
         the rage dump (Heroic Strike) from the rage left over
@@ -229,15 +231,23 @@ local function RageDump(s, o, white, cdRage)
     return perSec * sp.weapon.flat * (landed - crit + critMult * crit) * Model.TargetArmorFactor(s)
 end
 
+-- White damage of both hands with the swing talents o = { offhand, offhandHit, flurry } (nil: none);
+-- returns white, landed share, crit share.
+function Common.White(s, o)
+    o = o or {}
+    local white, landed = Model.MeleeDps(s, o.offhand, o.offhandHit)
+    local crit = math.min((s.crit or 0) / 100, landed)
+    if o.flurry then
+        -- Flurry: a crit hastes the next 3 swings; up while one of the last 3 swings crit
+        white = white * (1 + o.flurry * (1 - (1 - crit) ^ 3))
+    end
+    return white, landed, crit
+end
+
 function Common.Melee(o)
     o = o or {}
     return function(s)
-        local white, landed = Model.MeleeDps(s, o.offhand, o.offhandHit)
-        local crit = math.min((s.crit or 0) / 100, landed)
-        if o.flurry then
-            -- Flurry: a crit hastes the next 3 swings; up while one of the last 3 swings crit
-            white = white * (1 + o.flurry * (1 - (1 - crit) ^ 3))
-        end
+        local white, landed, crit = Common.White(s, o)
         -- cooldown abilities; rage ones only as often as the rage from white
         -- damage pays for (a leveling warrior starts each fight at 0 rage)
         local rageAbilities, otherAbilities, cdRage = 0, 0, 0

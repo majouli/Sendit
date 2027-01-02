@@ -20,6 +20,10 @@ ns.defaults = {
     onlyKnown     = true,
 }
 
+ns.accountDefaults = {
+    dribbler      = true,
+}
+
 ns.dataDefaults = {
     prices        = {},
     absent        = {},
@@ -32,6 +36,7 @@ ns.module = Sendit:RegisterModule({
     title = "Harvest",
     icon = ns.ICON,
     defaults = ns.defaults,
+    accountDefaults = ns.accountDefaults,
     status = function()
         if not ns.opt then return nil end
         return ns.opt.enabled and "on" or "off"
@@ -89,7 +94,11 @@ SlashCmdList.SENDITHARVEST = function(msg)
     if cmd == "probe" then
         ns.Scanner.Probe()
     elseif cmd == "dribbler" or cmd == "dd" then
-        ns.DribblerWindow.Toggle()
+        if ns.DribblerGate.Active() then
+            ns.DribblerWindow.Toggle()
+        else
+            print("|cffb48cff" .. ns.L.title .. ":|r " .. ns.L.dribOffHint)
+        end
     elseif ns.OpenSettings then
         ns.OpenSettings()
     end

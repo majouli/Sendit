@@ -11,6 +11,7 @@
   Compare.Pair(linkA, linkB) -> both rated in one slot;  Compare.Context() -> ctx (cached 1 s)
   Compare.Usability(item, level) -> unusable, levelGate (red tooltip lines)
   Rings and trinkets: the better of the two replacements counts.
+  Level 60: the spec rates through its measured raid profile (Profile.Wrap: Profile.lua).
 ]]
 local _, ns = ...
 
@@ -95,7 +96,8 @@ function Compare.Context()
     local auto = FromTalents(classData, gear, s) or classData.Guess(gear, s)  -- s: the Druid's form decides first
     local key = (ns.charDB and ns.charDB.spec) or auto
     if not classData.specs[key] then key = auto end
-    cached = { gear = gear, s = s, specKey = key, spec = classData.specs[key], auto = auto,
+    cached = { gear = gear, s = s, specKey = key, spec = ns.Profile.Wrap(s.class, key, classData.specs[key], s.level),
+               auto = auto,
                classData = classData }
     cachedAt = now
     return cached
@@ -221,7 +223,7 @@ local MAIN_HAND = { INVTYPE_WEAPON = true, INVTYPE_WEAPONMAINHAND = true, INVTYP
 
 local function ForSpec(ctx, specKey)
     if not specKey or specKey == ctx.specKey then return ctx end
-    local spec = ctx.classData.specs[specKey]
+    local spec = ns.Profile.Wrap(ctx.s.class, specKey, ctx.classData.specs[specKey], ctx.s.level)
     if not spec then return nil end
     return setmetatable({ specKey = specKey, spec = spec }, { __index = ctx })
 end

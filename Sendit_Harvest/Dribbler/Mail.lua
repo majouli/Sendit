@@ -88,9 +88,14 @@ function Mail.IsOpen() return open end
 function Mail.Running() return running end
 
 local events = CreateFrame("Frame")
-for _, e in ipairs({ "MAIL_SHOW", "MAIL_CLOSED", "MAIL_INBOX_UPDATE", "MAIL_FAILED", "BAG_UPDATE_DELAYED" }) do
-    pcall(events.RegisterEvent, events, e)
-end
+ns.DribblerGate.Events(events, { "MAIL_SHOW", "MAIL_CLOSED", "MAIL_INBOX_UPDATE", "MAIL_FAILED", "BAG_UPDATE_DELAYED" })
+
+ns.DribblerGate.OnSwitch(function(on)
+    local frame = _G["MailFrame"]
+    open = on and frame ~= nil and frame:IsShown() == true
+    running, inFlight = false, {}
+    Changed()
+end)
 events:SetScript("OnEvent", function(_, event)
     if event == "BAG_UPDATE_DELAYED" then
         inFlight = {}

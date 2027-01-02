@@ -17,6 +17,8 @@ local function SubtletyBuilder(s)
     return { key = "HEMORRHAGE" }
 end
 
+local COMBAT_SWING = { offhand = 0.75 }
+
 ns.Specs = ns.Specs or {}
 ns.Specs.ROGUE = {
     order = { "ASSASSINATION", "COMBAT", "SUBTLETY" },
@@ -28,8 +30,9 @@ ns.Specs.ROGUE = {
             secondary = C.SURVIVAL,
         },
         COMBAT = {
-            primary = C.Metric("damage", "DPS", C.Melee({ offhand = 0.75,
-                                                           builder = function() return { key = "SINISTER_STRIKE", cost = 40 } end })),
+            primary = C.Metric("damage", "DPS", C.Melee(setmetatable({
+                builder = function() return { key = "SINISTER_STRIKE", cost = 40 } end }, { __index = COMBAT_SWING }))),
+            swing = COMBAT_SWING,
             secondary = C.SURVIVAL,
         },
         SUBTLETY = {

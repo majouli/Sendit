@@ -31,6 +31,7 @@
   Uncertain (marked): the paw's base damage per level - an assumption; it is
   the same for both items compared, so it shifts the size of a percent, not
   which item is better.
+  form (CAT / BEAR): the snapshot in that form, for the level-60 profile rating (Profile.lua).
   Guess: in Cat / Bear Form that form (leveling gear often carries some
   +healing - the form is the stronger sign); else +healing gear -> Resto, +spell damage -> Balance, defense -> Bear,
   else Cat.
@@ -117,9 +118,11 @@ ns.Specs.DRUID = {
                                                                        critHaste = { pct = 0.10, dur = 3 },
                                                                        castDelta = { WRATH = -0.5, STARFIRE = -0.5 } })),
                     secondary = C.SURVIVAL, mana = true },
-        CAT = { primary = C.Metric("damage", "DPS", Cat), secondary = C.SURVIVAL, statMult = { str = 1.1 } },
+        CAT = { primary = C.Metric("damage", "DPS", Cat), secondary = C.SURVIVAL, statMult = { str = 1.1 },
+                form = function(s) return Form(s, CAT_SPEED, CAT_AP_PER_AGI, "cat") end },
         BEAR = { primary = C.Metric("survival", "EHP", BearSurvival),
-                 secondary = C.Metric("threat", "TPS", Bear), statMult = { sta = 1.2 } },
+                 secondary = C.Metric("threat", "TPS", Bear), statMult = { sta = 1.2 },
+                 form = function(s) return Form(s, BEAR_SPEED, 0, "bear") end },
         RESTO = { primary = C.Metric("healing", "HPS", C.Healer({ big = { "HEALING_TOUCH" }, fast = { "REJUVENATION" },
                                                                      castDelta = { HEALING_TOUCH = -0.5 } })),
                   secondary = C.SURVIVAL, mana = true },

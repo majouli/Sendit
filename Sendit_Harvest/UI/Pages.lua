@@ -146,7 +146,9 @@ local function Build(Lay, c)
     Lay:Section(Tx("dribTitle"))
     Row(Lay, function() return "|TInterface\\Icons\\INV_Enchant_Disenchant:18:18:0:0:64:64:5:59:5:59|t  " .. L.dribTitle end,
         function() return L.dribWhat .. "  -  /harvest dribbler" end,
-        W.Button(c, Sendit.Locale.Text(L, "dribOpen"), function() ns.DribblerWindow.Open() end))
+        W.Switch(c, function() return ns.DribblerGate.On() end, function(v) ns.DribblerGate.Set(v) end))
+    parts.dribOpen = W.Button(c, Sendit.Locale.Text(L, "dribOpen"), function() ns.DribblerWindow.Open() end)
+    Row(Lay, Tx("dribWindow"), function() return ns.DribblerGate.On() and L.dribWindowWhat or L.dribOffWhat end, parts.dribOpen)
     Lay:EndSection()
 
     Lay:Section(Tx("secDisplay"))
@@ -166,13 +168,14 @@ O:Register({
     title = "Harvest",
     subtitle = Tx("subtitle"),
     resetKeys = { "enabled", "disenchant", "skinning", "mining", "herbalism", "names", "compact", "chances",
-                  "value", "shiftOnly", "onlyKnown" },
+                  "value", "shiftOnly", "onlyKnown", "dribbler" },
     build = function(frame)
         local layout = O.SettingsPage(Build)(frame)
         local refresh = layout.Refresh
         function layout:Refresh()
             parts.heading:SetText(L.secAbout:upper())
             CardTexts()
+            parts.dribOpen:SetEnabled(ns.DribblerGate.On())
             refresh(self)
         end
         layout:Refresh()
